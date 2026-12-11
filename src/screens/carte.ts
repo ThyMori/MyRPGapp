@@ -5,7 +5,7 @@ import { couleurAltitude } from '../carte/couleur'; // couleur selon l'altitude
 import { PERIODE_MS, RAYON_CARTE_MAX, couverte, RAYON_HEX_M, DEPART, attendre, avancer, etatNeuf, periode, type EtatCarte } from '../carte/etat'; // état de la carte
 import { versLatLon } from '../carte/geo'; // mètres → latitude / longitude
 import { JOUR_MS } from '../carte/brouillard'; // un jour
-import { type Hex, cle, deCle, depuisPixel, disque, distance, voisins, sommets, versPixel } from '../carte/hex'; // grille
+import { type Hex, cle, deCle, depuisPixel, distance, sommets, versPixel } from '../carte/hex'; // grille
 import { altitudeDe } from '../carte/relief'; // relief réel
 import { MAX_CASES, NOMS_DIFFICULTE, chanceEtape, difficulteDeDenivele, regrouper, suiteDe, tempsEstime, tempsEtape, type Difficulte } from '../carte/voyage'; // règle de voyage
 import { d100, issue, LIBELLES, lignes, reussi } from '../brp/derive'; // jets BRP
@@ -13,6 +13,7 @@ import type { BrpChar } from '../brp/model'; // fiche
 import { INFOS_SOL, difficulteCase, type SolCase } from '../carte/sol'; // sols
 import { chargerMorceau, morceauDe } from '../carte/osm'; // lecture d'OpenStreetMap
 import { loadSols, saveSols } from '../state/sols'; // sols gardés
+import { rendreTerrain, type InfoCase, type RVB } from '../carte/terrain'; // rendu du terrain
 import { decorerCase } from '../carte/texture'; // pictogrammes
 import { cryptoRng } from '../rules/rng'; // tirage sûr
 import { loadBrp } from '../state/brp'; // fiches
@@ -32,6 +33,7 @@ let echelle = 0.25; // pixels par mètre
 let sols: Record<string, SolCase> = loadSols(etat.origine); // sol de chaque case déjà lue
 const morceauxEchec = new Set<string>(); // morceaux que le réseau a refusés (réessayés à la prochaine ouverture)
 let solsActif = false; // une lecture de sols est en cours
+let reduite: HTMLCanvasElement | null = null; // image réduite du terrain
 let trajet: Hex[] = []; // cases tracées, dans l'ordre, à partir du personnage
 let enVoyage = false; // un voyage est en cours (les touchers sont ignorés)
 let nouvelleSure = false; // « Nouvelle carte » attend une confirmation
@@ -141,11 +143,33 @@ function partir(): void {
   suite(0); // première étape
 }
 
-// Écart entre l'altitude d'une case et la moyenne de ses voisines connues (mètres) : sert à dessiner des collines.
-function ecartRelief(h: Hex, alt: number): number {
-  const vs = voisins(h).map((n) => altitudes.get(cle(n))).filter((a): a is number => typeof a === 'number'); // voisines à altitude connue
-  if (!vs.length) return 0; // rien à comparer
-  return Math.abs(alt - vs.reduce((a, b) => a + b, 0) / vs.length); // écart à la moyenne
+// Couleur CSS (« #rrggbb » ou « hsl(...) ») → rouge, vert, bleu, via un petit canevas.
+const cacheCouleurs = new Map<string, RVB>(); // couleurs déjà converties
+function hexVersRvb(css: string): RVB {
+  const c = cacheCouleurs.get(css); // déjà vue ?
+  if (c) return c;
+  const t = document.createElement('canvas'); t.width = 1; t.height = 1; // canevas jetable
+  const x = t.getContext('2d'); // contexte
+  if (!x) return [108, 142, 76]; // repli
+  x.fillStyle = css; x.fillRect(0, 0, 1, 1); // peint un pixel
+  const d = x.getImageData(0, 0, 1, 1).data; // le relit
+  const r: RVB = [d[0], d[1], d[2]]; // résultat
+  cacheCouleurs.set(css, r);
+  return r;
+}
+
+// Couleurs naturelles par sol (rouge, vert, bleu).
+const COULEURS_SOL: Record<string, RVB> = { eau: [52, 104, 148], marais: [84, 112, 92], foret: [44, 84, 46], champ: [176, 162, 84], prairie: [112, 152, 72], urbain: [140, 132, 118], friche: [146, 128, 86] };
+
+// Ce que le rendu doit savoir d'une case : couleur, texture, voile.
+function infoDeCase(h: Hex): InfoCase {
+  const k = cle(h); // clé
+  const vue = k in etat.vus; // déjà vue ?
+  const sc = sols[k]; // sol lu
+  const alt = altitudes.get(k); // altitude
+  if (!vue) return couverte(etat.cartes, h) ? { rvb: [128, 104, 66], alt: null, voile: 0.15, tex: 'parchemin' } : { rvb: [11, 12, 14], alt: null, voile: 0, tex: 'inconnu' }; // parchemin ou inconnu
+  const rvb: RVB = sc?.sol ? COULEURS_SOL[sc.sol] : typeof alt === 'number' ? hexVersRvb(couleurAltitude(alt)) : [108, 142, 76]; // sol, sinon relief, sinon herbe
+  return { rvb, alt: typeof alt === 'number' ? alt : null, voile: voile(etat.vus, h, etat.maintenant), tex: sc?.sol ?? 'neutre' }; // infos
 }
 
 // Lit les sols d'OpenStreetMap des cases connues ou tracées, un morceau à la fois.
@@ -181,20 +205,21 @@ function dessiner(): void {
   ctx.fillRect(0, 0, w, h);
   const versEcran = (x: number, y: number) => ({ x: (x - cx) * echelle + w / 2, y: (y - cy) * echelle + h / 2 }); // mètres → pixels
   ctx.lineJoin = 'round'; // angles arrondis
-  for (const cm of etat.cartes) {
-    for (const hx of disque(cm.centre, cm.rayon)) {
-      const k = cle(hx); // clé de la case
-      if (k in etat.vus) continue; // déjà vue : dessinée avec le relief réel
-      const c = versPixel(hx, RAYON_HEX_M); // centre en mètres
-      const e = versEcran(c.x, c.y); // centre à l'écran
-      const marge = RAYON_HEX_M * echelle * 1.2; // un peu plus que le rayon
-      if (e.x < -marge || e.x > w + marge || e.y < -marge || e.y > h + marge) continue; // hors de l'écran
-      const pts = sommets(hx, RAYON_HEX_M).map((p) => versEcran(p.x, p.y)); // sommets
-      ctx.beginPath(); pts.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y))); ctx.closePath(); // contour
-      ctx.fillStyle = '#6b5a3a'; ctx.fill(); // parchemin sombre : on ne voit que l'approximatif
-      ctx.strokeStyle = 'rgba(220, 195, 140, 0.25)'; ctx.lineWidth = 1; ctx.stroke(); // trait d'encre
-    }
+  // 1. Terrain continu, calculé dans une image réduite puis agrandie (les bords restent doux).
+  const pas = Math.max(2, Math.round(4 / Math.max(1, dpr))); // taille d'un échantillon en pixels CSS
+  const nw = Math.ceil(w / pas); const nh = Math.ceil(h / pas); // taille de l'image réduite
+  if (!reduite || reduite.width !== nw || reduite.height !== nh) { reduite = document.createElement('canvas'); reduite.width = nw; reduite.height = nh; } // canevas réduit
+  const rctx = reduite.getContext('2d'); // contexte
+  if (rctx) {
+    const img = rctx.createImageData(nw, nh); // pixels à remplir
+    const alts = new Map<number, number>(); // altitudes connues, clé numérique (plus rapide)
+    for (const [k, a] of altitudes) { const hh = deCle(k); if (hh && typeof a === 'number') alts.set(hh.q * 100003 + hh.r, a); }
+    rendreTerrain(img, { cx, cy, echelle, w, h, rayon: RAYON_HEX_M }, pas, infoDeCase, alts); // calcule le terrain
+    rctx.putImageData(img, 0, 0);
+    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; // agrandissement lissé
+    ctx.drawImage(reduite, 0, 0, nw * pas, nh * pas);
   }
+  // 2. Décor par case : arbres, maisons, chemins, quadrillage discret, altitude.
   for (const k of Object.keys(etat.vus)) {
     const hx = deCle(k); // case
     if (!hx) continue; // clé abîmée
@@ -208,18 +233,10 @@ function dessiner(): void {
     ctx.closePath();
     const alt = altitudes.get(k); // altitude connue ?
     const sc = sols[k]; // sol de la case
-    ctx.fillStyle = sc?.sol ? INFOS_SOL[sc.sol].couleur : typeof alt === 'number' ? couleurAltitude(alt) : '#3a3d42'; // couleur du sol, sinon du relief, sinon gris
-    ctx.fill();
     const rp = RAYON_HEX_M * echelle; // rayon de la case en pixels
-    const g = ctx.createRadialGradient(e.x, e.y - rp * 0.3, rp * 0.1, e.x, e.y, rp); // lumière venant du haut
-    g.addColorStop(0, 'rgba(255, 255, 255, 0.16)'); g.addColorStop(1, 'rgba(0, 0, 0, 0.22)'); // centre clair, bord sombre
-    ctx.fillStyle = g; ctx.fill(); // relief doux de la case
-    ctx.save(); ctx.clip(); // le décor reste dans la case
-    decorerCase(ctx, e.x, e.y, rp, hx.q, hx.r, sc?.sol ?? null, sc?.route === true, typeof alt === 'number' ? ecartRelief(hx, alt) : 0); // arbres, champs, vagues, maisons…
-    ctx.restore();
     const v = voile(etat.vus, hx, etat.maintenant); // assombrissement
-    if (v > 0) { ctx.fillStyle = `rgba(8, 9, 12, ${v})`; ctx.fill(); } // voile du temps qui passe
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)'; // trait fin
+    if (v < 0.6) { ctx.save(); ctx.clip(); ctx.globalAlpha = 1 - v; decorerCase(ctx, e.x, e.y, rp, hx.q, hx.r, sc?.sol === 'foret' || sc?.sol === 'urbain' ? sc.sol : null, sc?.route === true, 0); ctx.restore(); } // arbres, maisons et chemins (le reste est dans le terrain)
+    ctx.strokeStyle = `rgba(255, 255, 255, ${0.1 * (1 - v)})`; // trait fin, discret
     ctx.lineWidth = 1;
     ctx.stroke();
     if (echelle > 0.7 && typeof alt === 'number') { ctx.fillStyle = `rgba(255,255,255,${0.75 * (1 - v)})`; ctx.font = '12px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.fillText(`${Math.round(alt)} m${sc?.sol ? ` · ${INFOS_SOL[sc.sol].nom}` : ''}${sc?.route ? ' · chemin' : ''}`, e.x, e.y + 20 * echelle); } // altitude quand on zoome

@@ -3,14 +3,11 @@
 import { alea, graine, semis } from './semis'; // tirages déterministes
 import type { Sol } from './sol'; // sols
 
-// Dessine un pin : trois triangles empilés et un tronc.
-function pin(ctx: CanvasRenderingContext2D, x: number, y: number, t: number, clair: boolean): void {
-  ctx.fillStyle = '#4a3320'; ctx.fillRect(x - t * 0.07, y, t * 0.14, t * 0.28); // tronc
-  for (let i = 0; i < 3; i++) {
-    const w = t * (0.5 - i * 0.12); const yy = y - i * t * 0.26; // largeur et hauteur de l'étage
-    ctx.beginPath(); ctx.moveTo(x - w, yy); ctx.lineTo(x + w, yy); ctx.lineTo(x, yy - t * 0.42); ctx.closePath(); // triangle
-    ctx.fillStyle = clair ? '#3f7a45' : '#295a30'; ctx.fill(); // vert
-  }
+// Dessine un arbre vu d'en haut : une cime ronde avec une ombre et un reflet.
+function arbre(ctx: CanvasRenderingContext2D, x: number, y: number, t: number, clair: boolean): void {
+  ctx.beginPath(); ctx.ellipse(x + t * 0.06, y + t * 0.1, t * 0.2, t * 0.12, 0, 0, Math.PI * 2); ctx.fillStyle = 'rgba(0, 0, 0, 0.3)'; ctx.fill(); // ombre au sol
+  ctx.beginPath(); ctx.arc(x, y, t * 0.2, 0, Math.PI * 2); ctx.fillStyle = clair ? '#2f6a34' : '#1f4a27'; ctx.fill(); // cime
+  ctx.beginPath(); ctx.arc(x - t * 0.06, y - t * 0.07, t * 0.1, 0, Math.PI * 2); ctx.fillStyle = clair ? 'rgba(150, 200, 90, 0.55)' : 'rgba(110, 170, 80, 0.45)'; ctx.fill(); // reflet
 }
 
 // Dessine une maison : mur et toit.
@@ -31,7 +28,7 @@ export function decorerCase(ctx: CanvasRenderingContext2D, cx: number, cy: numbe
   const pts = (n: number, e?: number) => semis(g, n, e).map((p) => ({ x: p.x * r, y: p.y * r })); // points en pixels
   const beaucoup = r > 60; // assez grand pour plus de détail
   if (sol === 'foret') {
-    pts(beaucoup ? 9 : 6, 0.3).forEach((p, i) => pin(ctx, p.x, p.y, t, i % 2 === 0)); // pins
+    pts(beaucoup ? 26 : 14, 0.17).forEach((p, i) => arbre(ctx, p.x, p.y, t, i % 3 !== 0)); // forêt dense
   } else if (sol === 'champ') {
     const rnd = alea(g ^ 0x5bd1); const ang = (rnd() - 0.5) * 0.9; // inclinaison des sillons
     ctx.rotate(ang);
