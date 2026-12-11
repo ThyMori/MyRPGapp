@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.18.1 — 2026-12-11
+- Carte : on ne trace pas de trajet au-delà d'une case inconnue
+
 ## 0.18.0 — 2026-12-11
 - GodHorizon : voyage par trajet tracé, un jet de dés par étape selon le terrain (règle dans l'archive)
 

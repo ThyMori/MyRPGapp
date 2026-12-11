@@ -1,6 +1,6 @@
 // Écran « Carte » de GodHorizon : carte hexagonale zoomable, brouillard de guerre, relief réel.
 // Un doigt déplace la carte, deux doigts zooment ; toucher des cases à la suite trace un trajet, « Partir » le joue (un jet de dés par étape).
-import { assombrissement, voile } from '../carte/brouillard'; // brouillard
+import { assombrissement, connue, voile } from '../carte/brouillard'; // brouillard
 import { couleurAltitude } from '../carte/couleur'; // couleur selon l'altitude
 import { PERIODE_MS, RAYON_HEX_M, DEPART, attendre, avancer, etatNeuf, periode, type EtatCarte } from '../carte/etat'; // état de la carte
 import { versLatLon } from '../carte/geo'; // mètres → latitude / longitude
@@ -214,6 +214,7 @@ function toucher(px: number, py: number): void {
   if (trajet.length && cle(h) === cle(fin)) { trajet.pop(); majTrajet(); dessiner(); return; } // retouche la dernière : on l'enlève
   if (cle(h) === cle(etat.pion)) return; // sa propre case
   if (distance(h, fin) !== 1) { showToast('Touche une case voisine du bout du tracé (en pointillés).'); return; } // le tracé se prolonge case par case
+  if (trajet.length && !connue(etat.vus, fin)) { showToast("Tu ne peux pas planifier plus loin que l'inconnu : joue ce trajet, tu verras ensuite ce qu'il y a derrière."); return; } // une seule case noire, et c'est la dernière
   if (trajet.some((t) => cle(t) === cle(h))) { showToast('Cette case est déjà dans le tracé.'); return; } // pas de boucle
   if (trajet.length >= MAX_CASES) { showToast(`Un trajet fait ${MAX_CASES} cases au plus. Joue-le, puis trace la suite.`); return; } // longueur limitée
   trajet.push(h); // prolonge

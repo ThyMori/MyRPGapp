@@ -13,6 +13,7 @@ On ne se déplace pas d'un geste : on **trace un trajet** sur la carte, puis on 
 ## Le trajet
 - Une case fait 250 m de rayon. À pied et sans difficulté, une case prend **20 minutes**.
 - On trace jusqu'à 12 cases à la suite, chacune voisine de la précédente.
+- On ne planifie pas dans l'inconnu : le trajet peut finir sur **une seule case noire** (jamais de case tracée au-delà). Une fois sur place, tu vois autour de toi et tu traces la suite.
 - Le trajet est coupé en **étapes** : tant que la difficulté des cases reste la même, c'est la même étape.
 
 ## Difficulté d'une case
