@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.20.0 — 2026-12-11
+- GodHorizon : sols lus dans OpenStreetMap (eau, marais, forêt, champs, prairie, bâti, friche, chemins), couleurs de la carte et difficulté du voyage
+
 ## 0.19.0 — 2026-12-11
 - GodHorizon : cartes manuscrites (objets montrant approximativement une zone jamais visitée)
 

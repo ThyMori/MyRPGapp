@@ -26,7 +26,16 @@ Elle dépend du dénivelé en entrant dans la case (une descente compte pour la 
 | Difficile | 30 à 59 m | ×2 | −25 |
 | Très difficile | 60 m et plus | ×3 | −40 |
 
-Quand les sols réels seront lus (forêt, marais, eau…), ils s'ajouteront ici comme autres sources de difficulté.
+Le **sol** (lu dans OpenStreetMap) ajoute des crans de difficulté à celle de la pente, sans dépasser « très difficile » :
+
+| Sol | Cran en plus |
+|---|---|
+| Eau (rivière, lac) | +3 |
+| Marais | +2 |
+| Forêt, friche | +1 |
+| Champs, prairie, bâti | 0 |
+
+Un **chemin ou une route** qui traverse la case enlève un cran (sauf sur l'eau). Sans réseau, seule la pente compte.
 
 ## Le jet d'étape
 Un d100 par étape. Chance = la meilleure de **CON × 5** (endurance) et **Orientation**, moins le malus de difficulté, moins le malus de lumière : Jour 0, Aube et Crépuscule −10, Nuit −20.

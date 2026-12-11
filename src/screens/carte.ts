@@ -10,6 +10,9 @@ import { altitudeDe } from '../carte/relief'; // relief réel
 import { MAX_CASES, NOMS_DIFFICULTE, chanceEtape, difficulteDeDenivele, regrouper, suiteDe, tempsEstime, tempsEtape, type Difficulte } from '../carte/voyage'; // règle de voyage
 import { d100, issue, LIBELLES, lignes, reussi } from '../brp/derive'; // jets BRP
 import type { BrpChar } from '../brp/model'; // fiche
+import { INFOS_SOL, difficulteCase, type SolCase } from '../carte/sol'; // sols
+import { chargerMorceau, morceauDe } from '../carte/osm'; // lecture d'OpenStreetMap
+import { loadSols, saveSols } from '../state/sols'; // sols gardés
 import { cryptoRng } from '../rules/rng'; // tirage sûr
 import { loadBrp } from '../state/brp'; // fiches
 import { loadJson } from '../state/storage'; // mémoire locale
@@ -25,6 +28,9 @@ const enCours = new Set<string>(); // cases dont l'altitude est en cours de char
 let cx = 0; // centre de la vue, mètres vers l'est
 let cy = 0; // centre de la vue, mètres vers le sud
 let echelle = 0.25; // pixels par mètre
+let sols: Record<string, SolCase> = loadSols(etat.origine); // sol de chaque case déjà lue
+const morceauxEchec = new Set<string>(); // morceaux que le réseau a refusés (réessayés à la prochaine ouverture)
+let solsActif = false; // une lecture de sols est en cours
 let trajet: Hex[] = []; // cases tracées, dans l'ordre, à partir du personnage
 let enVoyage = false; // un voyage est en cours (les touchers sont ignorés)
 let nouvelleSure = false; // « Nouvelle carte » attend une confirmation
@@ -84,7 +90,7 @@ function difficultes(): Difficulte[] {
     const a = altitudes.get(cle(prec)); // altitude de départ
     const b = altitudes.get(cle(h)); // altitude d'arrivée
     prec = h; // la suivante part d'ici
-    return difficulteDeDenivele(typeof a === 'number' && typeof b === 'number' ? b - a : null); // dénivelé
+    return difficulteCase(difficulteDeDenivele(typeof a === 'number' && typeof b === 'number' ? b - a : null), sols[cle(h)]); // pente + sol
   });
 }
 
@@ -124,7 +130,7 @@ function partir(): void {
       const s = suiteDe(i); // conséquence
       const cases = s.egare ? e.cases.slice(0, 1) : e.cases; // égaré : une seule case de faite
       for (const h of cases) etat = avancer(etat, h, tempsEtape(1, e.diff, s.facteur)); // avance case par case
-      demanderAltitudes(); // relief des cases nouvellement vues
+      demanderAltitudes(); void demanderSols(); // relief et sols des cases nouvellement vues
       showToast(`Étape ${k + 1}/${etapes.length} (${NOMS_DIFFICULTE[e.diff]}) : d100 = ${de} pour ${chance} % → ${LIBELLES[i]}${s.egare ? ' : tu t\'égares, le trajet s\'arrête.' : ''}`, reussi(i) ? 'ok' : 'error'); // annonce
       centrer(); // la vue suit
       if (s.egare) { fin(); return; } // égaré : on arrête
@@ -132,6 +138,24 @@ function partir(): void {
     });
   };
   suite(0); // première étape
+}
+
+// Lit les sols d'OpenStreetMap des cases connues ou tracées, un morceau à la fois.
+async function demanderSols(): Promise<void> {
+  if (solsActif) return; // une lecture à la fois (les serveurs publics n'aiment pas les rafales)
+  solsActif = true;
+  try {
+    for (;;) {
+      const manque = [...Object.keys(etat.vus), ...trajet.map(cle)].map(deCle).filter((h): h is Hex => h !== null && !(cle(h) in sols) && !morceauxEchec.has(morceauDe(h))); // cases sans sol, hors morceaux en échec
+      if (!manque.length) break; // tout est lu
+      const m = morceauDe(manque[0]); // prochain morceau
+      const r = await chargerMorceau(etat.origine, m, RAYON_HEX_M); // lecture
+      if (r === null) { morceauxEchec.add(m); continue; } // réseau refusé : on passe au suivant
+      sols = { ...sols, ...r }; // sols ajoutés
+      saveSols(etat.origine, sols); // gardés
+      majTrajet(); dessiner(); // couleurs et difficultés à jour
+    }
+  } finally { solsActif = false; }
 }
 
 // Dessine la carte.
@@ -175,14 +199,15 @@ function dessiner(): void {
     pts.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
     ctx.closePath();
     const alt = altitudes.get(k); // altitude connue ?
-    ctx.fillStyle = typeof alt === 'number' ? couleurAltitude(alt) : '#3a3d42'; // couleur du relief, ou gris en attendant
+    const sc = sols[k]; // sol de la case
+    ctx.fillStyle = sc?.sol ? INFOS_SOL[sc.sol].couleur : typeof alt === 'number' ? couleurAltitude(alt) : '#3a3d42'; // couleur du sol, sinon du relief, sinon gris
     ctx.fill();
     const v = voile(etat.vus, hx, etat.maintenant); // assombrissement
     if (v > 0) { ctx.fillStyle = `rgba(8, 9, 12, ${v})`; ctx.fill(); } // voile du temps qui passe
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)'; // trait fin
     ctx.lineWidth = 1;
     ctx.stroke();
-    if (echelle > 0.7 && typeof alt === 'number') { ctx.fillStyle = `rgba(255,255,255,${0.75 * (1 - v)})`; ctx.font = '12px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.fillText(`${Math.round(alt)} m`, e.x, e.y + 20 * echelle); } // altitude quand on zoome
+    if (echelle > 0.7 && typeof alt === 'number') { ctx.fillStyle = `rgba(255,255,255,${0.75 * (1 - v)})`; ctx.font = '12px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.fillText(`${Math.round(alt)} m${sc?.sol ? ` · ${INFOS_SOL[sc.sol].nom}` : ''}${sc?.route ? ' · chemin' : ''}`, e.x, e.y + 20 * echelle); } // altitude quand on zoome
     if (!enVoyage && distance(hx, trajet.length ? trajet[trajet.length - 1] : etat.pion) === 1) { ctx.setLineDash([6, 5]); ctx.strokeStyle = 'rgba(160, 200, 240, 0.7)'; ctx.lineWidth = 1.5; ctx.stroke(); ctx.setLineDash([]); } // cases où l'on peut aller
   }
   if (trajet.length) {
@@ -232,7 +257,7 @@ function toucher(px: number, py: number): void {
   if (trajet.some((t) => cle(t) === cle(h))) { showToast('Cette case est déjà dans le tracé.'); return; } // pas de boucle
   if (trajet.length >= MAX_CASES) { showToast(`Un trajet fait ${MAX_CASES} cases au plus. Joue-le, puis trace la suite.`); return; } // longueur limitée
   trajet.push(h); // prolonge
-  demanderAltitudes(); // relief des cases autour (pour la difficulté)
+  demanderAltitudes(); void demanderSols(); // relief et sols (pour la difficulté)
   majTrajet();
   dessiner();
 }
@@ -322,15 +347,17 @@ export function initCarte(): void {
     etat = etatNeuf({ lat, lon }, Date.now()); // carte neuve, temps de jeu = maintenant
     trajet = []; // plus de tracé
     altitudes.clear(); // relief oublié
+    sols = {}; morceauxEchec.clear(); // sols oubliés
     enCours.clear(); // demandes oubliées
     enregistrer();
     byId('carte-lieu').hidden = true;
-    demanderAltitudes();
+    demanderAltitudes(); void demanderSols();
     centrer();
   });
-  onScreenShown('carte', () => { majTrajet(); nouvelleSure = false; bn.textContent = 'Nouvelle carte ici'; centrer(); demanderAltitudes(); }); // à chaque ouverture
+  onScreenShown('carte', () => { morceauxEchec.clear(); void demanderSols(); majTrajet(); nouvelleSure = false; bn.textContent = 'Nouvelle carte ici'; centrer(); demanderAltitudes(); }); // à chaque ouverture
   if (!etat.origine) etat = etatNeuf(DEPART, Date.now()); // garde-fou
   centrer();
   demanderAltitudes();
   majTrajet();
+  void demanderSols();
 }
