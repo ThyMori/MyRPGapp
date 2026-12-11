@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.19.0 — 2026-12-11
+- GodHorizon : cartes manuscrites (objets montrant approximativement une zone jamais visitée)
+
 ## 0.18.1 — 2026-12-11
 - Carte : on ne trace pas de trajet au-delà d'une case inconnue
 

@@ -2,10 +2,10 @@
 // Un doigt déplace la carte, deux doigts zooment ; toucher des cases à la suite trace un trajet, « Partir » le joue (un jet de dés par étape).
 import { assombrissement, connue, voile } from '../carte/brouillard'; // brouillard
 import { couleurAltitude } from '../carte/couleur'; // couleur selon l'altitude
-import { PERIODE_MS, RAYON_HEX_M, DEPART, attendre, avancer, etatNeuf, periode, type EtatCarte } from '../carte/etat'; // état de la carte
+import { PERIODE_MS, RAYON_CARTE_MAX, couverte, RAYON_HEX_M, DEPART, attendre, avancer, etatNeuf, periode, type EtatCarte } from '../carte/etat'; // état de la carte
 import { versLatLon } from '../carte/geo'; // mètres → latitude / longitude
 import { JOUR_MS } from '../carte/brouillard'; // un jour
-import { type Hex, cle, deCle, depuisPixel, distance, sommets, versPixel } from '../carte/hex'; // grille
+import { type Hex, cle, deCle, depuisPixel, disque, distance, sommets, versPixel } from '../carte/hex'; // grille
 import { altitudeDe } from '../carte/relief'; // relief réel
 import { MAX_CASES, NOMS_DIFFICULTE, chanceEtape, difficulteDeDenivele, regrouper, suiteDe, tempsEstime, tempsEtape, type Difficulte } from '../carte/voyage'; // règle de voyage
 import { d100, issue, LIBELLES, lignes, reussi } from '../brp/derive'; // jets BRP
@@ -149,6 +149,20 @@ function dessiner(): void {
   ctx.fillRect(0, 0, w, h);
   const versEcran = (x: number, y: number) => ({ x: (x - cx) * echelle + w / 2, y: (y - cy) * echelle + h / 2 }); // mètres → pixels
   ctx.lineJoin = 'round'; // angles arrondis
+  for (const cm of etat.cartes) {
+    for (const hx of disque(cm.centre, cm.rayon)) {
+      const k = cle(hx); // clé de la case
+      if (k in etat.vus) continue; // déjà vue : dessinée avec le relief réel
+      const c = versPixel(hx, RAYON_HEX_M); // centre en mètres
+      const e = versEcran(c.x, c.y); // centre à l'écran
+      const marge = RAYON_HEX_M * echelle * 1.2; // un peu plus que le rayon
+      if (e.x < -marge || e.x > w + marge || e.y < -marge || e.y > h + marge) continue; // hors de l'écran
+      const pts = sommets(hx, RAYON_HEX_M).map((p) => versEcran(p.x, p.y)); // sommets
+      ctx.beginPath(); pts.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y))); ctx.closePath(); // contour
+      ctx.fillStyle = '#6b5a3a'; ctx.fill(); // parchemin sombre : on ne voit que l'approximatif
+      ctx.strokeStyle = 'rgba(220, 195, 140, 0.25)'; ctx.lineWidth = 1; ctx.stroke(); // trait d'encre
+    }
+  }
   for (const k of Object.keys(etat.vus)) {
     const hx = deCle(k); // case
     if (!hx) continue; // clé abîmée
@@ -214,7 +228,7 @@ function toucher(px: number, py: number): void {
   if (trajet.length && cle(h) === cle(fin)) { trajet.pop(); majTrajet(); dessiner(); return; } // retouche la dernière : on l'enlève
   if (cle(h) === cle(etat.pion)) return; // sa propre case
   if (distance(h, fin) !== 1) { showToast('Touche une case voisine du bout du tracé (en pointillés).'); return; } // le tracé se prolonge case par case
-  if (trajet.length && !connue(etat.vus, fin)) { showToast("Tu ne peux pas planifier plus loin que l'inconnu : joue ce trajet, tu verras ensuite ce qu'il y a derrière."); return; } // une seule case noire, et c'est la dernière
+  if (trajet.length && !connue(etat.vus, fin) && !couverte(etat.cartes, fin)) { showToast("Tu ne peux pas planifier plus loin que l'inconnu : joue ce trajet, ou procure-toi une carte manuscrite de la région."); return; } // une seule case noire, et c'est la dernière
   if (trajet.some((t) => cle(t) === cle(h))) { showToast('Cette case est déjà dans le tracé.'); return; } // pas de boucle
   if (trajet.length >= MAX_CASES) { showToast(`Un trajet fait ${MAX_CASES} cases au plus. Joue-le, puis trace la suite.`); return; } // longueur limitée
   trajet.push(h); // prolonge
@@ -290,6 +304,14 @@ export function initCarte(): void {
       () => showToast("Position refusée ou indisponible : saisis la latitude et la longitude à la main.", 'error'),
     );
   });
+  byId('btn-carte-manuscrite').addEventListener('click', () => {
+    const n = Math.round(Number(byId<HTMLInputElement>('carte-rayon').value)); // rayon saisi
+    if (!Number.isFinite(n) || n < 1 || n > RAYON_CARTE_MAX) { showToast(`Rayon de 1 à ${RAYON_CARTE_MAX} cases.`, 'error'); return; } // refuse l'absurde
+    etat = { ...etat, cartes: [...etat.cartes, { id: `cm${Date.now()}`, nom: `Carte manuscrite ${etat.cartes.length + 1}`, centre: etat.pion, rayon: n }] }; // la carte devient un objet possédé
+    enregistrer(); demanderAltitudes(); majTrajet(); dessiner();
+    showToast(`Tu possèdes une carte manuscrite de ${n} cases de rayon autour d'ici.`);
+  }); // acquiert une carte
+  byId('btn-carte-effacer-cartes').addEventListener('click', () => { etat = { ...etat, cartes: [] }; enregistrer(); trajet = []; majTrajet(); dessiner(); showToast('Tu ne possèdes plus de carte manuscrite.'); }); // les perd
   const bn = byId('btn-carte-nouvelle'); // nouvelle carte
   bn.addEventListener('click', () => {
     const lat = Number(byId<HTMLInputElement>('carte-lat').value.replace(',', '.')); // latitude saisie

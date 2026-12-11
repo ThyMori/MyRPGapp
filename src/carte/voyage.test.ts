@@ -37,3 +37,19 @@ describe('voyage', () => {
     expect(tempsEstime([{ cases: [{ q: 1, r: 0 }], diff: 1 }])).toBe(30 * 60_000); // une case moyenne = 30 min
   });
 });
+
+describe('cartes manuscrites', () => {
+  it('une case est couverte dans le rayon de la carte', async () => {
+    const { couverte } = await import('./etat'); // module testé
+    const cartes = [{ id: 'a', nom: 'Test', centre: { q: 0, r: 0 }, rayon: 3 }]; // une carte de 3 cases
+    expect(couverte(cartes, { q: 2, r: 1 })).toBe(true); // dedans
+    expect(couverte(cartes, { q: 5, r: 0 })).toBe(false); // dehors
+    expect(couverte([], { q: 0, r: 0 })).toBe(false); // aucune carte
+  });
+  it('les cartes abîmées sont remises en ordre', async () => {
+    const { sanitizeEtat } = await import('./etat'); // module testé
+    const e = sanitizeEtat({ cartes: [{ rayon: 999 }, 'x'] }, 1000); // valeurs absurdes
+    expect(e.cartes[0].rayon).toBe(30); // rayon borné
+    expect(e.cartes.length).toBe(2); // deux entrées gardées, remises en ordre
+  });
+});

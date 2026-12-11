@@ -1,7 +1,7 @@
 // État de la carte d'une aventure : lieu d'origine, position du personnage, temps de jeu, cases vues. Fonctions pures.
 import { voir, type Vus } from './brouillard'; // brouillard
 import type { LatLon } from './geo'; // coordonnées
-import type { Hex } from './hex'; // grille
+import { distance, type Hex } from './hex'; // grille
 
 export const RAYON_HEX_M = 250; // rayon d'un hexagone en mètres (centre → sommet), choisi pour distinguer les bâtiments
 export const COUT_DEPLACEMENT_MS = 20 * 60_000; // temps de jeu pour passer sur une case voisine : 20 minutes
@@ -14,12 +14,28 @@ export interface EtatCarte {
   pion: Hex; // case du personnage
   maintenant: number; // temps de jeu (ms depuis 1970)
   vus: Vus; // dernière vue de chaque case
+  cartes: CarteManuscrite[]; // cartes manuscrites possédées (objets achetés ou trouvés)
+}
+
+// Une carte manuscrite : un objet qui montre, de façon approximative, une zone jamais visitée.
+export interface CarteManuscrite {
+  id: string; // identifiant
+  nom: string; // nom écrit sur le parchemin
+  centre: Hex; // case au centre de la zone dessinée
+  rayon: number; // rayon de la zone, en cases
+}
+
+export const RAYON_CARTE_MAX = 30; // rayon maximal d'une carte manuscrite
+
+// Une case est-elle dessinée sur l'une des cartes manuscrites ?
+export function couverte(cartes: CarteManuscrite[], h: Hex): boolean {
+  return cartes.some((c) => distance(c.centre, h) <= c.rayon); // dans le disque d'une carte
 }
 
 // Un état neuf autour d'un point d'origine.
 export function etatNeuf(origine: LatLon, maintenant: number): EtatCarte {
   const pion = { q: 0, r: 0 }; // on commence au centre
-  return { origine, pion, maintenant, vus: voir({}, pion, maintenant) }; // on voit autour de soi
+  return { origine, pion, maintenant, vus: voir({}, pion, maintenant), cartes: [] }; // on voit autour de soi
 }
 
 // Déplace le personnage sur une case : le temps passe, puis on voit autour de la nouvelle case.
@@ -68,5 +84,11 @@ export function sanitizeEtat(raw: unknown, maintenant: number): EtatCarte {
       if (/^-?\d+,-?\d+$/.test(k) && typeof t === 'number' && Number.isFinite(t)) vus[k] = t; // case bien formée
     }
   }
-  return { origine, pion, maintenant: base.maintenant, vus: Object.keys(vus).length ? vus : voir({}, pion, base.maintenant) }; // état en ordre
+  const cartes: CarteManuscrite[] = (Array.isArray(o.cartes) ? o.cartes : []).slice(0, 50).map((x: Record<string, unknown>, i: number) => ({
+    id: typeof x?.id === 'string' && x.id ? x.id.slice(0, 40) : `cm${i}`, // identifiant
+    nom: typeof x?.nom === 'string' && x.nom ? x.nom.slice(0, 80) : 'Carte manuscrite', // nom
+    centre: { q: Math.round(nombre(((x?.centre ?? {}) as Record<string, unknown>).q, -100000, 100000, 0)), r: Math.round(nombre(((x?.centre ?? {}) as Record<string, unknown>).r, -100000, 100000, 0)) }, // centre
+    rayon: Math.round(nombre(x?.rayon, 1, RAYON_CARTE_MAX, 6)), // rayon
+  }));
+  return { origine, pion, maintenant: base.maintenant, vus: Object.keys(vus).length ? vus : voir({}, pion, base.maintenant), cartes }; // état en ordre
 }
