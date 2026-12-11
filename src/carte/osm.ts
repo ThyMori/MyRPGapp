@@ -1,7 +1,7 @@
 // Lecture des sols dans OpenStreetMap par Overpass, depuis le navigateur. Les cases sont demandées par « morceaux » (une case H3 de résolution 6 = 49 cases de voyage).
 import { echantillonsDeCase } from './echantillons'; // points de lecture
 import type { LatLon } from './geo'; // coordonnées
-import { lireDetails, lireOverpass, solsDesCases, type Details } from './osmLecture'; // lecture
+import { habitatDesCases, lireDetails, lireOverpass, solsDesCases, type DetailsStockes } from './osmLecture'; // lecture
 import type { SolCase } from './sol'; // sol d'une case
 import { casesDuMorceau, contourDe, type Cell } from '../monde/grille'; // grille mondiale
 
@@ -14,7 +14,7 @@ function requete(sud: number, ouest: number, nord: number, est: number): string 
 }
 
 // Demande les sols d'un morceau. Rend null si aucun serveur n'a répondu (le jeu continue sans sols).
-export async function chargerMorceau(origine: LatLon, m: Cell): Promise<{ sols: Record<string, SolCase>; details: Details } | null> {
+export async function chargerMorceau(origine: LatLon, m: Cell): Promise<{ sols: Record<string, SolCase>; details: DetailsStockes } | null> {
   const cases = casesDuMorceau(m); // cases de voyage du morceau
   const sommets = cases.flatMap((c) => contourDe(c)); // tous les sommets
   const marge = 0.003; // environ 300 m de marge pour les surfaces qui débordent
@@ -27,7 +27,8 @@ export async function chargerMorceau(origine: LatLon, m: Cell): Promise<{ sols: 
       const json = await r.json(); // réponse
       const ech: Record<string, { x: number; y: number }[]> = {}; // points de chaque case
       for (const c of cases) ech[c] = echantillonsDeCase(c, origine); // calcul des points
-      return { sols: solsDesCases(lireOverpass(json, origine), ech), details: lireDetails(json, origine) }; // sol de chaque case, rivières et bâtiments
+      const det = lireDetails(json, origine); // rivières, routes, bâtiments
+      return { sols: solsDesCases(lireOverpass(json, origine), ech), details: { rivieres: det.rivieres, routes: det.routes, habitat: habitatDesCases(det.batiments, origine, new Set(cases)) } }; // sol de chaque case, rivières, routes et habitat par case
     } catch {
       // réseau coupé ou réponse illisible : serveur suivant
     }

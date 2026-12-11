@@ -77,3 +77,27 @@ export function tracerColline(ctx: CanvasRenderingContext2D, cx: number, cy: num
     ctx.fillStyle = d; ctx.fill();
   }
 }
+
+// Un tronçon de route : bord sombre puis surface claire ; une piste est plus fine et en pointillés.
+export function tracerRoute(ctx: CanvasRenderingContext2D, pts: number[], largeur: number, piste: boolean, alpha: number): void {
+  if (pts.length < 4 || alpha <= 0) return; // rien à tracer
+  ctx.save(); ctx.globalAlpha = alpha; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  const chemin = () => { ctx.beginPath(); ctx.moveTo(pts[0], pts[1]); for (let i = 2; i < pts.length; i += 2) ctx.lineTo(pts[i], pts[i + 1]); }; // tracé
+  if (piste) {
+    chemin(); ctx.setLineDash([5, 4]); ctx.strokeStyle = 'rgba(70, 45, 20, 0.85)'; ctx.lineWidth = Math.max(1.2, largeur * 0.5); ctx.stroke(); // piste en pointillés
+  } else {
+    chemin(); ctx.strokeStyle = 'rgba(40, 28, 14, 0.8)'; ctx.lineWidth = largeur + 2; ctx.stroke(); // bord
+    chemin(); ctx.strokeStyle = '#e6d6a0'; ctx.lineWidth = largeur; ctx.stroke(); // surface
+  }
+  ctx.restore();
+}
+
+// Un hameau, un village ou une ville : quelques maisons groupées, de plus en plus nombreuses avec le nombre de bâtiments. r = rayon de la case en pixels.
+export function tracerVillage(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, n: number, g: number, alpha: number): void {
+  if (n < 4 || alpha <= 0) return; // maisons isolées : rien
+  const nb = n < 15 ? 2 : n < 60 ? 4 : n < 200 ? 7 : 11; // nombre de maisons dessinées
+  const etalement = r * (n < 15 ? 0.14 : n < 60 ? 0.2 : n < 200 ? 0.27 : 0.34); // taille du groupe
+  const rnd = alea(g ^ 0x51ed); // hasard stable
+  const pts = semis(g ^ 0x7f4a, nb, 0.3).map((p) => ({ x: x + p.x * etalement, y: y + p.y * etalement })); // positions
+  for (const p of pts) tracerMaison(ctx, p.x, p.y, Math.max(4, r * 0.1), Math.max(5, r * 0.15), Math.round(rnd() * 6) * 15 - 45, alpha, Math.floor(rnd() * 1e6)); // une maison
+}

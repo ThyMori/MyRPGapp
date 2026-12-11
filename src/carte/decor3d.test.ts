@@ -1,7 +1,8 @@
 // Tests des rivières, bâtiments et reliefs.
 import { describe, expect, it } from 'vitest'; // outils de test
 import { lisser, typeRelief } from './decor3d'; // module testé
-import { alleger, empreinte, lireDetails } from './osmLecture'; // lecture
+import { alleger, empreinte, habitatDesCases, lireDetails } from './osmLecture'; // lecture
+import { cellDe } from '../monde/grille'; // grille mondiale
 
 describe('décor 3D', () => {
   it('lisser garde les extrémités et ajoute des points', () => {
@@ -31,6 +32,25 @@ describe('décor 3D', () => {
     ] }, o); // lecture
     expect(d.rivieres.length).toBe(1); // une rivière
     expect(d.batiments.length).toBe(1); // un bâtiment
-    expect(lireDetails(null, o)).toEqual({ rivieres: [], batiments: [] }); // réponse absurde
+    expect(lireDetails(null, o)).toEqual({ rivieres: [], routes: [], batiments: [] }); // réponse absurde
+  });
+  it('ne garde que les routes qui comptent et regroupe les bâtiments par case', () => {
+    const o = { lat: 44.76, lon: -0.64 }; // origine
+    const ligne = [{ lat: 44.76, lon: -0.64 }, { lat: 44.761, lon: -0.639 }, { lat: 44.762, lon: -0.64 }]; // un tracé
+    const d = lireDetails({ elements: [
+      { type: 'way', id: 10, tags: { highway: 'primary' }, geometry: ligne },
+      { type: 'way', id: 11, tags: { highway: 'track' }, geometry: ligne },
+      { type: 'way', id: 12, tags: { highway: 'residential' }, geometry: ligne },
+      { type: 'way', id: 13, tags: { highway: 'footway' }, geometry: ligne },
+    ] }, o); // lecture
+    expect(d.routes.map((r) => r.id)).toEqual([10, 11]); // ni rues ni sentiers
+    expect(d.routes[1].piste).toBe(true); // la piste est signalée
+    const c0 = cellDe(o); // case de départ
+    const bats: [number, number, number, number, number, number][] = [[1, 0, 0, 8, 10, 0], [2, 10, 10, 8, 10, 0], [3, 20, 0, 8, 10, 0]]; // trois maisons proches de l'origine
+    const h = habitatDesCases(bats, o, new Set([c0])); // regroupées par case
+    expect(h.length).toBe(1); // une seule case
+    expect(h[0][0]).toBe(c0); // la bonne
+    expect(h[0][1]).toBe(3); // trois bâtiments
+    expect(habitatDesCases(bats, o, new Set())).toEqual([]); // case non demandée : rien
   });
 });

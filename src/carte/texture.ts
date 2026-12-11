@@ -18,7 +18,7 @@ function maison(ctx: CanvasRenderingContext2D, x: number, y: number, t: number):
 }
 
 // Décore une case. (cx, cy) = centre en pixels, r = rayon en pixels. `relief` = écart d'altitude avec les voisines (m), 0 si inconnu.
-export function decorerCase(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, q: number, rr: number, sol: Sol | null, route: boolean, relief: number): void {
+export function decorerCase(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, q: number, rr: number, sol: Sol | null, relief: number): void {
   if (r < 14) return; // trop petit pour être lisible
   const g = graine(q, rr); // graine de la case
   const t = r * 0.42; // taille d'un pictogramme
@@ -60,13 +60,6 @@ export function decorerCase(ctx: CanvasRenderingContext2D, cx: number, cy: numbe
       ctx.fillStyle = 'rgba(0, 0, 0, 0.22)'; ctx.fill();
       ctx.beginPath(); ctx.arc(x, y, r * 0.3, Math.PI * 1.05, Math.PI * 1.55); ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)'; ctx.lineWidth = Math.max(1, r * 0.04); ctx.stroke(); // reflet côté lumière
     }
-  }
-  if (route) { // chemin sinueux qui traverse la case
-    const rnd = alea(g ^ 0x9e37); const a = rnd() * Math.PI; // direction du chemin
-    const dx = Math.cos(a) * r * 0.95; const dy = Math.sin(a) * r * 0.95; // demi-longueur
-    ctx.beginPath(); ctx.moveTo(-dx, -dy); ctx.quadraticCurveTo(-dy * 0.5, dx * 0.5, dx, dy); // courbe
-    ctx.strokeStyle = 'rgba(30, 20, 10, 0.4)'; ctx.lineWidth = Math.max(2, r * 0.1); ctx.stroke(); // bord
-    ctx.strokeStyle = '#d9c590'; ctx.lineWidth = Math.max(1, r * 0.06); ctx.stroke(); // sable
   }
   ctx.restore();
 }

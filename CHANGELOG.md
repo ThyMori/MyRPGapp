@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.24.2 — 2026-12-11
+- Carte : vraies routes d'OpenStreetMap (grands axes et pistes) et hameaux/villages au lieu de tous les bâtiments
+
 ## 0.24.1 — 2026-12-11
 - Carte : zoom et déplacement fluides (dessin léger pendant le geste, net après une courte pause)
 

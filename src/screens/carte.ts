@@ -13,8 +13,8 @@ import type { BrpChar } from '../brp/model'; // fiche
 import { INFOS_SOL, difficulteCase, type SolCase } from '../carte/sol'; // sols
 import { chargerMorceau } from '../carte/osm'; // lecture d'OpenStreetMap
 import { loadDetails, loadSols, saveDetails, saveSols } from '../state/sols'; // sols gardés
-import { lisser, tracerColline, tracerEau, tracerMaison, tracerMontagne, typeRelief } from '../carte/decor3d'; // rivières, maisons, reliefs
-import type { Batiment, Riviere } from '../carte/osmLecture'; // détails
+import { lisser, tracerColline, tracerEau, tracerMontagne, tracerRoute, tracerVillage, typeRelief } from '../carte/decor3d'; // rivières, routes, villages, reliefs
+import type { Habitat, Riviere, Route } from '../carte/osmLecture'; // détails
 import { creerMaillage, rendreTerrain, type InfoCase, type Maillage, type RVB } from '../carte/terrain'; // rendu du terrain
 import { decorerCase } from '../carte/texture'; // pictogrammes
 import { cryptoRng } from '../rules/rng'; // tirage sûr
@@ -37,7 +37,8 @@ const morceauxEchec = new Set<string>(); // morceaux que le réseau a refusés (
 let solsActif = false; // une lecture de sols est en cours
 const detailsInit = loadDetails(etat.origine); // rivières et bâtiments gardés
 const rivieres = new Map<number, Riviere>(detailsInit.rivieres.map((r) => [r.id, r])); // cours d'eau par identifiant
-const batiments = new Map<number, Batiment>(detailsInit.batiments.map((b) => [b[0], b])); // bâtiments par identifiant
+const routes = new Map<number, Route>(detailsInit.routes.map((r) => [r.id, r])); // routes par identifiant
+const habitat = new Map<string, Habitat>(detailsInit.habitat.map((h) => [h[0], h])); // habitat par case
 const lisses = new Map<number, number[]>(); // cours d'eau lissés, gardés pour ne pas les recalculer
 let reduite: HTMLCanvasElement | null = null; // image réduite du terrain
 let trajet: Cell[] = []; // cases tracées, dans l'ordre, à partir du personnage
@@ -231,8 +232,9 @@ async function demanderSols(): Promise<void> {
       sols = { ...sols, ...r.sols }; // sols ajoutés
       saveSols(sols); // gardés
       for (const rv of r.details.rivieres) rivieres.set(rv.id, rv); // cours d'eau ajoutés
-      for (const b of r.details.batiments) batiments.set(b[0], b); // bâtiments ajoutés
-      saveDetails(etat.origine, { rivieres: [...rivieres.values()], batiments: [...batiments.values()] }); // gardés (si le stockage est plein, ils restent en mémoire)
+      for (const rt of r.details.routes) routes.set(rt.id, rt); // routes ajoutées
+      for (const h of r.details.habitat) habitat.set(h[0], h); // habitat ajouté
+      saveDetails(etat.origine, { rivieres: [...rivieres.values()], routes: [...routes.values()], habitat: [...habitat.values()] }); // gardés (si le stockage est plein, ils restent en mémoire)
       majTrajet(); dessinerBientot(); // couleurs et difficultés à jour
     }
   } finally { solsActif = false; }
@@ -278,12 +280,12 @@ function dessiner(rapide = false): void {
     ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; // agrandissement lissé
     ctx.drawImage(reduite, 0, 0, nw * pas, nh * pas);
   }
-  // 1 bis. Rivières qui serpentent (par-dessus le terrain, voilées comme lui).
-  for (const rv of rivieres.values()) {
-    let lis = lisses.get(rv.id); // tracé lissé
-    if (!lis) { lis = lisser(rv.pts, 2); lisses.set(rv.id, lis); }
+  // 1 bis. Rivières qui serpentent, puis routes (par-dessus le terrain, voilées comme lui).
+  const tracerReseau = (id: number, pts: number[], tours: number, trace: (run: number[], alpha: number) => void): void => {
+    let lis = lisses.get(id); // tracé lissé
+    if (!lis) { lis = lisser(pts, tours); lisses.set(id, lis); }
     let run: number[] = []; let alphaRun = -1; // tronçon en cours et son opacité
-    const fin = (): void => { if (run.length >= 4) tracerEau(ctx, run, Math.max(2, rv.w * echelle), alphaRun); run = []; }; // trace le tronçon
+    const fin = (): void => { if (run.length >= 4) trace(run, alphaRun); run = []; }; // trace le tronçon
     for (let i = 0; i < lis.length; i += 2) {
       const sx = (lis[i] - cx) * echelle + w / 2; const sy = (lis[i + 1] - cy) * echelle + h / 2; // à l'écran
       if (sx < -w || sx > 2 * w || sy < -h || sy > 2 * h) { fin(); alphaRun = -1; continue; } // très loin de l'écran : on ne trace pas
@@ -294,7 +296,9 @@ function dessiner(rapide = false): void {
       run.push(sx, sy);
     }
     fin();
-  }
+  };
+  for (const rv of rivieres.values()) tracerReseau(rv.id, rv.pts, 2, (run, a) => tracerEau(ctx, run, Math.max(2, rv.w * echelle), a)); // rivières
+  for (const rt of routes.values()) tracerReseau(-rt.id, rt.pts, 1, (run, a) => tracerRoute(ctx, run, Math.max(rt.piste ? 1.5 : 2.5, rt.w * echelle * 1.2), rt.piste, a * 0.95)); // routes
   // 2. Décor par case : arbres, maisons, reliefs, quadrillage discret, altitude.
   const R = ARETE_M * echelle; // rayon d'une case en pixels
   for (const key of Object.keys(etat.vus)) {
@@ -310,7 +314,7 @@ function dessiner(rapide = false): void {
     const sc = sols[key]; // sol de la case
     const v = voile(etat.vus, key, etat.maintenant); // assombrissement
     const g = graineDe(key); // graine du décor
-    if (!rapide && v < 0.6) { ctx.save(); ctx.clip(); ctx.globalAlpha = 1 - v; decorerCase(ctx, e.x, e.y, R, g, 0, sc?.sol === 'foret' || (sc?.sol === 'urbain' && batiments.size === 0) ? sc.sol : null, sc?.route === true, 0); ctx.restore(); } // arbres, maisons génériques (sans données de bâtiments) et chemins
+    if (!rapide && v < 0.6) { ctx.save(); ctx.clip(); ctx.globalAlpha = 1 - v; decorerCase(ctx, e.x, e.y, R, g, 0, sc?.sol === 'foret' || (sc?.sol === 'urbain' && habitat.size === 0) ? sc.sol : null, 0); ctx.restore(); } // arbres et maisons génériques (tant qu'on ne connaît pas l'habitat réel)
     if (!rapide && v < 0.6 && R > 14 && typeof alt === 'number' && sc?.sol !== 'eau') {
       const ec = ecartRelief(key, alt); // écart avec les voisines
       const rel = typeRelief(alt, ec); // plat, colline ou montagne
@@ -334,14 +338,13 @@ function dessiner(rapide = false): void {
     }
     ctx.setLineDash([]);
   }
-  // 3. Bâtiments dessinés un à un (quand on est assez près pour les distinguer).
-  if (!rapide && echelle >= 0.12) {
-    for (const b of batiments.values()) {
-      const sx = (b[1] - cx) * echelle + w / 2; const sy = (b[2] - cy) * echelle + h / 2; // centre à l'écran
-      if (sx < -20 || sx > w + 20 || sy < -20 || sy > h + 20) continue; // hors de l'écran
-      const c = caseDe(b[1], b[2]); // case du bâtiment
-      if (!k0(c)) continue; // jamais vue : on ne sait pas qu'il existe
-      tracerMaison(ctx, sx, sy, Math.max(3, b[3] * echelle * 1.4), Math.max(4, b[4] * echelle * 1.4), b[5], 1 - voile(etat.vus, c, etat.maintenant), b[0]); // maison un peu agrandie pour rester lisible
+  // 3. Hameaux, villages et villes : quelques maisons groupées selon le nombre de bâtiments de la case.
+  if (!rapide) {
+    for (const hb of habitat.values()) {
+      const sx = (hb[2] - cx) * echelle + w / 2; const sy = (hb[3] - cy) * echelle + h / 2; // centre du groupe à l'écran
+      if (sx < -R || sx > w + R || sy < -R || sy > h + R) continue; // hors de l'écran
+      if (!k0(hb[0])) continue; // jamais vue : on ne sait pas qu'il existe
+      tracerVillage(ctx, sx, sy, R, hb[1], graineDe(hb[0]), 1 - voile(etat.vus, hb[0], etat.maintenant)); // le groupe de maisons
     }
   }
   if (trajet.length) {
@@ -499,7 +502,7 @@ export function initCarte(): void {
     trajet = []; // plus de tracé
     altitudes.clear(); // relief oublié
     morceauxEchec.clear(); // nouvel essai pour tous les morceaux
-    rivieres.clear(); batiments.clear(); lisses.clear(); // rivières et bâtiments oubliés (ils sont repérés par rapport à l'origine)
+    rivieres.clear(); routes.clear(); habitat.clear(); lisses.clear(); // rivières, routes et habitat oubliés (ils sont repérés par rapport à l'origine)
     centresM.clear(); contoursM.clear(); maillageVue = null; // repère changé : positions recalculées
     enCours.clear(); // demandes oubliées
     enregistrer();
