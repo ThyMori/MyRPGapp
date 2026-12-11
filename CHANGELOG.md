@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.23.0 — 2026-12-11
+- GodHorizon : rivières qui serpentent, maisons dessinées une à une, montagnes et collines en perspective
+
 ## 0.22.0 — 2026-12-11
 - GodHorizon : terrain continu façon jeu de stratégie (couleurs qui se fondent, frontières irrégulières, relief ombré, forêts denses)
 

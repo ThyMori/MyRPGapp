@@ -1,7 +1,7 @@
 // Lecture des sols dans OpenStreetMap par Overpass, depuis le navigateur. Les cases sont demandées par paquets (« morceaux »).
 import { versLatLon, type LatLon } from './geo'; // géographie
 import { versPixel, type Hex } from './hex'; // grille
-import { lireOverpass, solsDesCases } from './osmLecture'; // lecture
+import { lireDetails, lireOverpass, solsDesCases, type Details } from './osmLecture'; // lecture
 import type { SolCase } from './sol'; // sol d'une case
 
 export const MORCEAU = 5; // un morceau = un carré de 5 × 5 cases en coordonnées (q, r)
@@ -27,7 +27,7 @@ function requete(sud: number, ouest: number, nord: number, est: number): string 
 }
 
 // Demande les sols d'un morceau. Rend null si aucun serveur n'a répondu (le jeu continue sans sols).
-export async function chargerMorceau(origine: LatLon, m: string, rayon: number): Promise<Record<string, SolCase> | null> {
+export async function chargerMorceau(origine: LatLon, m: string, rayon: number): Promise<{ sols: Record<string, SolCase>; details: Details } | null> {
   const cases = casesDuMorceau(m); // cases du morceau
   const pts = cases.map((h) => { const c = versPixel(h, rayon); return versLatLon(origine, c.x, c.y); }); // centres
   const marge = 0.003; // environ 300 m de marge pour les surfaces qui débordent
@@ -37,8 +37,8 @@ export async function chargerMorceau(origine: LatLon, m: string, rayon: number):
     try {
       const r = await fetch(url, { method: 'POST', body: `data=${encodeURIComponent(requete(sud, ouest, nord, est))}`, headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }); // demande
       if (!r.ok) continue; // serveur occupé : on essaie l'autre
-      const donnees = lireOverpass(await r.json(), origine); // lecture
-      return solsDesCases(donnees, cases, rayon); // sol de chaque case
+      const json = await r.json(); // réponse
+      return { sols: solsDesCases(lireOverpass(json, origine), cases, rayon), details: lireDetails(json, origine) }; // sol de chaque case, rivières et bâtiments
     } catch {
       // réseau coupé ou réponse illisible : serveur suivant
     }

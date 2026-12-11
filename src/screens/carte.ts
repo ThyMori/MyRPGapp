@@ -5,14 +5,16 @@ import { couleurAltitude } from '../carte/couleur'; // couleur selon l'altitude
 import { PERIODE_MS, RAYON_CARTE_MAX, couverte, RAYON_HEX_M, DEPART, attendre, avancer, etatNeuf, periode, type EtatCarte } from '../carte/etat'; // état de la carte
 import { versLatLon } from '../carte/geo'; // mètres → latitude / longitude
 import { JOUR_MS } from '../carte/brouillard'; // un jour
-import { type Hex, cle, deCle, depuisPixel, distance, sommets, versPixel } from '../carte/hex'; // grille
+import { type Hex, cle, deCle, depuisPixel, distance, voisins, sommets, versPixel } from '../carte/hex'; // grille
 import { altitudeDe } from '../carte/relief'; // relief réel
 import { MAX_CASES, NOMS_DIFFICULTE, chanceEtape, difficulteDeDenivele, regrouper, suiteDe, tempsEstime, tempsEtape, type Difficulte } from '../carte/voyage'; // règle de voyage
 import { d100, issue, LIBELLES, lignes, reussi } from '../brp/derive'; // jets BRP
 import type { BrpChar } from '../brp/model'; // fiche
 import { INFOS_SOL, difficulteCase, type SolCase } from '../carte/sol'; // sols
 import { chargerMorceau, morceauDe } from '../carte/osm'; // lecture d'OpenStreetMap
-import { loadSols, saveSols } from '../state/sols'; // sols gardés
+import { loadDetails, loadSols, saveDetails, saveSols } from '../state/sols'; // sols gardés
+import { lisser, tracerColline, tracerEau, tracerMaison, tracerMontagne, typeRelief } from '../carte/decor3d'; // rivières, maisons, reliefs
+import type { Batiment, Riviere } from '../carte/osmLecture'; // détails
 import { rendreTerrain, type InfoCase, type RVB } from '../carte/terrain'; // rendu du terrain
 import { decorerCase } from '../carte/texture'; // pictogrammes
 import { cryptoRng } from '../rules/rng'; // tirage sûr
@@ -33,6 +35,10 @@ let echelle = 0.25; // pixels par mètre
 let sols: Record<string, SolCase> = loadSols(etat.origine); // sol de chaque case déjà lue
 const morceauxEchec = new Set<string>(); // morceaux que le réseau a refusés (réessayés à la prochaine ouverture)
 let solsActif = false; // une lecture de sols est en cours
+const detailsInit = loadDetails(etat.origine); // rivières et bâtiments gardés
+const rivieres = new Map<number, Riviere>(detailsInit.rivieres.map((r) => [r.id, r])); // cours d'eau par identifiant
+const batiments = new Map<number, Batiment>(detailsInit.batiments.map((b) => [b[0], b])); // bâtiments par identifiant
+const lisses = new Map<number, number[]>(); // cours d'eau lissés, gardés pour ne pas les recalculer
 let reduite: HTMLCanvasElement | null = null; // image réduite du terrain
 let trajet: Hex[] = []; // cases tracées, dans l'ordre, à partir du personnage
 let enVoyage = false; // un voyage est en cours (les touchers sont ignorés)
@@ -158,6 +164,13 @@ function hexVersRvb(css: string): RVB {
   return r;
 }
 
+// Écart entre l'altitude d'une case et la moyenne de ses voisines connues (mètres) : sert à dessiner collines et montagnes.
+function ecartRelief(h: Hex, alt: number): number {
+  const vs = voisins(h).map((n) => altitudes.get(cle(n))).filter((a): a is number => typeof a === 'number'); // voisines à altitude connue
+  if (!vs.length) return 0; // rien à comparer
+  return Math.abs(alt - vs.reduce((a, b) => a + b, 0) / vs.length); // écart à la moyenne
+}
+
 // Couleurs naturelles par sol (rouge, vert, bleu).
 const COULEURS_SOL: Record<string, RVB> = { eau: [52, 104, 148], marais: [84, 112, 92], foret: [44, 84, 46], champ: [176, 162, 84], prairie: [112, 152, 72], urbain: [140, 132, 118], friche: [146, 128, 86] };
 
@@ -168,8 +181,13 @@ function infoDeCase(h: Hex): InfoCase {
   const sc = sols[k]; // sol lu
   const alt = altitudes.get(k); // altitude
   if (!vue) return couverte(etat.cartes, h) ? { rvb: [128, 104, 66], alt: null, voile: 0.15, tex: 'parchemin' } : { rvb: [11, 12, 14], alt: null, voile: 0, tex: 'inconnu' }; // parchemin ou inconnu
-  const rvb: RVB = sc?.sol ? COULEURS_SOL[sc.sol] : typeof alt === 'number' ? hexVersRvb(couleurAltitude(alt)) : [108, 142, 76]; // sol, sinon relief, sinon herbe
+  const rvb: RVB = typeof alt === 'number' && alt > 900 ? [122, 114, 100] : sc?.sol ? COULEURS_SOL[sc.sol] : typeof alt === 'number' ? hexVersRvb(couleurAltitude(alt)) : [108, 142, 76]; // haute montagne : roche ; sinon sol, relief, herbe
   return { rvb, alt: typeof alt === 'number' ? alt : null, voile: voile(etat.vus, h, etat.maintenant), tex: sc?.sol ?? 'neutre' }; // infos
+}
+
+// Une case est-elle déjà vue ?
+function k0(h: Hex): boolean {
+  return cle(h) in etat.vus; // vue au moins une fois
 }
 
 // Lit les sols d'OpenStreetMap des cases connues ou tracées, un morceau à la fois.
@@ -183,8 +201,11 @@ async function demanderSols(): Promise<void> {
       const m = morceauDe(manque[0]); // prochain morceau
       const r = await chargerMorceau(etat.origine, m, RAYON_HEX_M); // lecture
       if (r === null) { morceauxEchec.add(m); continue; } // réseau refusé : on passe au suivant
-      sols = { ...sols, ...r }; // sols ajoutés
+      sols = { ...sols, ...r.sols }; // sols ajoutés
       saveSols(etat.origine, sols); // gardés
+      for (const rv of r.details.rivieres) rivieres.set(rv.id, rv); // cours d'eau ajoutés
+      for (const b of r.details.batiments) batiments.set(b[0], b); // bâtiments ajoutés
+      saveDetails(etat.origine, { rivieres: [...rivieres.values()], batiments: [...batiments.values()] }); // gardés (si le stockage est plein, ils restent en mémoire)
       majTrajet(); dessiner(); // couleurs et difficultés à jour
     }
   } finally { solsActif = false; }
@@ -219,6 +240,23 @@ function dessiner(): void {
     ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; // agrandissement lissé
     ctx.drawImage(reduite, 0, 0, nw * pas, nh * pas);
   }
+  // 1 bis. Rivières qui serpentent (par-dessus le terrain, voilées comme lui).
+  for (const rv of rivieres.values()) {
+    let lis = lisses.get(rv.id); // tracé lissé
+    if (!lis) { lis = lisser(rv.pts, 2); lisses.set(rv.id, lis); }
+    let run: number[] = []; let alphaRun = -1; // tronçon en cours et son opacité
+    const px = RAYON_HEX_M; // (rayon pour retrouver la case)
+    const fin = (): void => { if (run.length >= 4) tracerEau(ctx, run, Math.max(2, rv.w * echelle), alphaRun); run = []; }; // trace le tronçon
+    for (let i = 0; i < lis.length; i += 2) {
+      const sx = (lis[i] - cx) * echelle + w / 2; const sy = (lis[i + 1] - cy) * echelle + h / 2; // à l'écran
+      const hx = depuisPixel(lis[i], lis[i + 1], px); // case du point
+      const a = k0(hx) ? 1 - voile(etat.vus, hx, etat.maintenant) : 0; // visible seulement sur les cases connues
+      const bucket = Math.round(a * 8) / 8; // opacité arrondie (regroupe les points voisins)
+      if (bucket !== alphaRun) { const dernier = run.slice(-2); fin(); run = dernier; alphaRun = bucket; } // changement d'opacité : nouveau tronçon qui reprend le dernier point
+      run.push(sx, sy);
+    }
+    fin();
+  }
   // 2. Décor par case : arbres, maisons, chemins, quadrillage discret, altitude.
   for (const k of Object.keys(etat.vus)) {
     const hx = deCle(k); // case
@@ -235,12 +273,30 @@ function dessiner(): void {
     const sc = sols[k]; // sol de la case
     const rp = RAYON_HEX_M * echelle; // rayon de la case en pixels
     const v = voile(etat.vus, hx, etat.maintenant); // assombrissement
-    if (v < 0.6) { ctx.save(); ctx.clip(); ctx.globalAlpha = 1 - v; decorerCase(ctx, e.x, e.y, rp, hx.q, hx.r, sc?.sol === 'foret' || sc?.sol === 'urbain' ? sc.sol : null, sc?.route === true, 0); ctx.restore(); } // arbres, maisons et chemins (le reste est dans le terrain)
+    if (v < 0.6) { ctx.save(); ctx.clip(); ctx.globalAlpha = 1 - v; decorerCase(ctx, e.x, e.y, rp, hx.q, hx.r, sc?.sol === 'foret' || (sc?.sol === 'urbain' && batiments.size === 0) ? sc.sol : null, sc?.route === true, 0); ctx.restore(); } // arbres, maisons génériques (sans données de bâtiments) et chemins
+    if (v < 0.6 && rp > 14 && typeof alt === 'number' && sc?.sol !== 'eau') {
+      const ec = ecartRelief(hx, alt); // écart avec les voisines
+      const rel = typeRelief(alt, ec); // plat, colline ou montagne
+      ctx.save(); ctx.globalAlpha = 1 - v;
+      if (rel === 'montagne') tracerMontagne(ctx, e.x, e.y, rp, hx.q * 7919 + hx.r * 104729, alt, ec); // pics en perspective
+      else if (rel === 'colline') tracerColline(ctx, e.x, e.y, rp, hx.q * 7919 + hx.r * 104729); // bosses
+      ctx.restore();
+    }
     ctx.strokeStyle = `rgba(255, 255, 255, ${0.1 * (1 - v)})`; // trait fin, discret
     ctx.lineWidth = 1;
     ctx.stroke();
     if (echelle > 0.7 && typeof alt === 'number') { ctx.fillStyle = `rgba(255,255,255,${0.75 * (1 - v)})`; ctx.font = '12px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.fillText(`${Math.round(alt)} m${sc?.sol ? ` · ${INFOS_SOL[sc.sol].nom}` : ''}${sc?.route ? ' · chemin' : ''}`, e.x, e.y + 20 * echelle); } // altitude quand on zoome
     if (!enVoyage && distance(hx, trajet.length ? trajet[trajet.length - 1] : etat.pion) === 1) { ctx.setLineDash([6, 5]); ctx.strokeStyle = 'rgba(160, 200, 240, 0.7)'; ctx.lineWidth = 1.5; ctx.stroke(); ctx.setLineDash([]); } // cases où l'on peut aller
+  }
+  // 3. Bâtiments dessinés un à un (quand on est assez près pour les distinguer).
+  if (echelle >= 0.12) {
+    for (const b of batiments.values()) {
+      const sx = (b[1] - cx) * echelle + w / 2; const sy = (b[2] - cy) * echelle + h / 2; // centre à l'écran
+      if (sx < -20 || sx > w + 20 || sy < -20 || sy > h + 20) continue; // hors de l'écran
+      const hx = depuisPixel(b[1], b[2], RAYON_HEX_M); // case du bâtiment
+      if (!k0(hx)) continue; // jamais vue : on ne sait pas qu'il existe
+      tracerMaison(ctx, sx, sy, Math.max(3, b[3] * echelle * 1.4), Math.max(4, b[4] * echelle * 1.4), b[5], 1 - voile(etat.vus, hx, etat.maintenant), b[0]); // maison un peu agrandie pour rester lisible
+    }
   }
   if (trajet.length) {
     const COULEURS = ['#6fcf7a', '#e6d04f', '#f09a3e', '#e5534b']; // facile → très difficile
@@ -380,6 +436,7 @@ export function initCarte(): void {
     trajet = []; // plus de tracé
     altitudes.clear(); // relief oublié
     sols = {}; morceauxEchec.clear(); // sols oubliés
+    rivieres.clear(); batiments.clear(); lisses.clear(); // rivières et bâtiments oubliés
     enCours.clear(); // demandes oubliées
     enregistrer();
     byId('carte-lieu').hidden = true;
