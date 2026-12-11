@@ -107,7 +107,7 @@ function demanderAltitudes(): void {
     void altitudeDe(centreDe(k)).then((v) => {
       enCours.delete(k); // plus en attente
       altitudes.set(k, v); // altitude (ou null si indisponible)
-      dessiner(); // redessine avec la couleur du relief
+      dessinerBientot(); // redessine avec la couleur du relief (une seule fois pour plusieurs réponses)
     });
   }
 }
@@ -233,13 +233,13 @@ async function demanderSols(): Promise<void> {
       for (const rv of r.details.rivieres) rivieres.set(rv.id, rv); // cours d'eau ajoutés
       for (const b of r.details.batiments) batiments.set(b[0], b); // bâtiments ajoutés
       saveDetails(etat.origine, { rivieres: [...rivieres.values()], batiments: [...batiments.values()] }); // gardés (si le stockage est plein, ils restent en mémoire)
-      majTrajet(); dessiner(); // couleurs et difficultés à jour
+      majTrajet(); dessinerBientot(); // couleurs et difficultés à jour
     }
   } finally { solsActif = false; }
 }
 
 // Dessine la carte.
-function dessiner(): void {
+function dessiner(rapide = false): void {
   const cv = canevas(); // canevas
   const dpr = Math.min(window.devicePixelRatio || 1, 2); // netteté sans surcharge
   const w = cv.clientWidth; // largeur affichée
@@ -267,13 +267,13 @@ function dessiner(): void {
   const alts = new Float32Array(ids.length); // altitude de chaque case (NaN = inconnue)
   ids.forEach((c, i) => { const a = altitudes.get(c); alts[i] = typeof a === 'number' ? a : NaN; });
   // 1. Terrain continu, calculé dans une image réduite puis agrandi (les bords restent doux).
-  const pas = Math.max(2, Math.round(4 / Math.max(1, dpr))); // taille d'un échantillon en pixels CSS
+  const pas = rapide ? 8 : dpr > 1 ? 3 : 4; // taille d'un échantillon en pixels CSS : gros pendant un geste, fin ensuite
   const nw = Math.ceil(w / pas); const nh = Math.ceil(h / pas); // taille de l'image réduite
   if (!reduite || reduite.width !== nw || reduite.height !== nh) { reduite = document.createElement('canvas'); reduite.width = nw; reduite.height = nh; } // canevas réduit
   const rctx = reduite.getContext('2d'); // contexte
   if (rctx) {
     const img = rctx.createImageData(nw, nh); // pixels à remplir
-    rendreTerrain(img, { cx, cy, echelle, w, h, rayon: ARETE_M }, pas, mai, info, alts); // calcule le terrain
+    rendreTerrain(img, { cx, cy, echelle, w, h, rayon: ARETE_M }, pas, mai, info, alts, rapide); // calcule le terrain
     rctx.putImageData(img, 0, 0);
     ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; // agrandissement lissé
     ctx.drawImage(reduite, 0, 0, nw * pas, nh * pas);
@@ -310,8 +310,8 @@ function dessiner(): void {
     const sc = sols[key]; // sol de la case
     const v = voile(etat.vus, key, etat.maintenant); // assombrissement
     const g = graineDe(key); // graine du décor
-    if (v < 0.6) { ctx.save(); ctx.clip(); ctx.globalAlpha = 1 - v; decorerCase(ctx, e.x, e.y, R, g, 0, sc?.sol === 'foret' || (sc?.sol === 'urbain' && batiments.size === 0) ? sc.sol : null, sc?.route === true, 0); ctx.restore(); } // arbres, maisons génériques (sans données de bâtiments) et chemins
-    if (v < 0.6 && R > 14 && typeof alt === 'number' && sc?.sol !== 'eau') {
+    if (!rapide && v < 0.6) { ctx.save(); ctx.clip(); ctx.globalAlpha = 1 - v; decorerCase(ctx, e.x, e.y, R, g, 0, sc?.sol === 'foret' || (sc?.sol === 'urbain' && batiments.size === 0) ? sc.sol : null, sc?.route === true, 0); ctx.restore(); } // arbres, maisons génériques (sans données de bâtiments) et chemins
+    if (!rapide && v < 0.6 && R > 14 && typeof alt === 'number' && sc?.sol !== 'eau') {
       const ec = ecartRelief(key, alt); // écart avec les voisines
       const rel = typeRelief(alt, ec); // plat, colline ou montagne
       ctx.save(); ctx.globalAlpha = 1 - v;
@@ -335,7 +335,7 @@ function dessiner(): void {
     ctx.setLineDash([]);
   }
   // 3. Bâtiments dessinés un à un (quand on est assez près pour les distinguer).
-  if (echelle >= 0.12) {
+  if (!rapide && echelle >= 0.12) {
     for (const b of batiments.values()) {
       const sx = (b[1] - cx) * echelle + w / 2; const sy = (b[2] - cy) * echelle + h / 2; // centre à l'écran
       if (sx < -20 || sx > w + 20 || sy < -20 || sy > h + 20) continue; // hors de l'écran
@@ -367,6 +367,23 @@ function dessiner(): void {
   ctx.lineWidth = 2;
   ctx.stroke();
   majTextes(); // textes autour de la carte
+}
+
+// Redessine une seule fois au prochain rafraîchissement, même si plusieurs réponses (altitudes, sols) arrivent d'un coup.
+let netEnAttente = false; // une image nette est déjà demandée
+function dessinerBientot(): void {
+  if (netEnAttente) return; // déjà demandée
+  netEnAttente = true;
+  requestAnimationFrame(() => { netEnAttente = false; dessiner(false); });
+}
+
+// Dessin pendant un geste : au plus une image par rafraîchissement d'écran, en version légère, puis une image nette après une courte pause.
+let rafEnCours = false; // une image légère est déjà demandée
+let minuterie = 0; // minuterie de l'image nette
+function retoucher(): void {
+  if (!rafEnCours) { rafEnCours = true; requestAnimationFrame(() => { rafEnCours = false; dessiner(true); }); } // une seule image légère par rafraîchissement
+  window.clearTimeout(minuterie); // on repousse l'image nette tant que le geste continue
+  minuterie = window.setTimeout(() => dessiner(false), 180); // image nette après la pause
 }
 
 // Centre la vue sur le personnage.
@@ -417,11 +434,11 @@ function brancherDoigts(): void {
     doigts.set(e.pointerId, apres);
     if (doigts.size === 1) {
       if (depart && Math.hypot(apres.x - depart.x, apres.y - depart.y) > 6) bouge = true; // c'est un glissement, pas un toucher
-      if (bouge) { cx -= (apres.x - avant.x) / echelle; cy -= (apres.y - avant.y) / echelle; dessiner(); } // la carte suit le doigt
+      if (bouge) { cx -= (apres.x - avant.x) / echelle; cy -= (apres.y - avant.y) / echelle; retoucher(); } // la carte suit le doigt
     } else if (doigts.size === 2 && ecart0 > 0) {
       const [a, b] = [...doigts.values()]; // les deux doigts
       echelle = Math.min(ECHELLE_MAX, Math.max(ECHELLE_MIN, echelle0 * (Math.hypot(a.x - b.x, a.y - b.y) / ecart0))); // zoom proportionnel à l'écartement
-      dessiner();
+      retoucher();
     }
   });
   const fin = (e: PointerEvent) => {
@@ -436,7 +453,7 @@ function brancherDoigts(): void {
   cv.addEventListener('wheel', (e) => {
     e.preventDefault(); // la page ne défile pas
     echelle = Math.min(ECHELLE_MAX, Math.max(ECHELLE_MIN, echelle * (e.deltaY < 0 ? 1.15 : 1 / 1.15))); // zoom à la molette
-    dessiner();
+    retoucher();
   }, { passive: false });
 }
 

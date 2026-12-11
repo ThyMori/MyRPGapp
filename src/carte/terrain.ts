@@ -85,7 +85,7 @@ function altitudeLissee(x: number, y: number, rayon: number, m: Maillage, alts: 
 }
 
 // Remplit une image réduite (pas de `pas` pixels) avec le terrain.
-export function rendreTerrain(img: ImageData, v: Vue, pas: number, mai: Maillage, info: (i: number) => InfoCase, alts: Float32Array): void {
+export function rendreTerrain(img: ImageData, v: Vue, pas: number, mai: Maillage, info: (i: number) => InfoCase, alts: Float32Array, rapide = false): void {
   const nw = img.width; const nh = img.height; // taille de l'image réduite
   const hauteur = new Float32Array(nw * nh); // relief de chaque échantillon
   const couleur = new Float32Array(nw * nh * 3); // couleur de chaque échantillon
@@ -98,7 +98,7 @@ export function rendreTerrain(img: ImageData, v: Vue, pas: number, mai: Maillage
       const y = ((j + 0.5) * pas - v.h / 2) / v.echelle + v.cy; // pixel → mètres vers le sud
       let r = 0; let g = 0; let b = 0; let vo = 0; // couleur moyenne et voile
       let tex: InfoCase['tex'] = 'neutre'; // texture dominante
-      const N = 4; // quatre échantillons déformés : les frontières deviennent irrégulières et douces
+      const N = rapide ? 2 : 4; // échantillons déformés : les frontières deviennent irrégulières et douces (moins pendant un geste)
       for (let k = 0; k < N; k++) {
         const dx = (fbm(x / 90 + k * 17.3, y / 90 + k * 5.1, 2) - 0.5) * R * 0.9; // déformation vers l'est
         const dy = (fbm(x / 90 + k * 3.7 + 50, y / 90 + k * 11.9, 2) - 0.5) * R * 0.9; // déformation vers le sud
@@ -111,6 +111,10 @@ export function rendreTerrain(img: ImageData, v: Vue, pas: number, mai: Maillage
       const idx = j * nw + i; // position
       // Textures propres à chaque sol.
       let m = 1; // multiplicateur de luminosité
+      if (rapide) { // pendant un geste : un seul bruit léger, pas de textures fines
+        m = 0.85 + 0.2 * fbm(x / 160, y / 160, 1);
+        const ia = j * nw + i; couleur[ia * 3] = r * m; couleur[ia * 3 + 1] = g * m; couleur[ia * 3 + 2] = b * m; voileT[ia] = vo; hauteur[ia] = 0; connu[ia] = 0; continue;
+      }
       const grain = fbm(x / 14, y / 14, 3); // grain fin
       const large = fbm(x / 160, y / 160, 3); // grandes taches
       m *= 0.8 + 0.2 * large; // variation douce de la couleur, un peu assombrie

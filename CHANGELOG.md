@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.24.1 — 2026-12-11
+- Carte : zoom et déplacement fluides (dessin léger pendant le geste, net après une courte pause)
+
 ## 0.24.0 — 2026-12-11
 - GodHorizon : carte sur la grille mondiale H3 (cases de voyage d'environ 0,9 km, partout sur Terre), anciennes sauvegardes converties
 
