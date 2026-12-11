@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.18.0 — 2026-12-11
+- GodHorizon : voyage par trajet tracé, un jet de dés par étape selon le terrain (règle dans l'archive)
+
 ## 0.17.0 — 2026-12-11
 - GodHorizon : carte hexagonale avec brouillard de guerre et relief réel
 

@@ -28,6 +28,12 @@ export function deplacer(e: EtatCarte, vers: Hex): EtatCarte {
   return { ...e, pion: vers, maintenant, vus: voir(e.vus, vers, maintenant) }; // nouvelle position, nouvelle vue
 }
 
+// Avance d'une case en prenant un temps donné (voyage : le temps dépend du terrain et du jet).
+export function avancer(e: EtatCarte, vers: Hex, ms: number): EtatCarte {
+  const maintenant = e.maintenant + Math.max(0, ms); // le trajet prend du temps
+  return { ...e, pion: vers, maintenant, vus: voir(e.vus, vers, maintenant) }; // nouvelle position, nouvelle vue
+}
+
 // Fait passer le temps (le personnage reste et continue de voir autour de lui).
 export function attendre(e: EtatCarte, ms: number): EtatCarte {
   const maintenant = e.maintenant + Math.max(0, ms); // jamais en arrière

@@ -1,12 +1,19 @@
 // Écran « Carte » de GodHorizon : carte hexagonale zoomable, brouillard de guerre, relief réel.
-// Un doigt déplace la carte, deux doigts zooment ; toucher une case voisine du personnage l'y déplace (le temps de jeu passe).
+// Un doigt déplace la carte, deux doigts zooment ; toucher des cases à la suite trace un trajet, « Partir » le joue (un jet de dés par étape).
 import { assombrissement, voile } from '../carte/brouillard'; // brouillard
 import { couleurAltitude } from '../carte/couleur'; // couleur selon l'altitude
-import { COUT_DEPLACEMENT_MS, PERIODE_MS, RAYON_HEX_M, DEPART, attendre, deplacer, etatNeuf, periode, type EtatCarte } from '../carte/etat'; // état de la carte
+import { PERIODE_MS, RAYON_HEX_M, DEPART, attendre, avancer, etatNeuf, periode, type EtatCarte } from '../carte/etat'; // état de la carte
 import { versLatLon } from '../carte/geo'; // mètres → latitude / longitude
 import { JOUR_MS } from '../carte/brouillard'; // un jour
-import { cle, deCle, depuisPixel, distance, sommets, versPixel } from '../carte/hex'; // grille
+import { type Hex, cle, deCle, depuisPixel, distance, sommets, versPixel } from '../carte/hex'; // grille
 import { altitudeDe } from '../carte/relief'; // relief réel
+import { MAX_CASES, NOMS_DIFFICULTE, chanceEtape, difficulteDeDenivele, regrouper, suiteDe, tempsEstime, tempsEtape, type Difficulte } from '../carte/voyage'; // règle de voyage
+import { d100, issue, LIBELLES, lignes, reussi } from '../brp/derive'; // jets BRP
+import type { BrpChar } from '../brp/model'; // fiche
+import { cryptoRng } from '../rules/rng'; // tirage sûr
+import { loadBrp } from '../state/brp'; // fiches
+import { loadJson } from '../state/storage'; // mémoire locale
+import { rollPercentile } from './roller'; // dés 3D du d100
 import { loadCarte, saveCarte } from '../state/carte'; // stockage
 import { byId } from '../ui/dom'; // éléments
 import { onScreenShown } from '../ui/nav'; // navigation
@@ -18,6 +25,8 @@ const enCours = new Set<string>(); // cases dont l'altitude est en cours de char
 let cx = 0; // centre de la vue, mètres vers l'est
 let cy = 0; // centre de la vue, mètres vers le sud
 let echelle = 0.25; // pixels par mètre
+let trajet: Hex[] = []; // cases tracées, dans l'ordre, à partir du personnage
+let enVoyage = false; // un voyage est en cours (les touchers sont ignorés)
 let nouvelleSure = false; // « Nouvelle carte » attend une confirmation
 const ECHELLE_MIN = 0.04; // zoom minimal
 const ECHELLE_MAX = 2.5; // zoom maximal
@@ -47,7 +56,7 @@ function majTextes(): void {
 
 // Demande l'altitude des cases connues qui n'en ont pas encore.
 function demanderAltitudes(): void {
-  for (const k of Object.keys(etat.vus)) {
+  for (const k of [...Object.keys(etat.vus), ...trajet.map(cle)]) {
     if (altitudes.has(k) || enCours.has(k)) continue; // déjà connue ou déjà demandée
     const h = deCle(k); // case
     if (!h) continue; // clé abîmée
@@ -59,6 +68,70 @@ function demanderAltitudes(): void {
       dessiner(); // redessine avec la couleur du relief
     });
   }
+}
+
+// Personnage qui voyage : la dernière fiche ouverte, sinon la première.
+function voyageur(): BrpChar | null {
+  const liste = loadBrp(); // fiches
+  const id = loadJson('brp.open'); // dernière fiche ouverte
+  return liste.find((c) => c.id === id) ?? liste[0] ?? null; // fiche choisie ou première
+}
+
+// Difficulté de chaque case du trajet (d'après le dénivelé avec la case précédente ; inconnu = facile).
+function difficultes(): Difficulte[] {
+  let prec = etat.pion; // case précédente
+  return trajet.map((h) => {
+    const a = altitudes.get(cle(prec)); // altitude de départ
+    const b = altitudes.get(cle(h)); // altitude d'arrivée
+    prec = h; // la suivante part d'ici
+    return difficulteDeDenivele(typeof a === 'number' && typeof b === 'number' ? b - a : null); // dénivelé
+  });
+}
+
+// Texte « 1 h 20 » pour une durée en ms.
+function duree(ms: number): string {
+  const m = Math.round(ms / 60000); // minutes
+  return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`; // heures et minutes
+}
+
+// Met à jour le résumé du trajet et les boutons.
+function majTrajet(): void {
+  const ok = trajet.length > 0 && !enVoyage; // un trajet prêt à jouer
+  byId<HTMLButtonElement>('btn-carte-partir').disabled = !ok; // « Partir »
+  byId<HTMLButtonElement>('btn-carte-annuler').disabled = trajet.length === 0 || enVoyage; // « Effacer le tracé »
+  const r = byId('carte-trajet'); // résumé
+  if (trajet.length === 0) { r.textContent = 'Touche les cases une à une à partir de ton personnage pour tracer un trajet, puis « Partir ». Retoucher la dernière case l\'enlève.'; return; } // mode d'emploi
+  const et = regrouper(trajet, difficultes()); // étapes
+  r.textContent = `Trajet : ${trajet.length} case${trajet.length > 1 ? 's' : ''}, ${et.length} étape${et.length > 1 ? 's' : ''} (${et.map((e) => NOMS_DIFFICULTE[e.diff]).join(', ')}) · environ ${duree(tempsEstime(et))} si tout va bien · un jet par étape.`; // résumé
+}
+
+// Joue le trajet : un jet par étape, le temps passe selon le terrain et le résultat.
+function partir(): void {
+  const c = voyageur(); // qui voyage
+  if (!c) { showToast("Crée d'abord un personnage dans la fiche : c'est lui qui fait les jets.", 'error'); return; } // il faut une fiche
+  const orientation = lignes(c).find((l) => l.id === 'orientation')?.total ?? 0; // Orientation du personnage
+  const etapes = regrouper(trajet, difficultes()); // étapes
+  enVoyage = true; // verrouille les touchers
+  majTrajet();
+  const suite = (k: number): void => {
+    const fin = (): void => { trajet = []; enVoyage = false; enregistrer(); majTrajet(); centrer(); }; // fin du voyage
+    if (k >= etapes.length) { showToast('Tu arrives au bout du trajet.'); fin(); return; } // trajet terminé
+    const e = etapes[k]; // étape à jouer
+    const chance = chanceEtape(c.caracs.con, orientation, e.diff, periode(etat.maintenant)); // chance du jet
+    const de = d100(cryptoRng); // dé tiré par l'appareil
+    const i = issue(de, chance); // issue
+    rollPercentile(de, () => {
+      const s = suiteDe(i); // conséquence
+      const cases = s.egare ? e.cases.slice(0, 1) : e.cases; // égaré : une seule case de faite
+      for (const h of cases) etat = avancer(etat, h, tempsEtape(1, e.diff, s.facteur)); // avance case par case
+      demanderAltitudes(); // relief des cases nouvellement vues
+      showToast(`Étape ${k + 1}/${etapes.length} (${NOMS_DIFFICULTE[e.diff]}) : d100 = ${de} pour ${chance} % → ${LIBELLES[i]}${s.egare ? ' : tu t\'égares, le trajet s\'arrête.' : ''}`, reussi(i) ? 'ok' : 'error'); // annonce
+      centrer(); // la vue suit
+      if (s.egare) { fin(); return; } // égaré : on arrête
+      window.setTimeout(() => suite(k + 1), 900); // laisse lire avant l'étape suivante
+    });
+  };
+  suite(0); // première étape
 }
 
 // Dessine la carte.
@@ -96,7 +169,20 @@ function dessiner(): void {
     ctx.lineWidth = 1;
     ctx.stroke();
     if (echelle > 0.7 && typeof alt === 'number') { ctx.fillStyle = `rgba(255,255,255,${0.75 * (1 - v)})`; ctx.font = '12px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.fillText(`${Math.round(alt)} m`, e.x, e.y + 20 * echelle); } // altitude quand on zoome
-    if (distance(hx, etat.pion) === 1) { ctx.setLineDash([6, 5]); ctx.strokeStyle = 'rgba(160, 200, 240, 0.7)'; ctx.lineWidth = 1.5; ctx.stroke(); ctx.setLineDash([]); } // cases où l'on peut aller
+    if (!enVoyage && distance(hx, trajet.length ? trajet[trajet.length - 1] : etat.pion) === 1) { ctx.setLineDash([6, 5]); ctx.strokeStyle = 'rgba(160, 200, 240, 0.7)'; ctx.lineWidth = 1.5; ctx.stroke(); ctx.setLineDash([]); } // cases où l'on peut aller
+  }
+  if (trajet.length) {
+    const COULEURS = ['#6fcf7a', '#e6d04f', '#f09a3e', '#e5534b']; // facile → très difficile
+    const ds = difficultes(); // difficultés
+    let prec = versPixel(etat.pion, RAYON_HEX_M); // départ du segment
+    trajet.forEach((h, n) => {
+      const q = versPixel(h, RAYON_HEX_M); // centre de la case
+      const a = versEcran(prec.x, prec.y); const b = versEcran(q.x, q.y); // à l'écran
+      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.strokeStyle = COULEURS[ds[n]]; ctx.lineWidth = 4; ctx.stroke(); // segment coloré
+      ctx.beginPath(); ctx.arc(b.x, b.y, 9, 0, Math.PI * 2); ctx.fillStyle = '#16181c'; ctx.fill(); ctx.stroke(); // pastille
+      ctx.fillStyle = '#fff'; ctx.font = '11px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.fillText(String(n + 1), b.x, b.y + 4); // numéro
+      prec = q;
+    });
   }
   const p = versPixel(etat.pion, RAYON_HEX_M); // centre de la case du personnage
   const pe = versEcran(p.x, p.y); // à l'écran
@@ -117,20 +203,23 @@ function centrer(): void {
   dessiner();
 }
 
-// Case touchée → déplacement si elle est voisine.
+// Case touchée → ajoutée au trajet si elle prolonge le tracé ; la dernière case retouchée est retirée.
 function toucher(px: number, py: number): void {
+  if (enVoyage) return; // pendant le voyage, on ne trace rien
   const cv = canevas(); // canevas
   const x = (px - cv.clientWidth / 2) / echelle + cx; // pixel → mètres vers l'est
   const y = (py - cv.clientHeight / 2) / echelle + cy; // pixel → mètres vers le sud
   const h = depuisPixel(x, y, RAYON_HEX_M); // case touchée
-  const d = distance(h, etat.pion); // éloignement
-  if (d === 0) return; // sa propre case
-  if (d !== 1) { showToast('Trop loin : touche une case voisine de ton personnage (en pointillés).'); return; } // une case à la fois
-  etat = deplacer(etat, h); // déplace (le temps passe, on voit autour)
-  enregistrer(); // sauvegarde
-  demanderAltitudes(); // relief des nouvelles cases
-  showToast(`Tu avances d'une case (${Math.round(COUT_DEPLACEMENT_MS / 60000)} min).`); // retour
-  centrer(); // la vue suit le personnage
+  const fin = trajet.length ? trajet[trajet.length - 1] : etat.pion; // bout du tracé
+  if (trajet.length && cle(h) === cle(fin)) { trajet.pop(); majTrajet(); dessiner(); return; } // retouche la dernière : on l'enlève
+  if (cle(h) === cle(etat.pion)) return; // sa propre case
+  if (distance(h, fin) !== 1) { showToast('Touche une case voisine du bout du tracé (en pointillés).'); return; } // le tracé se prolonge case par case
+  if (trajet.some((t) => cle(t) === cle(h))) { showToast('Cette case est déjà dans le tracé.'); return; } // pas de boucle
+  if (trajet.length >= MAX_CASES) { showToast(`Un trajet fait ${MAX_CASES} cases au plus. Joue-le, puis trace la suite.`); return; } // longueur limitée
+  trajet.push(h); // prolonge
+  demanderAltitudes(); // relief des cases autour (pour la difficulté)
+  majTrajet();
+  dessiner();
 }
 
 // Branche les doigts : déplacer, zoomer, toucher.
@@ -183,6 +272,8 @@ export function initCarte(): void {
   new ResizeObserver(() => dessiner()).observe(byId('carte-zone')); // redessine quand la taille change
   byId('btn-carte-6h').addEventListener('click', () => { etat = attendre(etat, PERIODE_MS); enregistrer(); dessiner(); }); // +6 h
   byId('btn-carte-1j').addEventListener('click', () => { etat = attendre(etat, JOUR_MS); enregistrer(); dessiner(); showToast(`Un jour passe : les lieux déjà vus s'assombrissent (${Math.round(assombrissement(JOUR_MS) * 100)} % de voile pour ce qu'on a quitté).`); }); // +1 jour
+  byId('btn-carte-partir').addEventListener('click', partir); // joue le trajet
+  byId('btn-carte-annuler').addEventListener('click', () => { trajet = []; majTrajet(); dessiner(); }); // efface le tracé
   byId('btn-carte-centre').addEventListener('click', centrer); // recentrer
   byId('btn-carte-lieu').addEventListener('click', () => {
     const p = byId('carte-lieu'); // panneau du lieu
@@ -206,6 +297,7 @@ export function initCarte(): void {
     if (!nouvelleSure) { nouvelleSure = true; bn.textContent = 'Confirmer : tout effacer'; showToast('Une nouvelle carte efface les cases vues. Touche encore pour confirmer.'); return; } // deux appuis
     nouvelleSure = false; bn.textContent = 'Nouvelle carte ici';
     etat = etatNeuf({ lat, lon }, Date.now()); // carte neuve, temps de jeu = maintenant
+    trajet = []; // plus de tracé
     altitudes.clear(); // relief oublié
     enCours.clear(); // demandes oubliées
     enregistrer();
@@ -213,8 +305,9 @@ export function initCarte(): void {
     demanderAltitudes();
     centrer();
   });
-  onScreenShown('carte', () => { nouvelleSure = false; bn.textContent = 'Nouvelle carte ici'; centrer(); demanderAltitudes(); }); // à chaque ouverture
+  onScreenShown('carte', () => { majTrajet(); nouvelleSure = false; bn.textContent = 'Nouvelle carte ici'; centrer(); demanderAltitudes(); }); // à chaque ouverture
   if (!etat.origine) etat = etatNeuf(DEPART, Date.now()); // garde-fou
   centrer();
   demanderAltitudes();
+  majTrajet();
 }
