@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.23.1 — 2026-12-11
+- Doc : proposition de carte du monde en hexagones H3, hors ligne par paquets de région
+
 ## 0.23.0 — 2026-12-11
 - GodHorizon : rivières qui serpentent, maisons dessinées une à une, montagnes et collines en perspective
 
