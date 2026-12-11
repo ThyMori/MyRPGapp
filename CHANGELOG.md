@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.15.0 — 2026-12-11
+- GodHorizon : fiche de personnage BRP (caractéristiques, compétences en %, jet d100, progression à la veillée)
+
 ## 0.14.0 — 2026-12-11
 - Deux jeux séparés : L'Anneau Unique et GodHorizon (archive), thème gris neutre pour GodHorizon
 

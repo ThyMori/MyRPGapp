@@ -141,3 +141,105 @@
 .arch-table th {
   background: var(--bg-raised);
 }
+
+/* Fiche BRP de GodHorizon : formulaire simple sur le thème de l'app. */
+.brp-sec {
+  margin: 0 0 18px;
+}
+.brp-sec h3 {
+  margin: 0 0 8px;
+  color: var(--accent-strong);
+  font-family: var(--font-title);
+  font-size: 1.3rem;
+}
+.brp-sec h4 {
+  margin: 14px 0 4px;
+  color: var(--text-dim);
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.brp-grid,
+.brp-carac {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: 10px;
+}
+.brp-carac {
+  grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+}
+.brp-champ {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 0.85rem;
+  color: var(--text-dim);
+}
+.brp-num,
+.brp-txt {
+  min-height: var(--tap);
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg-sunken);
+  color: var(--text);
+  font: inherit;
+  width: 100%;
+}
+textarea.brp-txt {
+  min-height: 7rem;
+}
+.brp-aide {
+  color: var(--text-dim);
+  font-size: 0.85rem;
+  margin: 6px 0;
+}
+.brp-jet {
+  padding: 10px 12px;
+  margin-bottom: 14px;
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  background: var(--bg-raised);
+}
+.brp-comp {
+  display: grid;
+  grid-template-columns: 1fr auto 4.2rem 3.4rem 2rem;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 0;
+  border-bottom: 1px solid var(--line);
+}
+.brp-nom {
+  min-height: var(--tap);
+  text-align: left;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+  text-decoration: underline dotted var(--text-dim);
+}
+.brp-base {
+  color: var(--text-dim);
+  font-size: 0.8rem;
+}
+.brp-total {
+  text-align: right;
+}
+.brp-coche {
+  width: 1.4rem;
+  height: 1.4rem;
+}
+.brp-carte {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.brp-actions {
+  display: flex;
+  gap: 8px;
+}
+.arch-bar .char-saved {
+  color: var(--text-dim);
+  align-self: center;
+}

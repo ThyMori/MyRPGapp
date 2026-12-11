@@ -2,7 +2,7 @@
 import { normalizeInput, type RollInput } from '../rules/tor'; // remise en ordre des réglages de jet
 
 // Écrans de l'app.
-export const SCREENS = ['roller', 'characters', 'oracles', 'archive'] as const;
+export const SCREENS = ['roller', 'characters', 'oracles', 'archive', 'fiche'] as const;
 export type ScreenId = (typeof SCREENS)[number]; // l'un des écrans
 // Écran d'accueil : celui où l'on retombe quand une cible n'existe plus.
 export const HOME_SCREEN: ScreenId = 'roller';
