@@ -68,10 +68,17 @@ Le voyage tracé et ses jets par étape restent, avec la distance et la difficul
 Le rendu continu actuel est gardé : couleurs fondues, relief ombré, forêts d'arbres, rivières lissées, montagnes, collines, maisons. Ajouts : littoral net, **niveaux de détail** (aperçu du monde en niveau 7 quand on dézoome, niveau 8 en voyage, niveau 9 en zoom local), fleuves tracés depuis les tuiles vectorielles, villes selon le nombre de bâtiments.
 
 ## 7. Étapes proposées
-1. **Grille H3** : position, voisins, distances, brouillard et trajet en identifiants H3, conversion de la sauvegarde actuelle, dessin par image d'identifiants. La carte reste jouable à l'identique, partout sur Terre.
+1. **Grille H3 (faite en 0.24.0)** : position, voisins, distances, brouillard et trajet en identifiants H3, conversion de la sauvegarde actuelle, dessin par image d'identifiants. La carte reste jouable à l'identique, partout sur Terre.
 2. **Fiches de cases** : relief, puis OpenStreetMap par tuiles vectorielles, cache IndexedDB, chargement progressif, **paquets de région hors ligne** (téléchargement, progression, suppression).
 3. **Dessin** : niveaux de détail, littoral, fleuves, villes.
 4. **Niveau Village** : cases de niveau 10 et 11 sous une case de voyage, plan de rues et bâtiments OSM vu d'en haut, puis intérieurs générés.
+
+## 7 bis. État après l'étape 1 (0.24.0)
+- Position, brouillard, trajet, cartes manuscrites, sols et altitudes sont des identifiants de cases H3 de résolution 8 (`src/monde/grille.ts`). Les sauvegardes de l'ancienne grille de 250 m sont converties au premier lancement (`src/monde/ancien.ts`).
+- Les mètres servent toujours au dessin, autour de l'origine de l'aventure (projection plane : précise à quelques dizaines de kilomètres de l'origine). Pour de très longs voyages, il faudra recentrer ce repère ; les rivières et bâtiments lus sont encore rattachés à l'origine.
+- Le dessin cherche la case la plus proche de chaque point d'échantillonnage (maillage des centres des cases visibles) au lieu de convertir chaque pixel : pas de coût H3 par pixel.
+- Les sols lus sont gardés par case H3 (`carte.sols.h3`) et valent pour toutes les cartes. La lecture OpenStreetMap passe encore par Overpass, par morceaux de 49 cases (case parente de résolution 6).
+- Réglages à revoir en jouant : 20 minutes de base par case de 0,9 km, seuils de pente doublés (20 / 60 / 120 m).
 
 ## 8. Risques
 - Dépendance `h3-js` : environ 550 ko (non compressé), à surveiller pour la première ouverture hors-ligne.

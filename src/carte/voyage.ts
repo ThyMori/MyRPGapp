@@ -1,7 +1,7 @@
 // Règle de voyage : un trajet tracé sur la carte est découpé en étapes de même difficulté, avec un jet par étape. Fonctions pures.
 import type { Issue } from '../brp/derive'; // issue d'un jet
 import { COUT_DEPLACEMENT_MS } from './etat'; // temps de base d'une case
-import type { Hex } from './hex'; // case
+import type { Cell } from '../monde/grille'; // case
 
 export type Difficulte = 0 | 1 | 2 | 3; // facile, moyen, difficile, très difficile
 export const NOMS_DIFFICULTE = ['facile', 'moyen', 'difficile', 'très difficile'] as const; // noms affichés
@@ -11,22 +11,22 @@ export const MAX_CASES = 12; // longueur maximale d'un trajet tracé
 
 // Une étape : des cases qui se suivent avec la même difficulté.
 export interface Etape {
-  cases: Hex[]; // cases traversées, dans l'ordre
+  cases: Cell[]; // cases traversées, dans l'ordre
   diff: Difficulte; // difficulté commune
 }
 
-// Difficulté d'une case d'après le dénivelé en mètres (positif = on monte). Une descente compte pour moitié. Inconnu = facile.
+// Difficulté d'une case d'après le dénivelé en mètres entre les centres de deux cases voisines (positif = on monte). Une descente compte pour moitié. Inconnu = facile.
 export function difficulteDeDenivele(denivele: number | null): Difficulte {
   if (denivele === null || !Number.isFinite(denivele)) return 0; // relief indisponible : on ne pénalise pas
   const d = denivele >= 0 ? denivele : -denivele / 2; // monter coûte plus que descendre
-  if (d < 10) return 0; // quasi plat
-  if (d < 30) return 1; // pente douce
-  if (d < 60) return 2; // forte pente
+  if (d < 20) return 0; // quasi plat (sur environ 0,9 km de centre à centre)
+  if (d < 60) return 1; // pente douce
+  if (d < 120) return 2; // forte pente
   return 3; // très raide
 }
 
 // Découpe un trajet en étapes : on change d'étape quand la difficulté change.
-export function regrouper(cases: Hex[], diffs: Difficulte[]): Etape[] {
+export function regrouper(cases: Cell[], diffs: Difficulte[]): Etape[] {
   const etapes: Etape[] = []; // résultat
   cases.forEach((h, i) => {
     const d = diffs[i] ?? 0; // difficulté de cette case

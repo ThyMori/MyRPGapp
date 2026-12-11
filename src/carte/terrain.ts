@@ -1,6 +1,5 @@
 // Rendu continu du terrain, façon carte de jeu de stratégie : couleurs qui se fondent d'un sol à l'autre, frontières irrégulières,
 // relief ombré, textures de bois, de champs et d'eau. Calcul par petits carrés de pixels dans une image réduite. Fonctions pures.
-import { depuisPixel, voisins, type Hex } from './hex'; // grille
 
 export type RVB = [number, number, number]; // couleur rouge, vert, bleu (0 à 255)
 
@@ -30,30 +29,63 @@ export function fbm(x: number, y: number, octaves = 3): number {
   return s / tot;
 }
 
+// Maillage des centres de cases visibles : retrouve vite la case la plus proche d'un point (les cases H3 sont presque des zones de Voronoï de leurs centres).
+export interface Maillage {
+  x: Float64Array; y: Float64Array; // centres en mètres (est, sud)
+  pas: number; // taille d'un seau de la table de recherche (m)
+  seaux: Map<number, number[]>; // indices des cases par seau
+}
+
+// Construit le maillage de centres (en mètres).
+export function creerMaillage(xs: number[], ys: number[], pas: number): Maillage {
+  const seaux = new Map<number, number[]>(); // table de recherche
+  xs.forEach((x, i) => { const k = Math.floor(x / pas) * 65536 + Math.floor(ys[i] / pas); const l = seaux.get(k); if (l) l.push(i); else seaux.set(k, [i]); }); // range chaque centre dans son seau
+  return { x: Float64Array.from(xs), y: Float64Array.from(ys), pas, seaux };
+}
+
+// Appelle `f(i, distance²)` pour chaque centre à moins de `rmax` du point.
+export function autour(m: Maillage, x: number, y: number, rmax: number, f: (i: number, d2: number) => void): void {
+  const bx = Math.floor(x / m.pas); const by = Math.floor(y / m.pas); // seau du point
+  const n = Math.ceil(rmax / m.pas); // nombre de seaux à parcourir de chaque côté
+  const r2 = rmax * rmax; // rayon au carré
+  for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) {
+    const l = m.seaux.get((bx + i) * 65536 + (by + j)); // centres de ce seau
+    if (!l) continue;
+    for (const k of l) { const d2 = (m.x[k] - x) ** 2 + (m.y[k] - y) ** 2; if (d2 <= r2) f(k, d2); } // à portée
+  }
+}
+
+// Case la plus proche d'un point (-1 si aucune à moins de `rmax`).
+export function plusProche(m: Maillage, x: number, y: number, rmax: number): number {
+  let best = -1; let bd = Infinity; // meilleure case
+  autour(m, x, y, rmax, (i, d2) => { if (d2 < bd) { bd = d2; best = i; } }); // garde la plus proche
+  return best;
+}
+
+const INCONNU: InfoCase = { rvb: [11, 12, 14], alt: null, voile: 0, tex: 'inconnu' }; // en dehors de toute case
+
 // Paramètres de la vue.
 export interface Vue {
   cx: number; cy: number; // centre en mètres
   echelle: number; // pixels par mètre
   w: number; h: number; // taille en pixels CSS
-  rayon: number; // rayon d'une case en mètres
+  rayon: number; // rayon d'une case en mètres (arête)
 }
 
-// Altitude lissée en un point : moyenne pondérée de la case et de ses voisines (poids = 1 / distance²).
-function altitudeLissee(x: number, y: number, rayon: number, alts: Map<number, number>): number | null {
-  const c = depuisPixel(x, y, rayon); // case du point
+// Altitude lissée en un point : moyenne pondérée des cases proches (poids = 1 / distance²). NaN = altitude inconnue.
+function altitudeLissee(x: number, y: number, rayon: number, m: Maillage, alts: Float32Array): number | null {
   let somme = 0; let poids = 0; // cumul
-  for (const n of [c, ...voisins(c)]) {
-    const a = alts.get(n.q * 100003 + n.r); // altitude de cette case
-    if (a === undefined) continue; // inconnue
-    const px = rayon * Math.sqrt(3) * (n.q + n.r / 2); const py = rayon * 1.5 * n.r; // centre de la case
-    const w = 1 / ((x - px) ** 2 + (y - py) ** 2 + 2500); // plus près = plus de poids
+  autour(m, x, y, rayon * 1.9, (i, d2) => {
+    const a = alts[i]; // altitude de cette case
+    if (Number.isNaN(a)) return; // inconnue
+    const w = 1 / (d2 + 2500); // plus près = plus de poids
     somme += a * w; poids += w; // cumule
-  }
+  });
   return poids > 0 ? somme / poids : null; // rien de connu
 }
 
 // Remplit une image réduite (pas de `pas` pixels) avec le terrain.
-export function rendreTerrain(img: ImageData, v: Vue, pas: number, info: (h: Hex) => InfoCase, alts: Map<number, number>): void {
+export function rendreTerrain(img: ImageData, v: Vue, pas: number, mai: Maillage, info: (i: number) => InfoCase, alts: Float32Array): void {
   const nw = img.width; const nh = img.height; // taille de l'image réduite
   const hauteur = new Float32Array(nw * nh); // relief de chaque échantillon
   const couleur = new Float32Array(nw * nh * 3); // couleur de chaque échantillon
@@ -70,7 +102,8 @@ export function rendreTerrain(img: ImageData, v: Vue, pas: number, info: (h: Hex
       for (let k = 0; k < N; k++) {
         const dx = (fbm(x / 90 + k * 17.3, y / 90 + k * 5.1, 2) - 0.5) * R * 0.9; // déformation vers l'est
         const dy = (fbm(x / 90 + k * 3.7 + 50, y / 90 + k * 11.9, 2) - 0.5) * R * 0.9; // déformation vers le sud
-        const ic = info(depuisPixel(x + dx, y + dy, R)); // case vue à travers la déformation
+        const ci = plusProche(mai, x + dx, y + dy, R * 1.25); // case vue à travers la déformation
+        const ic = ci < 0 ? INCONNU : info(ci); // informations de la case
         r += ic.rvb[0]; g += ic.rvb[1]; b += ic.rvb[2]; vo += ic.voile; // cumule
         if (k === 0) tex = ic.tex; // la première sert pour la texture
       }
@@ -91,7 +124,7 @@ export function rendreTerrain(img: ImageData, v: Vue, pas: number, info: (h: Hex
       else if (tex === 'parchemin') m *= 0.85 + 0.3 * fbm(x / 30, y / 30, 3); // grain du parchemin
       couleur[idx * 3] = r * m; couleur[idx * 3 + 1] = g * m; couleur[idx * 3 + 2] = b * m; // couleur modulée
       voileT[idx] = vo; // voile
-      const a = altitudeLissee(x, y, R, alts); // relief lissé
+      const a = altitudeLissee(x, y, R, mai, alts); // relief lissé
       hauteur[idx] = a === null ? 0 : a + (fbm(x / 120, y / 120, 3) - 0.5) * 2.5; // un léger relief fin pour que l'ombrage ne soit pas plat
       connu[idx] = a === null ? 0 : 1; // relief connu ?
     }

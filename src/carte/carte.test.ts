@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest'; // outils de test
 import { assombrissement, ASSOMBRI_MAX, connue, JOUR_MS, voile, voir } from './brouillard'; // brouillard
 import { couleurAltitude } from './couleur'; // couleurs
 import { decoderTerrarium, tuileDe, urlRelief, versLatLon, versMetres } from './geo'; // géographie
-import { cle, deCle, depuisPixel, disque, distance, sommets, versPixel, voisins } from './hex'; // grille
+import { cle, deCle, depuisPixel, disque, distance, sommets, versPixel, voisins } from './hex'; // ancienne grille (sauvegardes)
+import { cellDe, disqueDe, voisinsDe } from '../monde/grille'; // grille mondiale
 
 describe('grille', () => {
   it('a six voisins, tous à distance 1', () => {
@@ -71,12 +72,15 @@ describe('brouillard', () => {
     expect(c).toBeLessThanOrEqual(ASSOMBRI_MAX); // plafonné
   });
   it('voit autour de soi, et dit inconnu ce qu’on n’a pas vu', () => {
-    const vus = voir({}, { q: 0, r: 0 }, 1000); // on regarde en (0,0)
-    expect(connue(vus, { q: 1, r: 0 })).toBe(true); // un voisin est vu
-    expect(connue(vus, { q: 3, r: 0 })).toBe(false); // plus loin : inconnu
-    expect(voile(vus, { q: 3, r: 0 }, 1000)).toBe(1); // noir
-    expect(voile(vus, { q: 0, r: 0 }, 1000)).toBe(0); // clair
-    expect(voile(vus, { q: 0, r: 0 }, 1000 + 7 * JOUR_MS)).toBeGreaterThan(0); // une semaine après : voilé
+    const c0 = cellDe({ lat: 44.76, lon: -0.64 }); // case de départ
+    const proche = voisinsDe(c0)[0]; // un voisin
+    const loin = disqueDe(c0, 4).find((c) => !disqueDe(c0, 2).includes(c)) as string; // une case à 3 ou 4 pas
+    const vus = voir({}, c0, 1000); // on regarde depuis c0
+    expect(connue(vus, proche)).toBe(true); // un voisin est vu
+    expect(connue(vus, loin)).toBe(false); // plus loin : inconnu
+    expect(voile(vus, loin, 1000)).toBe(1); // noir
+    expect(voile(vus, c0, 1000)).toBe(0); // clair
+    expect(voile(vus, c0, 1000 + 7 * JOUR_MS)).toBeGreaterThan(0); // une semaine après : voilé
   });
 });
 
@@ -90,28 +94,48 @@ describe('couleurs', () => {
 
 describe('état de la carte', () => {
   const t0 = Date.UTC(2026, 11, 11, 12, 0, 0); // un midi de décembre (UTC)
+  const dep = { lat: 44.76, lon: -0.64 }; // départ
   it('déplace le personnage, fait passer le temps et révèle les voisins', async () => {
     const { etatNeuf, deplacer, COUT_DEPLACEMENT_MS } = await import('./etat'); // module testé
-    const e0 = etatNeuf({ lat: 44.76, lon: -0.64 }, t0); // départ
-    const e1 = deplacer(e0, { q: 1, r: 0 }); // un pas vers l'est
-    expect(e1.pion).toEqual({ q: 1, r: 0 }); // il a bougé
+    const e0 = etatNeuf(dep, t0); // départ
+    const vers = voisinsDe(e0.pion)[0]; // un pas vers une case voisine
+    const e1 = deplacer(e0, vers); // on y va
+    expect(e1.pion).toBe(vers); // il a bougé
     expect(e1.maintenant).toBe(t0 + COUT_DEPLACEMENT_MS); // le temps a passé
-    expect(connue(e1.vus, { q: 2, r: 0 })).toBe(true); // une nouvelle case est vue
-    expect(voile(e1.vus, { q: -1, r: 0 }, e1.maintenant)).toBeGreaterThan(0); // l'ancienne s'assombrit déjà un peu
+    const plusLoin = voisinsDe(vers).find((c) => !(c in e0.vus)) as string; // une case qu'on ne voyait pas
+    expect(connue(e1.vus, plusLoin)).toBe(true); // elle est vue maintenant
+    const derriere = voisinsDe(e0.pion).find((c) => !disqueDe(vers, 1).includes(c)) as string; // une case vue au départ, plus visible maintenant
+    expect(voile(e1.vus, derriere, e1.maintenant)).toBeGreaterThan(0); // elle s'assombrit déjà un peu
   });
   it('attendre ne remonte jamais le temps', async () => {
     const { etatNeuf, attendre } = await import('./etat'); // module testé
-    const e = etatNeuf({ lat: 44.76, lon: -0.64 }, t0); // départ
+    const e = etatNeuf(dep, t0); // départ
     expect(attendre(e, -5000).maintenant).toBe(t0); // pas de retour en arrière
     expect(attendre(e, 3600_000).maintenant).toBe(t0 + 3600_000); // une heure
   });
   it('remet en ordre un état abîmé', async () => {
     const { sanitizeEtat } = await import('./etat'); // module testé
-    const e = sanitizeEtat({ origine: { lat: 'x' }, pion: { q: 1.4, r: 'a' }, vus: { '0,0': 5, 'zz': 1, '1,1': 'a' } }, t0); // valeurs absurdes
+    const e = sanitizeEtat({ origine: { lat: 'x' }, pion: 'n’importe quoi', vus: { 'zz': 1, '1,1': 'a' } }, t0); // valeurs absurdes
     expect(e.origine.lat).toBeCloseTo(44.76, 5); // repli sur le départ
-    expect(e.pion).toEqual({ q: 1, r: 0 }); // arrondi et repli
-    expect(Object.keys(e.vus)).toEqual(['0,0']); // seule la clé bien formée reste
+    expect(e.pion).toBe(cellDe(dep)); // repli sur la case de départ
     expect(sanitizeEtat('n’importe quoi', t0).maintenant).toBe(t0); // texte : état neuf
+  });
+  it('garde un état au nouveau format', async () => {
+    const { etatNeuf, sanitizeEtat } = await import('./etat'); // module testé
+    const e = etatNeuf({ lat: 48.85, lon: 2.35 }, t0); // Paris
+    const r = sanitizeEtat(JSON.parse(JSON.stringify(e)), t0 + 99); // aller-retour par le stockage
+    expect(r.pion).toBe(e.pion); // même case
+    expect(r.vus).toEqual(e.vus); // mêmes cases vues
+    expect(r.maintenant).toBe(t0); // même temps
+  });
+  it('convertit une ancienne sauvegarde (cases locales q, r) en cases H3', async () => {
+    const { sanitizeEtat } = await import('./etat'); // module testé
+    const e = sanitizeEtat({ origine: dep, pion: { q: 0, r: 0 }, maintenant: t0, vus: { '0,0': 5, '1,0': 7, '0,1': 9 }, cartes: [{ id: 'a', nom: 'Vieille', centre: { q: 0, r: 0 }, rayon: 6 }] }, t0); // ancien format
+    expect(e.pion).toBe(cellDe(dep)); // le centre (0, 0) est le départ
+    expect(Object.keys(e.vus).length).toBeGreaterThan(0); // des cases vues converties
+    expect(Math.max(...Object.values(e.vus))).toBe(9); // la visite la plus récente est gardée
+    expect(e.cartes[0].centre).toBe(cellDe(dep)); // centre de la carte converti
+    expect(e.cartes[0].rayon).toBe(3); // 6 anciennes cases ≈ 3 nouvelles
   });
   it('donne le moment de la journée', async () => {
     const { periode } = await import('./etat'); // module testé

@@ -1,7 +1,6 @@
 // Lecture de la réponse d'Overpass (OpenStreetMap) et calcul du sol de chaque case. Fonctions pures, sans réseau.
 import { choisirSol, dansPolygone, distanceLigne, solDeTags, type Sol, type SolCase } from './sol'; // sols
 import { versMetres, type LatLon } from './geo'; // géographie
-import { cle, versPixel, type Hex } from './hex'; // grille
 
 export const RAYON_ROUTE_M = 25; // distance en dessous de laquelle un chemin « traverse » la case
 export const RAYON_RIVIERE_M = 12; // distance en dessous de laquelle un cours d'eau compte comme de l'eau
@@ -48,22 +47,10 @@ export function lireOverpass(json: unknown, origine: LatLon): DonneesOsm {
   return d;
 }
 
-// Points d'échantillonnage d'une case : le centre et six points vers les sommets.
-function echantillons(h: Hex, rayon: number): Pt[] {
-  const c = versPixel(h, rayon); // centre en mètres
-  const pts: Pt[] = [c]; // le centre d'abord
-  for (let i = 0; i < 6; i++) {
-    const a = (Math.PI / 180) * (60 * i - 30); // direction
-    pts.push({ x: c.x + 0.6 * rayon * Math.cos(a), y: c.y + 0.6 * rayon * Math.sin(a) }); // point à 60 % du rayon
-  }
-  return pts;
-}
-
-// Sol de chaque case d'après les données lues. Clé = « q,r ».
-export function solsDesCases(d: DonneesOsm, cases: Hex[], rayon: number): Record<string, SolCase> {
+// Sol de chaque case d'après les données lues. `echantillons` = points (en mètres) de chaque case, par identifiant.
+export function solsDesCases(d: DonneesOsm, echantillons: Record<string, Pt[]>): Record<string, SolCase> {
   const out: Record<string, SolCase> = {}; // résultat
-  for (const h of cases) {
-    const pts = echantillons(h, rayon); // échantillons
+  for (const [k, pts] of Object.entries(echantillons)) {
     const sols = pts.map((p) => {
       if (d.rivieres.some((l) => distanceLigne(p.x, p.y, l) <= RAYON_RIVIERE_M)) return 'eau' as Sol; // sur un cours d'eau
       let meilleur: Sol | null = null; // sol de plus haute priorité en ce point
@@ -73,7 +60,7 @@ export function solsDesCases(d: DonneesOsm, cases: Hex[], rayon: number): Record
       return meilleur;
     });
     const route = pts.some((p) => d.chemins.some((l) => distanceLigne(p.x, p.y, l) <= RAYON_ROUTE_M)); // un chemin passe-t-il ?
-    out[cle(h)] = { sol: choisirSol(sols), route }; // sol dominant et chemin
+    out[k] = { sol: choisirSol(sols), route }; // sol dominant et chemin
   }
   return out;
 }

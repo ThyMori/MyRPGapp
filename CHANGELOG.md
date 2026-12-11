@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.24.0 — 2026-12-11
+- GodHorizon : carte sur la grille mondiale H3 (cases de voyage d'environ 0,9 km, partout sur Terre), anciennes sauvegardes converties
+
 ## 0.23.1 — 2026-12-11
 - Doc : proposition de carte du monde en hexagones H3, hors ligne par paquets de région
 

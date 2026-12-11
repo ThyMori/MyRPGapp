@@ -1,6 +1,8 @@
 // Tests des sols OpenStreetMap (sans réseau).
 import { describe, expect, it } from 'vitest'; // outils de test
 import { lireOverpass, solsDesCases } from './osmLecture'; // lecture
+import { echantillonsDeCase } from './echantillons'; // points de lecture
+import { cellDe, centreDe } from '../monde/grille'; // grille mondiale
 import { choisirSol, dansPolygone, difficulteCase, distanceLigne, solDeTags } from './sol'; // sols
 
 const origine = { lat: 44.76, lon: -0.64 }; // départ
@@ -32,17 +34,20 @@ describe('sols', () => {
     expect(difficulteCase(2, undefined)).toBe(2); // sol inconnu
   });
   it('lit une réponse Overpass et donne le sol des cases', () => {
-    // Une forêt qui couvre largement l'origine (± 0,01°) et un chemin qui passe à côté.
+    const c0 = cellDe(origine); // case de départ
+    const ctr = centreDe(c0); // son centre
+    const loin = cellDe({ lat: 44.9, lon: -0.64 }); // une case bien plus au nord
+    // Une forêt qui couvre largement l'origine (± 0,01°) et un chemin qui passe par le centre de la case.
     const json = { elements: [
       { type: 'way', tags: { landuse: 'forest' }, geometry: [{ lat: 44.75, lon: -0.65 }, { lat: 44.75, lon: -0.63 }, { lat: 44.77, lon: -0.63 }, { lat: 44.77, lon: -0.65 }, { lat: 44.75, lon: -0.65 }] },
-      { type: 'way', tags: { highway: 'track' }, geometry: [{ lat: 44.76, lon: -0.645 }, { lat: 44.76, lon: -0.635 }] },
+      { type: 'way', tags: { highway: 'track' }, geometry: [{ lat: ctr.lat, lon: ctr.lon - 0.005 }, { lat: ctr.lat, lon: ctr.lon + 0.005 }] },
     ] };
     const d = lireOverpass(json, origine); // lecture
     expect(d.surfaces.length).toBe(1); // une surface
     expect(d.chemins.length).toBe(1); // un chemin
-    const s = solsDesCases(d, [{ q: 0, r: 0 }, { q: 30, r: 0 }], 250); // une case dans la forêt, une très loin
-    expect(s['0,0']).toEqual({ sol: 'foret', route: true }); // forêt avec chemin
-    expect(s['30,0'].sol).toBeNull(); // hors forêt : rien de renseigné
+    const s = solsDesCases(d, { [c0]: echantillonsDeCase(c0, origine), [loin]: echantillonsDeCase(loin, origine) }); // une case dans la forêt, une très loin
+    expect(s[c0]).toEqual({ sol: 'foret', route: true }); // forêt avec chemin
+    expect(s[loin].sol).toBeNull(); // hors forêt : rien de renseigné
   });
   it('une réponse absurde ne casse rien', () => {
     expect(lireOverpass(null, origine).surfaces).toEqual([]); // rien
