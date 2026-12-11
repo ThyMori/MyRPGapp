@@ -127,6 +127,10 @@ Le résultat est **tiré** par `crypto.getRandomValues`. La 3D ne fait qu'**anim
 - Listes (0.10.0) : `src/characters/lists.ts`. **Uniquement des noms** relevés dans le livre de base (aucune description : dépôt public), testés (`characters.test.ts`). Le dernier choix « Autre (saisie libre)… » ouvre un champ pour une valeur hors livre ; une valeur hors liste s'affiche directement dans ce champ, elle n'est jamais perdue. Les défauts viennent de la voie de l'Ombre choisie (tous si aucune voie). Les vertus proposées sont les communes et celles de la culture. Le rattachement des défauts aux voies de l'Ombre suit la table du livre (4 défauts par voie).
 - Limite connue : les données sont **seulement sur l'appareil** (vider les données du navigateur les efface). L'export / import JSON est prévu.
 
+## Archive de GodHorizon (règles BRP vivantes)
+
+Le dossier `archive/` contient les règles additionnelles, objets, oracles et réglages d'aventure du jeu de rôle solo GodHorizon (base : Basic Roleplaying, livre de base Chaosium). Tout est écrit avec mes mots, sans texte recopié. Pendant une partie, on demande une règle ou une table, Claude l'écrit dans `archive/`, et la partie continue. Format et conventions : `archive/README.md`. L'écran de consultation dans l'app reste à faire.
+
 ## Dépannage
 
 - Écran d'erreur au démarrage : bouton « Réinitialiser et recharger ».
