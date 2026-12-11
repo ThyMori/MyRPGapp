@@ -5,7 +5,7 @@ import { couleurAltitude } from '../carte/couleur'; // couleur selon l'altitude
 import { PERIODE_MS, RAYON_CARTE_MAX, couverte, RAYON_HEX_M, DEPART, attendre, avancer, etatNeuf, periode, type EtatCarte } from '../carte/etat'; // état de la carte
 import { versLatLon } from '../carte/geo'; // mètres → latitude / longitude
 import { JOUR_MS } from '../carte/brouillard'; // un jour
-import { type Hex, cle, deCle, depuisPixel, disque, distance, sommets, versPixel } from '../carte/hex'; // grille
+import { type Hex, cle, deCle, depuisPixel, disque, distance, voisins, sommets, versPixel } from '../carte/hex'; // grille
 import { altitudeDe } from '../carte/relief'; // relief réel
 import { MAX_CASES, NOMS_DIFFICULTE, chanceEtape, difficulteDeDenivele, regrouper, suiteDe, tempsEstime, tempsEtape, type Difficulte } from '../carte/voyage'; // règle de voyage
 import { d100, issue, LIBELLES, lignes, reussi } from '../brp/derive'; // jets BRP
@@ -13,6 +13,7 @@ import type { BrpChar } from '../brp/model'; // fiche
 import { INFOS_SOL, difficulteCase, type SolCase } from '../carte/sol'; // sols
 import { chargerMorceau, morceauDe } from '../carte/osm'; // lecture d'OpenStreetMap
 import { loadSols, saveSols } from '../state/sols'; // sols gardés
+import { decorerCase } from '../carte/texture'; // pictogrammes
 import { cryptoRng } from '../rules/rng'; // tirage sûr
 import { loadBrp } from '../state/brp'; // fiches
 import { loadJson } from '../state/storage'; // mémoire locale
@@ -140,6 +141,13 @@ function partir(): void {
   suite(0); // première étape
 }
 
+// Écart entre l'altitude d'une case et la moyenne de ses voisines connues (mètres) : sert à dessiner des collines.
+function ecartRelief(h: Hex, alt: number): number {
+  const vs = voisins(h).map((n) => altitudes.get(cle(n))).filter((a): a is number => typeof a === 'number'); // voisines à altitude connue
+  if (!vs.length) return 0; // rien à comparer
+  return Math.abs(alt - vs.reduce((a, b) => a + b, 0) / vs.length); // écart à la moyenne
+}
+
 // Lit les sols d'OpenStreetMap des cases connues ou tracées, un morceau à la fois.
 async function demanderSols(): Promise<void> {
   if (solsActif) return; // une lecture à la fois (les serveurs publics n'aiment pas les rafales)
@@ -202,6 +210,13 @@ function dessiner(): void {
     const sc = sols[k]; // sol de la case
     ctx.fillStyle = sc?.sol ? INFOS_SOL[sc.sol].couleur : typeof alt === 'number' ? couleurAltitude(alt) : '#3a3d42'; // couleur du sol, sinon du relief, sinon gris
     ctx.fill();
+    const rp = RAYON_HEX_M * echelle; // rayon de la case en pixels
+    const g = ctx.createRadialGradient(e.x, e.y - rp * 0.3, rp * 0.1, e.x, e.y, rp); // lumière venant du haut
+    g.addColorStop(0, 'rgba(255, 255, 255, 0.16)'); g.addColorStop(1, 'rgba(0, 0, 0, 0.22)'); // centre clair, bord sombre
+    ctx.fillStyle = g; ctx.fill(); // relief doux de la case
+    ctx.save(); ctx.clip(); // le décor reste dans la case
+    decorerCase(ctx, e.x, e.y, rp, hx.q, hx.r, sc?.sol ?? null, sc?.route === true, typeof alt === 'number' ? ecartRelief(hx, alt) : 0); // arbres, champs, vagues, maisons…
+    ctx.restore();
     const v = voile(etat.vus, hx, etat.maintenant); // assombrissement
     if (v > 0) { ctx.fillStyle = `rgba(8, 9, 12, ${v})`; ctx.fill(); } // voile du temps qui passe
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)'; // trait fin

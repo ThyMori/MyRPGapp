@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.21.0 — 2026-12-11
+- GodHorizon : cases dessinées façon jeu de stratégie (arbres, sillons, vagues, maisons, collines, chemins)
+
 ## 0.20.0 — 2026-12-11
 - GodHorizon : sols lus dans OpenStreetMap (eau, marais, forêt, champs, prairie, bâti, friche, chemins), couleurs de la carte et difficulté du voyage
 
