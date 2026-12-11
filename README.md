@@ -38,6 +38,7 @@ Fixe l'adresse AVANT d'installer l'app sur des téléphones.
 
 | Version | Fonction |
 |---|---|
+| 0.13.0 | Archive : écran de lecture des fichiers du dossier `archive/` (règles BRP additionnelles, oracles, objets, aventures de GodHorizon), par familles, avec recherche ; Retour ramène à la liste |
 | 0.10.1 | Fiches : « Autre (saisie libre)… » dans chaque menu (valeurs hors livre) ; Retour depuis le lanceur ouvert par une compétence ramène à la fiche, au même endroit |
 | 0.12.0 | Fiches : seuil de réussite 18 ou 20, section « Départ » en menus (jeu d'attributs, favorites, armes), calculs automatiques contournables, verrou avec valeurs de jeu surlignées |
 | 0.11.0 | Fiches : bouton « i » (détail court + page du livre) à côté de chaque champ à menu et des listes de Vertus / Récompenses ; défauts des voies de l’Ombre corrigés (4 par voie, table du livre) |
@@ -129,7 +130,7 @@ Le résultat est **tiré** par `crypto.getRandomValues`. La 3D ne fait qu'**anim
 
 ## Archive de GodHorizon (règles BRP vivantes)
 
-Le dossier `archive/` contient les règles additionnelles, objets, oracles et réglages d'aventure du jeu de rôle solo GodHorizon (base : Basic Roleplaying, livre de base Chaosium). Tout est écrit avec mes mots, sans texte recopié. Pendant une partie, on demande une règle ou une table, Claude l'écrit dans `archive/`, et la partie continue. Format et conventions : `archive/README.md`. L'écran de consultation dans l'app reste à faire.
+Le dossier `archive/` contient les règles additionnelles, objets, oracles et réglages d'aventure du jeu de rôle solo GodHorizon (base : Basic Roleplaying, livre de base Chaosium). Tout est écrit avec mes mots, sans texte recopié. Pendant une partie, on demande une règle ou une table, Claude l'écrit dans `archive/`, et la partie continue. Format et conventions : `archive/README.md`. L'écran « Archive » de l'app (0.13.0) les lit : `src/archive/parse.ts` (lecture du Markdown, pure et testée), `src/screens/archive.ts` (écran), `src/styles/archive.css`. Les fichiers sont intégrés à la construction : une nouvelle règle arrive dans l'app à la prochaine mise en ligne.
 
 ## Dépannage
 

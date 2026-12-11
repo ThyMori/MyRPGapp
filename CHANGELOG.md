@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.13.0 — 2026-12-11
+- Archive : écran de lecture des règles, oracles, objets et aventures de GodHorizon (dossier archive/), avec recherche
+
 ## 0.12.0 — 2026-11-19
 - Fiches : SR 18/20, section Départ en menus, calculs automatiques contournables, verrou avec valeurs de jeu surlignées
 

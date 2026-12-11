@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'; // outils de test
 import { decideBack, type BackContext } from './backPolicy'; // fonction testée
 
 // Contexte de départ : rien d'ouvert, sur l'écran d'accueil.
-const repos: BackContext = { omenOpen: false, dialogOpen: false, menuOpen: false, drawerOpen: false, characterOpen: false, returnTo: null, screen: 'roller', homeScreen: 'roller', exitArmed: false };
+const repos: BackContext = { omenOpen: false, dialogOpen: false, menuOpen: false, drawerOpen: false, characterOpen: false, archiveOpen: false, returnTo: null, screen: 'roller', homeScreen: 'roller', exitArmed: false };
 
 describe('decideBack', () => {
   it('ferme le présage avant tout le reste', () => {
@@ -24,6 +24,10 @@ describe('decideBack', () => {
   it('ferme la fiche ouverte avant de revenir à l’accueil', () => {
     expect(decideBack({ ...repos, screen: 'characters', characterOpen: true })).toBe('close-character'); // retour à la liste
     expect(decideBack({ ...repos, screen: 'characters' })).toBe('go-home'); // la liste remonte à l'accueil
+  });
+  it('ferme le fichier d’archive ouvert avant de revenir à l’accueil', () => {
+    expect(decideBack({ ...repos, screen: 'archive', archiveOpen: true })).toBe('close-archive'); // retour à la liste
+    expect(decideBack({ ...repos, screen: 'archive' })).toBe('go-home'); // la liste remonte à l'accueil
   });
   it('une fenêtre ouverte passe avant la fiche', () => {
     expect(decideBack({ ...repos, screen: 'characters', characterOpen: true, dialogOpen: true })).toBe('close-dialog'); // la fenêtre d'abord

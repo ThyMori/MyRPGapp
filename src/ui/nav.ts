@@ -8,6 +8,7 @@ import { all, byId } from './dom'; // outils de recherche d'éléments
 import { closeMenus, isMenuOpen } from './menus'; // menus
 import { showToast } from './toast'; // messages
 import { closeCharacter, isCharacterOpen } from '../screens/characters'; // fiche ouverte
+import { closeArchive, isArchiveOpen } from '../screens/archive'; // fichier d'archive ouvert
 
 const grandEcran = window.matchMedia('(min-width: 900px)'); // true quand le tiroir est une colonne fixe
 let courant: ScreenId = HOME_SCREEN; // écran affiché
@@ -87,6 +88,7 @@ function surRetour(): void {
     menuOpen: isMenuOpen(), // menu ouvert ?
     drawerOpen: isDrawerOpen(), // tiroir ouvert ?
     characterOpen: isCharacterOpen(), // fiche ouverte ?
+    archiveOpen: isArchiveOpen(), // fichier d'archive ouvert ?
     returnTo: retourVers, // écran d'origine ?
     screen: courant, // écran affiché
     homeScreen: HOME_SCREEN, // écran d'accueil
@@ -111,6 +113,10 @@ function surRetour(): void {
       break;
     case 'close-character':
       closeCharacter(); // retour à la liste des personnages
+      regarder(); // reprend la garde
+      break;
+    case 'close-archive':
+      closeArchive(); // retour à la liste de l'archive
       regarder(); // reprend la garde
       break;
     case 'return-to-origin':
