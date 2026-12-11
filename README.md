@@ -38,6 +38,7 @@ Fixe l'adresse AVANT d'installer l'app sur des téléphones.
 
 | Version | Fonction |
 |---|---|
+| 0.14.0 | Deux jeux séparés dans le tiroir : L'Anneau Unique (lanceur, personnages, oracles) et GodHorizon (archive), chacun avec son thème ; GodHorizon en gris neutre, polices sans empattement (`:root[data-game='godhorizon']` dans `tokens.css`, `src/games.ts` : écrans et accueil de chaque jeu) |
 | 0.13.0 | Archive : écran de lecture des fichiers du dossier `archive/` (règles BRP additionnelles, oracles, objets, aventures de GodHorizon), par familles, avec recherche ; Retour ramène à la liste |
 | 0.10.1 | Fiches : « Autre (saisie libre)… » dans chaque menu (valeurs hors livre) ; Retour depuis le lanceur ouvert par une compétence ramène à la fiche, au même endroit |
 | 0.12.0 | Fiches : seuil de réussite 18 ou 20, section « Départ » en menus (jeu d'attributs, favorites, armes), calculs automatiques contournables, verrou avec valeurs de jeu surlignées |

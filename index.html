@@ -63,12 +63,15 @@
         </div>
         <nav class="nav" id="nav">
           <p class="nav-section">Jeux</p>
-          <!-- Un jeu : sa couleur est la teinte de toute l'interface -->
-          <p class="nav-game" data-game="tor">L'Anneau Unique</p>
-          <ul class="nav-list">
+          <!-- Un titre par jeu : sa couleur est la teinte de toute l'interface quand il est actif -->
+          <button class="nav-game" type="button" data-game="tor" style="--pastille: hsl(38 52% 60%)">L'Anneau Unique</button>
+          <ul class="nav-list" data-game-list="tor">
             <li><button class="nav-item" type="button" data-screen="roller">Lanceur de dés</button></li>
             <li><button class="nav-item" type="button" data-screen="characters">Personnages</button></li>
             <li><button class="nav-item" type="button" data-screen="oracles">Oracles</button></li>
+          </ul>
+          <button class="nav-game" type="button" data-game="godhorizon" style="--pastille: hsl(210 28% 62%)">GodHorizon</button>
+          <ul class="nav-list" data-game-list="godhorizon">
             <li><button class="nav-item" type="button" data-screen="archive">Archive</button></li>
           </ul>
         </nav>
@@ -267,7 +270,8 @@
         <p>Pour un attribut, touche sa valeur (2 à 8) : le <strong>seuil de réussite</strong> se calcule seul. Pour une compétence, touche une pastille pour fixer le rang ; retouche le rang actuel pour le baisser d'un cran. La case de gauche marque une compétence <strong>favorisée</strong>.</p>
         <p><strong>Touche le nom d'une compétence</strong> : le lanceur s'ouvre déjà réglé (dés de Maîtrise = rang, seuil de l'attribut, Favorisé si la case est cochée, Épuisé et Mélancolique repris des états de la fiche). Il ne reste qu'à toucher Lancer. Retour te ramène à la fiche, là où tu l'avais laissée.</p>
         <h3>6. Archive</h3>
-        <p>L'écran <strong>Archive</strong> rassemble les règles, oracles, objets et réglages d'aventure de GodHorizon, écrits au fil des parties. Touche un titre pour le lire ; la zone de recherche cherche dans les titres, les sources et le texte. <strong>Retour</strong> ramène à la liste. Les fichiers viennent du dossier <code>archive/</code> du dépôt : ils arrivent avec la mise à jour de l'app.</p>
+        <p>Le menu ☰ range l'app en <strong>deux jeux</strong> : L'Anneau Unique (lanceur, personnages, oracles) et <strong>GodHorizon</strong>, un jeu de rôle générique au thème gris neutre. Touche le titre d'un jeu pour l'ouvrir ; seul le jeu en cours déplie ses écrans.</p>
+        <p>L'écran <strong>Archive</strong> de GodHorizon rassemble les règles, oracles, objets et réglages d'aventure de GodHorizon, écrits au fil des parties. Touche un titre pour le lire ; la zone de recherche cherche dans les titres, les sources et le texte. <strong>Retour</strong> ramène à la liste. Les fichiers viennent du dossier <code>archive/</code> du dépôt : ils arrivent avec la mise à jour de l'app.</p>
         <h3>7. Se déplacer</h3>
         <p>Le bouton ☰ ouvre le menu, comme un glissement du doigt vers la droite. Le bouton <strong>Retour</strong> du téléphone ferme d'abord ce qui est ouvert, puis revient au lanceur ; il faut appuyer deux fois pour quitter l'app.</p>
         <h3>8. Installer et dépanner</h3>

@@ -416,3 +416,18 @@ dialog::backdrop {
   text-align: left;
   white-space: pre-wrap;
 }
+
+/* Choix du jeu : un titre par jeu, pastille à sa propre couleur ; seul le jeu actif déplie ses écrans. */
+button.nav-game {
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+button.nav-game:hover {
+  background: var(--bg-hover);
+}
+button.nav-game::before {
+  background: var(--pastille, var(--accent)); /* couleur propre au jeu */
+}
+button.nav-game[aria-current='true'] {
+  background: var(--bg-hover);
+}

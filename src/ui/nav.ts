@@ -1,5 +1,7 @@
 // Navigation : changement d'écran, tiroir latéral (bouton, glissement), bouton « Retour » du téléphone.
 import { HOME_SCREEN, SCREENS, pickScreen, type ScreenId } from '../state/settings'; // écrans et repli
+import { GAMES, gameOfScreen } from '../games'; // jeux et écrans de chaque jeu
+import { applyGameTheme } from './theme'; // thème du jeu
 import { loadJson, saveJson } from '../state/storage'; // mémoire locale
 import { decideBack } from './backPolicy'; // décision du bouton Retour
 import { closeTopDialog, isDialogOpen } from './dialogs'; // fenêtres
@@ -40,6 +42,10 @@ export function showScreen(id: ScreenId, retour: ScreenId | null = null): void {
   const entree = all<HTMLElement>('.nav-item').find((b) => b.dataset.screen === id); // bouton du menu correspondant
   byId('head-title').textContent = entree?.textContent?.trim() ?? ''; // titre de l'en-tête
   for (const t of all<HTMLElement>('[data-screens]')) t.hidden = !(t.dataset.screens ?? '').split(' ').includes(id); // actions propres à un écran
+  const jeu = gameOfScreen(id); // jeu de cet écran
+  applyGameTheme(jeu); // couleurs et polices du jeu
+  for (const l of all<HTMLElement>('[data-game-list]')) l.hidden = l.dataset.gameList !== jeu.id; // seul le jeu actif déplie ses écrans
+  for (const b of all<HTMLElement>('.nav-game')) b.setAttribute('aria-current', String(b.dataset.game === jeu.id)); // titre du jeu actif
   saveJson('screen', id); // mémorise pour la prochaine ouverture
   closeDrawer(); // referme le tiroir sur téléphone
   accroches.get(id)?.(); // prévient l'écran
@@ -91,7 +97,7 @@ function surRetour(): void {
     archiveOpen: isArchiveOpen(), // fichier d'archive ouvert ?
     returnTo: retourVers, // écran d'origine ?
     screen: courant, // écran affiché
-    homeScreen: HOME_SCREEN, // écran d'accueil
+    homeScreen: gameOfScreen(courant).home, // écran d'accueil du jeu en cours
     exitArmed: sortieArmee, // avertissement déjà donné ?
   });
   switch (action) {
@@ -124,7 +130,7 @@ function surRetour(): void {
       regarder(); // reprend la garde
       break;
     case 'go-home':
-      showScreen(HOME_SCREEN); // retour à l'accueil
+      showScreen(gameOfScreen(courant).home); // retour à l'accueil du jeu en cours
       regarder(); // reprend la garde
       break;
     case 'arm-exit': {
@@ -168,6 +174,7 @@ export function initNav(): void {
   byId('backdrop').addEventListener('click', closeDrawer); // toucher le voile ferme
   grandEcran.addEventListener('change', closeDrawer); // rotation ou redimensionnement : remet l'état propre
   for (const b of all<HTMLElement>('.nav-item')) b.addEventListener('click', () => showScreen(b.dataset.screen as ScreenId)); // entrées du menu
+  for (const b of all<HTMLElement>('.nav-game')) b.addEventListener('click', () => showScreen(GAMES.find((g) => g.id === b.dataset.game)!.home)); // titre d'un jeu : ouvre son accueil
   for (const b of all<HTMLElement>('[data-goto]')) b.addEventListener('click', () => showScreen(b.dataset.goto as ScreenId)); // boutons « retour au lanceur »
   const lien = new URLSearchParams(location.search).get('ecran'); // lien profond : ?ecran=oracles
   const cible = SCREENS.includes(lien as ScreenId) ? lien : loadJson('screen'); // priorité au lien, sinon dernier écran

@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.14.0 — 2026-12-11
+- Deux jeux séparés : L'Anneau Unique et GodHorizon (archive), thème gris neutre pour GodHorizon
+
 ## 0.13.0 — 2026-12-11
 - Archive : écran de lecture des règles, oracles, objets et aventures de GodHorizon (dossier archive/), avec recherche
 
