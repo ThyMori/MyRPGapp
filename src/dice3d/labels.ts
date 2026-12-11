@@ -29,6 +29,8 @@ export interface LabelTextures {
 function peindre(ctx: CanvasRenderingContext2D, kind: DieKind, face: FeatFace, couleur: string, grow: number): void {
   const c = TAILLE / 2; // centre
   const feat = kind === 'feat'; // d12 ou d6 ?
+  const d10 = kind === 'tens' || kind === 'units'; // l'un des deux d10 du d100 ?
+  const texteFace = kind === 'tens' ? (face === 0 ? '00' : `${Number(face) * 10}`) : String(face); // dizaines : 00, 10… 90
   const symbole = feat ? 215 : 225; // taille des symboles : presque toute la face
   const symboleSeul = (nom: GlyphName, x: number, y: number, taille: number) => drawGlyph(ctx, nom, x, y, taille, couleur, (grow * 100) / taille); // un symbole, élargi de grow pixels
   if (face === 'eye' || face === 'gandalf') {
@@ -36,10 +38,10 @@ function peindre(ctx: CanvasRenderingContext2D, kind: DieKind, face: FeatFace, c
     return;
   }
   const six = kind === 'success' && face === 6; // la face 6 du dé de Maîtrise porte aussi le tau de réussite
-  let taille = six ? 205 : feat ? 215 : 235; // taille de police de départ : très gros
+  let taille = six ? 205 : d10 ? 150 : feat ? 215 : 235; // taille de police de départ : très gros
   ctx.font = `600 ${taille}px ${POLICE}`; // police
-  const largeurMax = feat ? 0.78 * TAILLE : 0.8 * TAILLE; // largeur permise (« 10 » doit rester dans la face pentagonale)
-  const largeur = ctx.measureText(String(face)).width; // largeur du texte à cette taille
+  const largeurMax = d10 ? 0.62 * TAILLE : feat ? 0.78 * TAILLE : 0.8 * TAILLE; // largeur permise (« 10 » doit rester dans la face pentagonale)
+  const largeur = ctx.measureText(texteFace).width; // largeur du texte à cette taille
   if (largeur > largeurMax) {
     taille = Math.floor((taille * largeurMax) / largeur); // réduit la police pour que « 10 » tienne
     ctx.font = `600 ${taille}px ${POLICE}`; // police réduite
@@ -51,9 +53,9 @@ function peindre(ctx: CanvasRenderingContext2D, kind: DieKind, face: FeatFace, c
   ctx.lineWidth = grow; // épaisseur de l'élargissement
   ctx.textAlign = 'center'; // centré horizontalement
   ctx.textBaseline = 'middle'; // centré verticalement
-  if (grow > 0) ctx.strokeText(String(face), c, y); // élargit le chiffre
-  ctx.fillText(String(face), c, y); // écrit le chiffre
-  if (feat && (face === 6 || face === 9)) {
+  if (grow > 0) ctx.strokeText(texteFace, c, y); // élargit le chiffre
+  ctx.fillText(texteFace, c, y); // écrit le chiffre
+  if ((feat || d10) && (face === 6 || face === 9)) {
     const bas = y + taille * 0.37; // le soulignement se place juste sous le chiffre
     ctx.fillRect(c - 52 - grow / 2, bas - grow / 2, 104 + grow, 12 + grow); // petit soulignement pour ne pas confondre 6 et 9 (sur le d12 seulement : le 6 du d6 n'en a pas)
   }

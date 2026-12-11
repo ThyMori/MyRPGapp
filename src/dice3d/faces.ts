@@ -79,3 +79,47 @@ export function featValuesForFaces(faces: FaceInfo[]): FeatFace[] {
   }
   return valeurs as FeatFace[]; // toutes les faces ont une valeur
 }
+
+// Les 10 faces d'un d10 (trapézoèdre pentagonal) : cinq cerfs-volants vers le haut, cinq vers le bas.
+// Deux anneaux de 5 sommets (rayon 1, hauteurs ±A) et deux pointes (hauteur ±H) ; H = A(1+c)/(1−c), c = cos 36°, rend chaque face plane.
+const D10_A = 0.1056; // hauteur des anneaux
+const D10_H = (D10_A * (1 + Math.cos(Math.PI / 5))) / (1 - Math.cos(Math.PI / 5)); // hauteur des pointes
+export function trapezoFaces(): FaceInfo[] {
+  const haut = new Vector3(0, D10_H, 0); // pointe du haut
+  const bas = new Vector3(0, -D10_H, 0); // pointe du bas
+  const anneau = (k: number, decale: boolean, y: number) => {
+    const a = ((k + (decale ? 0.5 : 0)) * 2 * Math.PI) / 5; // angle du sommet
+    return new Vector3(Math.cos(a), y, Math.sin(a)); // sommet de l'anneau
+  };
+  const faces: FaceInfo[] = []; // résultat
+  for (let k = 0; k < 5; k++) {
+    const u0 = anneau(k, false, D10_A); // sommet haut k
+    const u1 = anneau(k + 1, false, D10_A); // sommet haut k+1
+    const l0 = anneau(k, true, -D10_A); // sommet bas entre les deux
+    const l1 = anneau(k + 1, true, -D10_A); // sommet bas suivant
+    for (const [pointe, sommets] of [[haut, [haut, u0, l0, u1]], [bas, [bas, l0, u1, l1]]] as [Vector3, Vector3[]][]) {
+      const centre = sommets.reduce((acc, v) => acc.add(v), new Vector3()).divideScalar(4); // centre = moyenne des 4 sommets
+      const normal = new Vector3().crossVectors(sommets[1].clone().sub(sommets[0]), sommets[2].clone().sub(sommets[0])).normalize(); // normale par produit vectoriel
+      if (normal.dot(centre) < 0) normal.negate(); // vers l'extérieur
+      const vers = pointe.clone().sub(centre); // du centre vers la pointe de la face
+      const up = vers.sub(normal.clone().multiplyScalar(vers.dot(normal))).normalize().negate(); // « haut du texte » : la pointe est en bas du chiffre
+      faces.push({ normal, up, center: centre }); // la face
+    }
+  }
+  return faces; // 10 faces
+}
+
+// Valeurs d'un d10 dans l'ordre de trapezoFaces() (0 à 9) : deux faces opposées font toujours 9.
+export function trapezoValues(faces: FaceInfo[]): number[] {
+  const valeurs: number[] = new Array(faces.length).fill(-1); // valeur de chaque face
+  let v = 0; // prochaine valeur de la première moitié
+  for (let i = 0; i < faces.length; i++) {
+    if (valeurs[i] >= 0) continue; // déjà attribuée
+    let j = -1; // face la plus opposée
+    for (let k = 0; k < faces.length; k++) if (k !== i && valeurs[k] < 0 && (j < 0 || faces[k].normal.dot(faces[i].normal) < faces[j].normal.dot(faces[i].normal))) j = k; // plus petit produit scalaire = plus opposée
+    valeurs[i] = v; // une valeur
+    valeurs[j] = 9 - v; // son complément sur la face opposée
+    v++;
+  }
+  return valeurs;
+}

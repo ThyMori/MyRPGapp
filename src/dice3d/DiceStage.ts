@@ -10,7 +10,7 @@ import { startDiceSound, stopDiceSound, type SoundEvent } from '../audio/diceSou
 import { playHeartbeat, stopHeartbeat } from '../audio/heartSound'; // battements de cœur des dés flétris
 import type { FeatFace } from '../rules/tor'; // faces du dé du Destin
 import { readPalette, type DicePalette } from './colors'; // couleurs lues dans le CSS
-import { CUBE_VALUES, cubeFaces, dodecaFaces, featValuesForFaces, type FaceInfo } from './faces'; // faces des dés
+import { CUBE_VALUES, cubeFaces, dodecaFaces, featValuesForFaces, trapezoFaces, trapezoValues, type FaceInfo } from './faces'; // faces des dés
 import { makeLabelTextures } from './labels'; // étiquettes gravées des faces
 import { scatterDice, type DieKind } from './layout'; // répartition des dés posés
 import { roundedPolyhedron } from './rounded'; // formes arrondies
@@ -37,6 +37,7 @@ const RETRAIT = 0.45;
 // Dureté des angles des dés (plus la valeur est petite, plus les arêtes et les coins sont arrondis).
 const ARRONDI_D12 = 18;
 const ARRONDI_D6 = 12;
+const ARRONDI_D10 = 16;
 // Hauteur approximative du dessus d'un dé posé (sert à corriger l'effet de perspective sur les bords).
 const HAUTEUR_DES = 1.7;
 // Distance entre le centre d'un dé et le mur au moment du choc.
@@ -146,7 +147,7 @@ export class DiceStage {
     this.shadowGeo.rotateX(-Math.PI / 2); // l'ombre est couchée sur la table
     this.shadowTex = this.makeShadowTexture(); // texture d'ombre floue
     this.palette = readPalette(); // couleurs actuelles
-    this.templates = { feat: this.buildTemplate('feat'), success: this.buildTemplate('success') }; // modèles de dés
+    this.templates = this.buildTemplates(); // modèles de dés
     this.observer = new ResizeObserver(() => this.onResize()); // réagit aux changements de taille (rotation du téléphone…)
     this.observer.observe(canvas); // surveille l'écran
     this.canvas.addEventListener('webglcontextrestored', () => this.render()); // redessine si le navigateur rend le contexte
@@ -167,14 +168,21 @@ export class DiceStage {
     return t; // texture prête
   }
 
+  // Fabrique les modèles de tous les types de dés.
+  private buildTemplates(): Record<DieKind, Template> {
+    return { feat: this.buildTemplate('feat'), success: this.buildTemplate('success'), tens: this.buildTemplate('tens'), units: this.buildTemplate('units') }; // un modèle par type
+  }
+
   // Fabrique le modèle d'un type de dé.
   private buildTemplate(kind: DieKind): Template {
     const p = this.palette; // couleurs
     const feat = kind === 'feat'; // dé du Destin ?
-    const faces = feat ? dodecaFaces() : cubeFaces(); // faces
-    const body = roundedPolyhedron(faces.map((f) => f.normal), faces[0].center.length(), feat ? ARRONDI_D12 : ARRONDI_D6); // forme aux angles arrondis, faces plates
-    const values: FeatFace[] = feat ? featValuesForFaces(faces) : CUBE_VALUES; // valeurs des faces
-    const scale = feat ? 1 : 1.5; // échelle (le cube est agrandi pour avoir une taille voisine du d12)
+    const d10 = kind === 'tens' || kind === 'units'; // l'un des d10 du d100 ?
+    const faces = d10 ? trapezoFaces() : feat ? dodecaFaces() : cubeFaces(); // faces
+    const dist = faces[0].normal.dot(faces[0].center); // distance du centre à chaque face (identique pour toutes)
+    const body = roundedPolyhedron(faces.map((f) => f.normal), dist, d10 ? ARRONDI_D10 : feat ? ARRONDI_D12 : ARRONDI_D6); // forme aux angles arrondis, faces plates
+    const values: FeatFace[] = d10 ? trapezoValues(faces) : feat ? featValuesForFaces(faces) : CUBE_VALUES; // valeurs des faces
+    const scale = d10 ? 1.45 : feat ? 1 : 1.5; // échelle (le cube et le d10 sont agrandis pour avoir une taille voisine du d12)
     return {
       body, // forme
       bodyMat: new MeshStandardMaterial({ color: p.body, roughness: 0.4, metalness: 0.05 }), // corps lisse (ombrage doux : les angles arrondis accrochent la lumière)
@@ -182,8 +190,8 @@ export class DiceStage {
       values, // valeurs
       labels: new Map(), // matières d'étiquette (créées à la demande)
       scale, // échelle
-      restY: faces[0].center.length() * scale, // hauteur du centre posé sur une face
-      labelSize: feat ? 0.98 : 0.96, // étiquette presque aussi grande que la face
+      restY: dist * scale, // hauteur du centre posé sur une face
+      labelSize: d10 ? 0.62 : feat ? 0.98 : 0.96, // étiquette presque aussi grande que la face
     };
   }
 
@@ -202,7 +210,7 @@ export class DiceStage {
 
   // Crée à l'avance toutes les étiquettes (la fabrication des textures prend quelques millisecondes chacune : on évite l'à-coup pendant un lancer).
   private prepareLabels(): void {
-    for (const kind of ['feat', 'success'] as DieKind[]) {
+    for (const kind of ['feat', 'success', 'tens', 'units'] as DieKind[]) {
       const tpl = this.templates[kind]; // modèle de ce type de dé
       for (const v of tpl.values) this.labelMaterial(tpl, kind, v); // une matière par valeur
     }
@@ -473,7 +481,7 @@ export class DiceStage {
     this.dismissNow(); // retire les dés
     this.disposeTemplates(); // libère les anciens modèles
     this.palette = readPalette(); // nouvelles couleurs
-    this.templates = { feat: this.buildTemplate('feat'), success: this.buildTemplate('success') }; // nouveaux modèles
+    this.templates = this.buildTemplates(); // nouveaux modèles
     this.prepareLabels(); // fabrique les gravures aux nouvelles couleurs
   }
 

@@ -38,6 +38,7 @@ Fixe l'adresse AVANT d'installer l'app sur des téléphones.
 
 | Version | Fonction |
 |---|---|
+| 0.16.0 | GodHorizon : le d100 se lance avec deux dés 3D (deux d10 : dizaines « 00 à 90 » et unités), mêmes rebonds, son et effacement que les autres dés ; le résultat s'affiche à l'arrivée des dés (`src/dice3d/percentile.ts`, `trapezoFaces` dans `faces.ts`) |
 | 0.15.0 | GodHorizon : fiche de personnage BRP (7 caractéristiques, PV, PP, bonus aux dégâts, 33 compétences en %, compétences perso), jet d100 en touchant une compétence (réussite coche la case), veillée de progression ; code dans `src/brp/` (logique pure, 12 tests), `src/screens/brp.ts`. Bases et seuils écrits de mémoire : À VÉRIFIER avec le livre |
 | 0.14.0 | Deux jeux séparés dans le tiroir : L'Anneau Unique (lanceur, personnages, oracles) et GodHorizon (archive), chacun avec son thème ; GodHorizon en gris neutre, polices sans empattement (`:root[data-game='godhorizon']` dans `tokens.css`, `src/games.ts` : écrans et accueil de chaque jeu) |
 | 0.13.0 | Archive : écran de lecture des fichiers du dossier `archive/` (règles BRP additionnelles, oracles, objets, aventures de GodHorizon), par familles, avec recherche ; Retour ramène à la liste |

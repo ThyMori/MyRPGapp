@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.16.0 — 2026-12-11
+- GodHorizon : d100 en 3D (deux d10, dizaines et unités)
+
 ## 0.15.0 — 2026-12-11
 - GodHorizon : fiche de personnage BRP (caractéristiques, compétences en %, jet d100, progression à la veillée)
 

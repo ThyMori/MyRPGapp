@@ -8,6 +8,7 @@ import { loadJson, saveJson } from '../state/storage'; // dernière fiche ouvert
 import { byId } from '../ui/dom'; // éléments
 import { onScreenShown } from '../ui/nav'; // navigation
 import { showToast } from '../ui/toast'; // messages
+import { rollPercentile } from './roller'; // dés 3D du d100
 
 let liste: BrpChar[] = []; // toutes les fiches
 let ouvert: BrpChar | null = null; // fiche en cours d'édition (null = la liste)
@@ -71,16 +72,19 @@ function modifier(fn: (c: BrpChar) => void): void {
 }
 
 // Lance un d100 contre une compétence ; une réussite coche la compétence pour la progression.
+// Le dé est tiré ici (hasard cryptographique) ; les deux d10 en 3D ne font que l'animer, et le résultat s'affiche à leur arrivée.
 function lancer(c: BrpChar, id: string, nom: string, total: number, perso: boolean): void {
   const de = d100(cryptoRng); // dé tiré par l'appareil
   const i = issue(de, total); // issue
-  dernierJet = `${nom} : d100 = ${de} pour ${total} % → ${LIBELLES[i]}`; // phrase
-  showToast(dernierJet, reussi(i) ? 'ok' : 'error'); // annonce
-  if (reussi(i)) {
-    if (perso) { const p = c.perso.find((x) => x.id === id); if (p) p.coche = true; } // coche une compétence perso
-    else c.comps[id] = { ajout: c.comps[id]?.ajout ?? 0, coche: true }; // coche une compétence de la liste
-  }
-  modifier(() => undefined); // enregistre et redessine
+  rollPercentile(de, () => {
+    dernierJet = `${nom} : d100 = ${de} pour ${total} % → ${LIBELLES[i]}`; // phrase
+    showToast(dernierJet, reussi(i) ? 'ok' : 'error'); // annonce
+    if (reussi(i)) {
+      if (perso) { const p = c.perso.find((x) => x.id === id); if (p) p.coche = true; } // coche une compétence perso
+      else c.comps[id] = { ajout: c.comps[id]?.ajout ?? 0, coche: true }; // coche une compétence de la liste
+    }
+    if (ouvert === c) modifier(() => undefined); // enregistre et redessine (si la fiche est encore ouverte)
+  });
 }
 
 // Dessine l'éditeur de la fiche ouverte.

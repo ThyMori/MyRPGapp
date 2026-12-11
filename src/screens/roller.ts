@@ -1,6 +1,7 @@
 // Écran « Lanceur de dés » : réglages, lancer, résultat, historique.
 // Le hasard vient de src/rules (tirage cryptographique) ; la scène 3D ne fait que montrer le résultat tiré.
 import { DiceStage } from '../dice3d/DiceStage'; // scène 3D plein écran
+import { splitD100 } from '../dice3d/percentile'; // d100 en deux d10
 import { glyphSvg, type GlyphName } from '../dice3d/glyphs'; // symboles dessinés
 import type { DieKind } from '../dice3d/layout'; // types de dés
 import { cryptoRng } from '../rules/rng'; // tirage sûr
@@ -225,6 +226,16 @@ function doRoll(): void {
   };
   if (stage) stage.roll({ kinds: kindsFor(reglages), faces, reduits, fletris, sound: soundEnabled(), onDone: terminer }); // 4. L'ANIMATION 3D plein écran, qui atterrit sur les faces tirées
   else terminer(); // sans 3D : résultat immédiat
+}
+
+// Lance le d100 (deux d10) en 3D : le résultat `n` (1 à 100) est déjà tiré ; `onDone` est appelé à l'arrivée des dés.
+// Sans 3D, ou si le lanceur est occupé, le résultat est donné tout de suite.
+export function rollPercentile(n: number, onDone: () => void): void {
+  closeOmen(); // ferme un présage éventuel
+  if (!stage) { onDone(); return; } // sans 3D : résultat immédiat
+  if (stage.isRolling()) stage.finish(true); // un lancer en cours est terminé d'abord
+  const { tens, units } = splitD100(n); // faces à montrer
+  stage.roll({ kinds: ['tens', 'units'], faces: [tens, units], reduits: [false, false], sound: soundEnabled(), onDone }); // animation qui atterrit sur ces faces
 }
 
 // Prépare la scène 3D une fois la police des chiffres chargée (les dés l'utilisent pour écrire leurs faces).
