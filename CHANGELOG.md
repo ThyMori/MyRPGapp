@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.17.0 — 2026-12-11
+- GodHorizon : carte hexagonale avec brouillard de guerre et relief réel
+
 ## 0.16.0 — 2026-12-11
 - GodHorizon : d100 en 3D (deux d10, dizaines et unités)
 

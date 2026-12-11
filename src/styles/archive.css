@@ -243,3 +243,44 @@ textarea.brp-txt {
   color: var(--text-dim);
   align-self: center;
 }
+
+/* Carte hexagonale de GodHorizon. */
+.carte-bar {
+  flex-wrap: wrap;
+  align-items: center;
+}
+.carte-temps {
+  flex: 1 1 12rem;
+  color: var(--text);
+  font-size: 0.9rem;
+}
+.carte-lieu {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 8px;
+  align-items: end;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg-raised);
+}
+.carte-zone {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+}
+.carte-zone canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  display: block;
+}
+.carte-info {
+  margin: 0;
+  padding: 6px 16px;
+  color: var(--text-dim);
+  font-size: 0.8rem;
+  border-top: 1px solid var(--line);
+  background: var(--bg-raised);
+}

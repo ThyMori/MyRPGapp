@@ -1,0 +1,220 @@
+// Écran « Carte » de GodHorizon : carte hexagonale zoomable, brouillard de guerre, relief réel.
+// Un doigt déplace la carte, deux doigts zooment ; toucher une case voisine du personnage l'y déplace (le temps de jeu passe).
+import { assombrissement, voile } from '../carte/brouillard'; // brouillard
+import { couleurAltitude } from '../carte/couleur'; // couleur selon l'altitude
+import { COUT_DEPLACEMENT_MS, PERIODE_MS, RAYON_HEX_M, DEPART, attendre, deplacer, etatNeuf, periode, type EtatCarte } from '../carte/etat'; // état de la carte
+import { versLatLon } from '../carte/geo'; // mètres → latitude / longitude
+import { JOUR_MS } from '../carte/brouillard'; // un jour
+import { cle, deCle, depuisPixel, distance, sommets, versPixel } from '../carte/hex'; // grille
+import { altitudeDe } from '../carte/relief'; // relief réel
+import { loadCarte, saveCarte } from '../state/carte'; // stockage
+import { byId } from '../ui/dom'; // éléments
+import { onScreenShown } from '../ui/nav'; // navigation
+import { showToast } from '../ui/toast'; // messages
+
+let etat: EtatCarte = loadCarte(); // état de la carte
+const altitudes = new Map<string, number | null>(); // altitude de chaque case demandée (null = indisponible)
+const enCours = new Set<string>(); // cases dont l'altitude est en cours de chargement
+let cx = 0; // centre de la vue, mètres vers l'est
+let cy = 0; // centre de la vue, mètres vers le sud
+let echelle = 0.25; // pixels par mètre
+let nouvelleSure = false; // « Nouvelle carte » attend une confirmation
+const ECHELLE_MIN = 0.04; // zoom minimal
+const ECHELLE_MAX = 2.5; // zoom maximal
+
+// Canevas et contexte.
+function canevas(): HTMLCanvasElement {
+  return byId<HTMLCanvasElement>('carte-canvas'); // le canevas de la carte
+}
+
+// Enregistre l'état.
+function enregistrer(): void {
+  if (!saveCarte(etat)) showToast("Impossible d'enregistrer la carte : le stockage de l'appareil est plein ou bloqué.", 'error'); // dit quoi faire
+}
+
+// Texte « jour, heure · moment de la journée » du temps de jeu.
+function texteTemps(): string {
+  const d = new Date(etat.maintenant); // date de jeu
+  return `${d.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })} ${d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })} · ${periode(etat.maintenant)}`; // ex. « ven. 11 déc. 2026 18:30 · Crépuscule »
+}
+
+// Écrit le texte du temps et la ligne d'information.
+function majTextes(): void {
+  byId('carte-temps').textContent = texteTemps(); // temps de jeu
+  const alt = altitudes.get(cle(etat.pion)); // altitude de la case du personnage
+  byId('carte-info').textContent = `Case ${cle(etat.pion)} · ${alt === undefined ? 'altitude en cours…' : alt === null ? 'relief indisponible' : `altitude ${Math.round(alt)} m`} · ${Object.keys(etat.vus).length} cases vues · case de ${RAYON_HEX_M} m de rayon`; // ligne d'information
+}
+
+// Demande l'altitude des cases connues qui n'en ont pas encore.
+function demanderAltitudes(): void {
+  for (const k of Object.keys(etat.vus)) {
+    if (altitudes.has(k) || enCours.has(k)) continue; // déjà connue ou déjà demandée
+    const h = deCle(k); // case
+    if (!h) continue; // clé abîmée
+    enCours.add(k); // demande en cours (évite les doublons)
+    const c = versPixel(h, RAYON_HEX_M); // centre en mètres
+    void altitudeDe(versLatLon(etat.origine, c.x, c.y)).then((v) => {
+      enCours.delete(k); // plus en attente
+      altitudes.set(k, v); // altitude (ou null si indisponible)
+      dessiner(); // redessine avec la couleur du relief
+    });
+  }
+}
+
+// Dessine la carte.
+function dessiner(): void {
+  const cv = canevas(); // canevas
+  const dpr = Math.min(window.devicePixelRatio || 1, 2); // netteté sans surcharge
+  const w = cv.clientWidth; // largeur affichée
+  const h = cv.clientHeight; // hauteur affichée
+  if (w === 0 || h === 0) return; // écran caché
+  if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); } // taille du canevas
+  const ctx = cv.getContext('2d'); // contexte de dessin
+  if (!ctx) return; // pas de canevas
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0); // dessine en pixels CSS
+  ctx.fillStyle = '#0b0c0e'; // fond : l'inconnu
+  ctx.fillRect(0, 0, w, h);
+  const versEcran = (x: number, y: number) => ({ x: (x - cx) * echelle + w / 2, y: (y - cy) * echelle + h / 2 }); // mètres → pixels
+  ctx.lineJoin = 'round'; // angles arrondis
+  for (const k of Object.keys(etat.vus)) {
+    const hx = deCle(k); // case
+    if (!hx) continue; // clé abîmée
+    const c = versPixel(hx, RAYON_HEX_M); // centre en mètres
+    const e = versEcran(c.x, c.y); // centre à l'écran
+    const marge = RAYON_HEX_M * echelle * 1.2; // un peu plus que le rayon
+    if (e.x < -marge || e.x > w + marge || e.y < -marge || e.y > h + marge) continue; // hors de l'écran
+    const pts = sommets(hx, RAYON_HEX_M).map((p) => versEcran(p.x, p.y)); // sommets à l'écran
+    ctx.beginPath(); // contour
+    pts.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+    ctx.closePath();
+    const alt = altitudes.get(k); // altitude connue ?
+    ctx.fillStyle = typeof alt === 'number' ? couleurAltitude(alt) : '#3a3d42'; // couleur du relief, ou gris en attendant
+    ctx.fill();
+    const v = voile(etat.vus, hx, etat.maintenant); // assombrissement
+    if (v > 0) { ctx.fillStyle = `rgba(8, 9, 12, ${v})`; ctx.fill(); } // voile du temps qui passe
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)'; // trait fin
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    if (echelle > 0.7 && typeof alt === 'number') { ctx.fillStyle = `rgba(255,255,255,${0.75 * (1 - v)})`; ctx.font = '12px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.fillText(`${Math.round(alt)} m`, e.x, e.y + 20 * echelle); } // altitude quand on zoome
+    if (distance(hx, etat.pion) === 1) { ctx.setLineDash([6, 5]); ctx.strokeStyle = 'rgba(160, 200, 240, 0.7)'; ctx.lineWidth = 1.5; ctx.stroke(); ctx.setLineDash([]); } // cases où l'on peut aller
+  }
+  const p = versPixel(etat.pion, RAYON_HEX_M); // centre de la case du personnage
+  const pe = versEcran(p.x, p.y); // à l'écran
+  ctx.beginPath();
+  ctx.arc(pe.x, pe.y, Math.max(7, RAYON_HEX_M * echelle * 0.16), 0, Math.PI * 2); // le personnage
+  ctx.fillStyle = 'hsl(210 80% 62%)';
+  ctx.fill();
+  ctx.strokeStyle = '#fff';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  majTextes(); // textes autour de la carte
+}
+
+// Centre la vue sur le personnage.
+function centrer(): void {
+  const p = versPixel(etat.pion, RAYON_HEX_M); // sa position
+  cx = p.x; cy = p.y; // centre la vue
+  dessiner();
+}
+
+// Case touchée → déplacement si elle est voisine.
+function toucher(px: number, py: number): void {
+  const cv = canevas(); // canevas
+  const x = (px - cv.clientWidth / 2) / echelle + cx; // pixel → mètres vers l'est
+  const y = (py - cv.clientHeight / 2) / echelle + cy; // pixel → mètres vers le sud
+  const h = depuisPixel(x, y, RAYON_HEX_M); // case touchée
+  const d = distance(h, etat.pion); // éloignement
+  if (d === 0) return; // sa propre case
+  if (d !== 1) { showToast('Trop loin : touche une case voisine de ton personnage (en pointillés).'); return; } // une case à la fois
+  etat = deplacer(etat, h); // déplace (le temps passe, on voit autour)
+  enregistrer(); // sauvegarde
+  demanderAltitudes(); // relief des nouvelles cases
+  showToast(`Tu avances d'une case (${Math.round(COUT_DEPLACEMENT_MS / 60000)} min).`); // retour
+  centrer(); // la vue suit le personnage
+}
+
+// Branche les doigts : déplacer, zoomer, toucher.
+function brancherDoigts(): void {
+  const cv = canevas(); // canevas
+  const doigts = new Map<number, { x: number; y: number }>(); // doigts posés
+  let depart: { x: number; y: number } | null = null; // où un doigt s'est posé (pour distinguer toucher et glisser)
+  let bouge = false; // le doigt a-t-il glissé ?
+  let ecart0 = 0; // écart des deux doigts au début du pincement
+  let echelle0 = echelle; // zoom au début du pincement
+  cv.addEventListener('pointerdown', (e) => {
+    cv.setPointerCapture(e.pointerId); // on suit ce doigt même hors du canevas
+    doigts.set(e.pointerId, { x: e.offsetX, y: e.offsetY });
+    if (doigts.size === 1) { depart = { x: e.offsetX, y: e.offsetY }; bouge = false; } // un seul doigt : peut être un toucher
+    if (doigts.size === 2) { const [a, b] = [...doigts.values()]; ecart0 = Math.hypot(a.x - b.x, a.y - b.y); echelle0 = echelle; bouge = true; } // deux doigts : pincement
+  });
+  cv.addEventListener('pointermove', (e) => {
+    const avant = doigts.get(e.pointerId); // position précédente
+    if (!avant) return; // doigt inconnu
+    const apres = { x: e.offsetX, y: e.offsetY }; // position actuelle
+    doigts.set(e.pointerId, apres);
+    if (doigts.size === 1) {
+      if (depart && Math.hypot(apres.x - depart.x, apres.y - depart.y) > 6) bouge = true; // c'est un glissement, pas un toucher
+      if (bouge) { cx -= (apres.x - avant.x) / echelle; cy -= (apres.y - avant.y) / echelle; dessiner(); } // la carte suit le doigt
+    } else if (doigts.size === 2 && ecart0 > 0) {
+      const [a, b] = [...doigts.values()]; // les deux doigts
+      echelle = Math.min(ECHELLE_MAX, Math.max(ECHELLE_MIN, echelle0 * (Math.hypot(a.x - b.x, a.y - b.y) / ecart0))); // zoom proportionnel à l'écartement
+      dessiner();
+    }
+  });
+  const fin = (e: PointerEvent) => {
+    const etaitUn = doigts.size === 1; // un seul doigt posé
+    doigts.delete(e.pointerId);
+    if (etaitUn && !bouge && depart && e.type === 'pointerup') toucher(depart.x, depart.y); // toucher simple : on tente le déplacement
+    if (doigts.size === 0) depart = null;
+    ecart0 = 0;
+  };
+  cv.addEventListener('pointerup', fin);
+  cv.addEventListener('pointercancel', fin);
+  cv.addEventListener('wheel', (e) => {
+    e.preventDefault(); // la page ne défile pas
+    echelle = Math.min(ECHELLE_MAX, Math.max(ECHELLE_MIN, echelle * (e.deltaY < 0 ? 1.15 : 1 / 1.15))); // zoom à la molette
+    dessiner();
+  }, { passive: false });
+}
+
+// Démarre l'écran.
+export function initCarte(): void {
+  brancherDoigts(); // gestes
+  new ResizeObserver(() => dessiner()).observe(byId('carte-zone')); // redessine quand la taille change
+  byId('btn-carte-6h').addEventListener('click', () => { etat = attendre(etat, PERIODE_MS); enregistrer(); dessiner(); }); // +6 h
+  byId('btn-carte-1j').addEventListener('click', () => { etat = attendre(etat, JOUR_MS); enregistrer(); dessiner(); showToast(`Un jour passe : les lieux déjà vus s'assombrissent (${Math.round(assombrissement(JOUR_MS) * 100)} % de voile pour ce qu'on a quitté).`); }); // +1 jour
+  byId('btn-carte-centre').addEventListener('click', centrer); // recentrer
+  byId('btn-carte-lieu').addEventListener('click', () => {
+    const p = byId('carte-lieu'); // panneau du lieu
+    p.hidden = !p.hidden; // ouvre ou ferme
+    byId('btn-carte-lieu').setAttribute('aria-expanded', String(!p.hidden));
+    byId<HTMLInputElement>('carte-lat').value = String(etat.origine.lat); // lieu actuel
+    byId<HTMLInputElement>('carte-lon').value = String(etat.origine.lon);
+  });
+  byId('btn-carte-pos').addEventListener('click', () => {
+    if (!navigator.geolocation) { showToast("Ton appareil ne donne pas sa position.", 'error'); return; } // pas de GPS
+    navigator.geolocation.getCurrentPosition(
+      (p) => { byId<HTMLInputElement>('carte-lat').value = p.coords.latitude.toFixed(5); byId<HTMLInputElement>('carte-lon').value = p.coords.longitude.toFixed(5); showToast('Position remplie. Touche « Nouvelle carte ici » pour partir de là.'); }, // remplit les champs
+      () => showToast("Position refusée ou indisponible : saisis la latitude et la longitude à la main.", 'error'),
+    );
+  });
+  const bn = byId('btn-carte-nouvelle'); // nouvelle carte
+  bn.addEventListener('click', () => {
+    const lat = Number(byId<HTMLInputElement>('carte-lat').value.replace(',', '.')); // latitude saisie
+    const lon = Number(byId<HTMLInputElement>('carte-lon').value.replace(',', '.')); // longitude saisie
+    if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 85 || Math.abs(lon) > 180) { showToast('Latitude (−85 à 85) et longitude (−180 à 180) invalides.', 'error'); return; } // refuse l'absurde
+    if (!nouvelleSure) { nouvelleSure = true; bn.textContent = 'Confirmer : tout effacer'; showToast('Une nouvelle carte efface les cases vues. Touche encore pour confirmer.'); return; } // deux appuis
+    nouvelleSure = false; bn.textContent = 'Nouvelle carte ici';
+    etat = etatNeuf({ lat, lon }, Date.now()); // carte neuve, temps de jeu = maintenant
+    altitudes.clear(); // relief oublié
+    enCours.clear(); // demandes oubliées
+    enregistrer();
+    byId('carte-lieu').hidden = true;
+    demanderAltitudes();
+    centrer();
+  });
+  onScreenShown('carte', () => { nouvelleSure = false; bn.textContent = 'Nouvelle carte ici'; centrer(); demanderAltitudes(); }); // à chaque ouverture
+  if (!etat.origine) etat = etatNeuf(DEPART, Date.now()); // garde-fou
+  centrer();
+  demanderAltitudes();
+}
