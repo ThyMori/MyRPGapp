@@ -10,7 +10,7 @@ import { numericToAlpha2 } from 'i18n-iso-countries'; // code ONU → code à 2 
 import { byId } from '../ui/dom'; // éléments
 import { onScreenShown } from '../ui/nav'; // navigation
 import { centrerSur, montrerRegions, nommerPays, tourner, zoomer, type VueGlobe } from '../globe/vue'; // logique pure
-import { FENETRE, TAILLE_TUILE, colonne, ligne, fenetre as fenetreTuiles, niveauTuiles, urlTuile, type Fenetre } from '../globe/tuiles'; // tuiles satellite
+import { FENETRE, TAILLE_TUILE, colonne, ligne, fenetre as fenetreTuiles, niveauTuiles, SOURCES, type Fenetre } from '../globe/tuiles'; // tuiles satellite
 import { choisirCarte, comparer, corriger, decalerMois, enTexte, grilleMois, maintenant, type Instant } from '../globe/date'; // date du monde
 import { openDialog, closeTopDialog } from '../ui/dialogs'; // fenêtres
 
@@ -34,6 +34,8 @@ const mosaique = { canvas: document.createElement('canvas'), tex: null as unknow
 const ancienne = { canvas: document.createElement('canvas'), tex: null as unknown as THREE.CanvasTexture, plein: false }; // fenêtre précédente, gardée à l'écran le temps que la nouvelle arrive
 const imagesTuiles = new Map<string, HTMLImageElement>(); // tuiles déjà demandées (clé z/x/y)
 let fenetreCourante: Fenetre | null = null; // fenêtre de tuiles montrée
+let source = 0; // numéro de la source de tuiles utilisée (SOURCES)
+let tuilesEchec = 0; // tuiles qui ont échoué dans la fenêtre courante
 let tuilesPosees = 0; // nombre de tuiles posées dans la fenêtre courante
 let enGeste = false; // un geste est-il en cours ? (dessin léger)
 let minuteurRepos: number | undefined; // minuteur du dessin net
@@ -354,6 +356,7 @@ function poserTuile(img: HTMLImageElement, z: number, x: number, y: number): voi
   mosaique.canvas.getContext('2d')!.drawImage(img, (x - f.x0) * TAILLE_TUILE, (y - f.y0) * TAILLE_TUILE, TAILLE_TUILE, TAILLE_TUILE); // à sa place
   mosaique.tex.needsUpdate = true; // la carte graphique reprend la mosaïque
   tuilesPosees++; // une de plus
+  if (tuilesPosees === 1) info.textContent = `Image satellite : ${SOURCES[source].nom}.`; // source affichée
   if (tuilesPosees >= f.tuiles.length && gl) gl.matiere.uniforms.actifVieux.value = 0; // fenêtre complète : on lâche l'ancienne
 }
 
@@ -367,6 +370,22 @@ function gardeFenetre(f: Fenetre): boolean {
   return cx >= f.x0 + margeX && cx < f.x0 + f.n - margeX && cy >= f.y0 + margeY && cy < f.y0 + f.n - margeY; // dans la zone sûre
 }
 
+// Une tuile a échoué : si presque toutes échouent, on passe à la source suivante.
+function echecTuile(f: Fenetre): void {
+  if (fenetreCourante !== f) return; // fenêtre périmée
+  tuilesEchec++; // une de plus
+  if (tuilesEchec >= 3 && tuilesPosees === 0) {
+    if (source + 1 < SOURCES.length) {
+      source++; // source suivante
+      info.textContent = `Tuiles indisponibles, essai avec ${SOURCES[source].nom}…`; // dit ce qui se passe
+      fenetreCourante = null; // on recommence la fenêtre
+      demander(); // relance
+    } else {
+      info.textContent = 'Tuiles satellite indisponibles (réseau ou adresse refusée) : photo de base seulement.'; // plus de source
+    }
+  }
+}
+
 // Choisit les tuiles satellite de la zone visée (au repos, de près) et les charge.
 function majTuiles(): void {
   if (!gl) return; // pas de 3D
@@ -377,7 +396,7 @@ function majTuiles(): void {
     fenetreCourante = null;
     return;
   }
-  const z = niveauTuiles(rayon(), vue.lat); // niveau voulu
+  const z = niveauTuiles(rayon(), vue.lat, SOURCES[source].niveauMax); // niveau voulu
   const cur = fenetreCourante; // fenêtre en place
   if (cur && cur.z === z && gardeFenetre(cur)) return; // le centre est encore bien à l'intérieur : on ne change rien
   const f = fenetreTuiles(vue.lon, vue.lat, z); // nouvelle fenêtre
@@ -392,11 +411,12 @@ function majTuiles(): void {
   }
   fenetreCourante = f; // adopte la fenêtre
   tuilesPosees = 0; // aucune tuile posée dans la nouvelle
+  tuilesEchec = 0; // aucun échec
   mosaique.canvas.getContext('2d')!.clearRect(0, 0, mosaique.canvas.width, mosaique.canvas.height); // mosaïque neuve
   (u.bornes.value as THREE.Vector4).set(f.lonMin, f.lonMax, f.yMin, f.yMax); // limites pour le shader
   u.actif.value = 1; // active
   for (const { x, y } of f.tuiles) {
-    const cle = `${f.z}/${x}/${y}`; // identifiant de la tuile
+    const cle = `${source}/${f.z}/${x}/${y}`; // identifiant de la tuile (source comprise)
     const connue = imagesTuiles.get(cle); // déjà demandée ?
     if (connue) {
       if (connue.complete && connue.naturalWidth > 0) poserTuile(connue, f.z, x, y); // déjà là : on la pose
@@ -405,10 +425,10 @@ function majTuiles(): void {
     const img = new Image(); // nouvelle tuile
     img.crossOrigin = 'anonymous'; // le shader a besoin de lire les pixels
     img.onload = () => { poserTuile(img, f.z, x, y); demander(); }; // arrivée : pose et redessine
-    img.onerror = () => imagesTuiles.delete(cle); // échec (réseau) : on pourra réessayer plus tard
+    img.onerror = () => { imagesTuiles.delete(cle); echecTuile(f); }; // échec (réseau, adresse refusée) : on le note
     imagesTuiles.set(cle, img); // note la demande
     if (imagesTuiles.size > 150) imagesTuiles.delete(imagesTuiles.keys().next().value as string); // garde au plus 150 tuiles en mémoire
-    img.src = urlTuile(f.z, x, y); // télécharge
+    img.src = SOURCES[source].url(f.z, x, y); // télécharge
   }
 }
 

@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.30.3 — 2026-12-12
+- Globe : tuiles Sentinel-2 (EOX) plus fines, repli NASA, source affichée
+
 ## 0.30.2 — 2026-12-12
 - Globe : les tuiles satellite restent affichées pendant le changement de fenêtre ou de niveau
 

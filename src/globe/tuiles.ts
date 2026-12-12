@@ -1,7 +1,6 @@
 // Logique pure des tuiles satellite (sans DOM ni réseau) : niveau de détail, fenêtre de tuiles, adresses.
 
 export const TAILLE_TUILE = 256; // pixels d'une tuile
-export const NIVEAU_MAX = 8; // la photo satellite s'arrête à ce niveau (environ 500 m par pixel)
 export const NIVEAU_MIN = 2; // en dessous, la photo du globe entier suffit
 export const FENETRE = 5; // la fenêtre fait FENETRE × FENETRE tuiles
 const RAYON_TERRE_M = 6371000; // rayon de la Terre en mètres
@@ -20,11 +19,11 @@ export interface Fenetre {
 }
 
 // Niveau de tuiles dont les pixels ont à peu près la taille des pixels de l'écran (rayon du globe en pixels, latitude en degrés).
-export function niveauTuiles(rayonPx: number, latDeg: number): number {
+export function niveauTuiles(rayonPx: number, latDeg: number, niveauMax: number): number {
   const mParPixelEcran = RAYON_TERRE_M / rayonPx; // mètres représentés par un pixel de l'écran
   const cosLat = Math.max(0.05, Math.cos((latDeg * Math.PI) / 180)); // Mercator grossit vers les pôles
   const z = Math.round(Math.log2((METRES_PAR_PIXEL_NIVEAU_0 * cosLat) / mParPixelEcran)); // niveau le plus proche
-  return Math.min(NIVEAU_MAX, Math.max(NIVEAU_MIN, z)); // dans les limites
+  return Math.min(niveauMax, Math.max(NIVEAU_MIN, z)); // dans les limites
 }
 
 // Colonne de tuile (fractionnaire) d'une longitude en degrés.
@@ -63,7 +62,22 @@ export function fenetre(lonDeg: number, latDeg: number, z: number): Fenetre {
   };
 }
 
-// Adresse d'une tuile : NASA GIBS, Blue Marble Next Generation (images de la NASA, libres de droits).
-export function urlTuile(z: number, x: number, y: number): string {
-  return `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/BlueMarble_NextGeneration/default/GoogleMapsCompatible_Level${NIVEAU_MAX}/${z}/${y}/${x}.jpeg`; // niveau/ligne/colonne
+export interface SourceTuiles {
+  nom: string; // nom court, pour l'affichage
+  niveauMax: number; // niveau le plus fin disponible
+  url: (z: number, x: number, y: number) => string; // adresse d'une tuile
 }
+
+// Sources de tuiles satellite, par ordre de préférence : la première, et à défaut la suivante.
+export const SOURCES: SourceTuiles[] = [
+  {
+    nom: 'Sentinel-2 (EOX)', // images de l'Union européenne, 10 m par pixel au mieux
+    niveauMax: 12,
+    url: (z, x, y) => `https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2020_3857/default/g/${z}/${y}/${x}.jpg`, // niveau/ligne/colonne
+  },
+  {
+    nom: 'Blue Marble (NASA)', // images de la NASA, environ 500 m par pixel
+    niveauMax: 8,
+    url: (z, x, y) => `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/BlueMarble_NextGeneration/default/GoogleMapsCompatible_Level8/${z}/${y}/${x}.jpeg`, // niveau/ligne/colonne
+  },
+];

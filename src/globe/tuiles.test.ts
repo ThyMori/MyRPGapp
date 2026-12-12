@@ -1,13 +1,14 @@
 // Tests de la logique pure des tuiles.
 import { describe, expect, it } from 'vitest'; // outils de test
-import { colonne, fenetre, ligne, niveauTuiles, urlTuile } from './tuiles'; // code testé
+import { SOURCES, colonne, fenetre, ligne, niveauTuiles } from './tuiles'; // code testé
 
 describe('tuiles', () => {
   it('choisit un niveau plus fin quand on zoome', () => {
-    const loin = niveauTuiles(400, 45); // globe entier
-    const pres = niveauTuiles(8000, 45); // très près
+    const loin = niveauTuiles(400, 45, 8); // globe entier
+    const pres = niveauTuiles(8000, 45, 8); // très près
     expect(pres).toBeGreaterThan(loin); // plus de détail de près
     expect(pres).toBeLessThanOrEqual(8); // limite de la source
+    expect(niveauTuiles(400000, 45, 12)).toBe(12); // source plus fine : jusqu'à 12
     expect(loin).toBeGreaterThanOrEqual(2); // limite basse
   });
   it('place un point dans la bonne tuile', () => {
@@ -29,7 +30,8 @@ describe('tuiles', () => {
     expect(f.y0).toBe(0); // pas de ligne négative
     expect(fenetre(0, 0, 1).tuiles).toHaveLength(4); // niveau 1 : 2 × 2 seulement
   });
-  it("écrit l'adresse niveau/ligne/colonne", () => {
-    expect(urlTuile(6, 30, 20)).toContain('/6/20/30.jpeg'); // ordre z/y/x
+  it("écrit l'adresse niveau/ligne/colonne pour chaque source", () => {
+    for (const s of SOURCES) expect(s.url(6, 30, 20)).toMatch(/\/6\/20\/30\.jpe?g$/); // ordre z/y/x
+    expect(SOURCES[0].niveauMax).toBeGreaterThan(SOURCES[1].niveauMax); // la première est la plus fine
   });
 });
