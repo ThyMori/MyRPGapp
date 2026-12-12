@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.45.0 — 2026-12-12
+- Oracles (Oui/Non, Action, Thème, Définition en d100, recherche, thèmes, oracles perso) ; mode des dés : application ou dés réels
+
 ## 0.44.1 — 2026-12-12
 - Lonelog : après un jet (d:), la ligne suivante proposée est => Conséquence (aussi pour les jets ajoutés depuis une fiche)
 

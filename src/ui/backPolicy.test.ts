@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'; // outils de test
 import { decideBack, type BackContext } from './backPolicy'; // fonction testée
 
 // Contexte de départ : rien d'ouvert, sur l'écran d'accueil.
-const repos: BackContext = { omenOpen: false, dialogOpen: false, menuOpen: false, drawerOpen: false, characterOpen: false, archiveOpen: false, lonelogOpen: false, brpOpen: false, returnTo: null, screen: 'roller', homeScreen: 'roller', exitArmed: false };
+const repos: BackContext = { omenOpen: false, dialogOpen: false, menuOpen: false, drawerOpen: false, characterOpen: false, archiveOpen: false, lonelogOpen: false, oracleOpen: false, brpOpen: false, returnTo: null, screen: 'roller', homeScreen: 'roller', exitArmed: false };
 
 describe('decideBack', () => {
   it('ferme le présage avant tout le reste', () => {
@@ -32,6 +32,10 @@ describe('decideBack', () => {
   it('ferme le carnet Lonelog ouvert avant de revenir à l’accueil', () => {
     expect(decideBack({ ...repos, screen: 'lonelog', lonelogOpen: true })).toBe('close-lonelog'); // retour à la liste
     expect(decideBack({ ...repos, screen: 'lonelog', homeScreen: 'lonelog' })).toBe('arm-exit'); // la liste est l'accueil du jeu
+  });
+  it('ferme l’oracle ouvert avant de revenir à l’accueil', () => {
+    expect(decideBack({ ...repos, screen: 'oracles', oracleOpen: true })).toBe('close-oracle'); // retour à la liste
+    expect(decideBack({ ...repos, screen: 'oracles' })).toBe('go-home'); // la liste remonte à l'accueil
   });
   it('ferme la fiche BRP ouverte avant de revenir à l’accueil', () => {
     expect(decideBack({ ...repos, screen: 'fiche', brpOpen: true })).toBe('close-brp'); // retour à la liste

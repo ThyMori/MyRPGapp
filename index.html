@@ -69,7 +69,6 @@
           <ul class="nav-list" data-game-list="tor">
             <li><button class="nav-item" type="button" data-screen="roller">Lanceur de dés</button></li>
             <li><button class="nav-item" type="button" data-screen="characters">Personnages</button></li>
-            <li><button class="nav-item" type="button" data-screen="oracles">Oracles</button></li>
           </ul>
           <button class="nav-game" type="button" data-game="godhorizon" style="--pastille: hsl(210 28% 62%)">GodHorizon</button>
           <ul class="nav-list" data-game-list="godhorizon">
@@ -80,6 +79,7 @@
           <button class="nav-game" type="button" data-game="lonelog" style="--pastille: hsl(152 42% 58%)">Lonelog</button>
           <ul class="nav-list" data-game-list="lonelog">
             <li><button class="nav-item" type="button" data-screen="lonelog">Carnets</button></li>
+            <li><button class="nav-item" type="button" data-screen="oracles">Oracles</button></li>
             <li><button class="nav-item" type="button" data-screen="perso">Fiche personnage</button></li>
           </ul>
         </nav>
@@ -90,6 +90,7 @@
           </button>
           <!-- Menu des réglages rares : s'ouvre vers le haut -->
           <div class="menu menu-up" id="menu-settings" role="menu" hidden>
+            <button class="menu-item" type="button" role="menuitem" id="mi-dice-mode">Dés : lancés par l'application</button>
             <button class="menu-item" type="button" role="menuitem" id="mi-dice-color">Couleur des dés : noire</button>
             <button class="menu-item" type="button" role="menuitem" id="mi-sound">Son des dés : activé</button>
             <button class="menu-item" type="button" role="menuitem" id="mi-verdict">Annonce Réussite / Échec : activée</button>
@@ -305,6 +306,7 @@
             <div class="arch-reader" id="ll-editor" hidden>
               <div class="arch-bar ll-bar">
                 <button class="btn" type="button" id="btn-ll-back">← Liste</button>
+                <button class="btn" type="button" id="btn-ll-oracles">Oracles</button>
                 <button class="btn" type="button" id="btn-ll-perso">Personnage</button>
                 <span class="char-saved ll-saved" id="ll-saved">Enregistré sur l'appareil</span>
               </div>
@@ -322,12 +324,24 @@
             <div class="arch-scroll" id="perso-corps"></div>
           </section>
 
-          <!-- ÉCRAN : Oracles (à venir) -->
+          <!-- ÉCRAN : Oracles (classés par thème, avec recherche ; ils se lancent et se notent dans le carnet) -->
           <section class="screen" id="screen-oracles" data-screen="oracles" aria-label="Oracles" hidden>
-            <div class="empty-state">
-              <h3>Oracles</h3>
-              <p>Les oracles, avec leur lancer de dés intégré, arrivent à une prochaine étape.</p>
-              <p style="margin-top: 14px"><button class="btn" type="button" data-goto="roller">Retour au lanceur</button></p>
+            <!-- Vue liste -->
+            <div class="arch-list-view" id="or-list-view">
+              <div class="arch-bar">
+                <input class="arch-search" id="or-search" type="search" placeholder="Chercher un oracle" aria-label="Chercher un oracle" />
+                <button class="btn" type="button" id="btn-or-new">+ Oracle</button>
+              </div>
+              <div class="arch-scroll" id="or-list"></div>
+            </div>
+            <!-- Vue détail : un oracle -->
+            <div class="arch-reader" id="or-detail" hidden>
+              <div class="arch-bar ll-bar">
+                <button class="btn" type="button" id="btn-or-back">← Oracles</button>
+                <button class="btn" type="button" id="btn-or-carnet">Carnet</button>
+                <span class="char-saved ll-saved" id="or-mode"></span>
+              </div>
+              <div class="arch-scroll" id="or-corps"></div>
             </div>
           </section>
         </main>
@@ -387,6 +401,8 @@
         <p><strong>Entrée</strong> crée la ligne suivante, avec le type qui suit naturellement (@ puis d: puis =&gt;, ou ? puis -&gt; puis =&gt;) ; <strong>Maj + Entrée</strong> fait un saut de ligne dans la ligne (pour les tables, générateurs et blocs, c'est Entrée qui saute et <strong>Ctrl + Entrée</strong> qui crée la ligne). Retour arrière sur une ligne vide la supprime ; les flèches haut et bas passent d'une ligne à l'autre. Taper <strong>@ </strong>, <strong>? </strong>, <strong>d: </strong>, <strong>-&gt; </strong>, <strong>=&gt; </strong>, <strong>tbl: </strong> ou <strong>gen: </strong> au début d'une ligne en change le type. Quand tu es dans une ligne, des boutons ▲ ▼ (déplacer), ↵ (saut de ligne), ＋ (ligne dessous) et ✕ (supprimer) apparaissent ; les pastilles sous le texte ajoutent une scène, une action, une question… à la fin. Coller un texte de plusieurs lignes le lit comme du Lonelog.</p>
         <p>Dans le menu ⋮ (ou les icônes en haut sur grand écran), <strong>Fiche du carnet</strong> remplit l'en-tête de campagne (règles, genre, joueur, personnages, thèmes, ton…). <strong>Exporter le carnet</strong> donne le texte en <strong>Markdown</strong> (en-tête YAML, titres, notation dans des blocs de code) ou en <strong>carnet papier</strong> (texte nu à recopier à la main), à copier ou à télécharger. <strong>Importer un fichier</strong> (dans la liste) lit un journal Lonelog existant, dans l'un ou l'autre format. </p>
         <p>L'écran <strong>Lonelog → Fiche personnage</strong> (et le bouton <strong>Personnage</strong> de l'éditeur) donne un accès rapide à un personnage de GodHorizon : points de vie et de pouvoir modifiables, compétences à lancer d'un toucher, bouton <strong>← Carnet</strong> pour revenir, <strong>Fiche complète</strong> pour l'éditeur entier. Quand tu lances un jet depuis une fiche (BRP, ou compétence de L'Anneau Unique), une proposition apparaît en bas : <strong>Ajouter au carnet</strong> écrit le jet en ligne <strong>d:</strong> dans le carnet ouvert (sinon le dernier utilisé, sinon un carnet neuf).</p>
+        <p>L'écran <strong>Lonelog → Oracles</strong> (et le bouton <strong>Oracles</strong> de l'éditeur) range tous les oracles <strong>par thème</strong>, avec une <strong>recherche</strong> (nom, thème, description et contenu des tables, sans tenir compte des accents). De départ : <strong>Oui / Non</strong> (d100 contre une probabilité de 10 à 90 % ; très bas ou très haut = « et… », près du seuil = « mais… »), <strong>Action</strong> (un verbe), <strong>Thème</strong> (un nom) et <strong>Définition</strong> (un adjectif), tous trois en d100. <strong>+ Oracle</strong> crée ta propre table (une entrée par ligne, le dé a autant de faces que d'entrées). Chaque tirage propose <strong>Ajouter au carnet</strong> (lignes <strong>?</strong>, <strong>-&gt;</strong>, <strong>tbl:</strong> puis <strong>=&gt;</strong> à compléter).</p>
+        <p>Dans la roue crantée ⚙, <strong>Dés : lancés par l'application / lancés par moi</strong> choisit qui lance. En mode « par moi », l'app te demande le résultat de ton dé réel (de 1 à 100, 00 compte pour 100) pour les oracles et les jets d100 des fiches BRP ; le lanceur de L'Anneau Unique, lui, reste lancé par l'application.</p>
         <p>Notation Lonelog © Roberto Bisceglie, licence CC BY-SA 4.0 ; traduction française d'Eilir Mistwind.</p>
       </div>
       <div class="dialog-foot"><button class="btn btn-primary" type="button" data-close>Fermer</button></div>
@@ -401,6 +417,40 @@
       <div class="dialog-foot">
         <button class="btn btn-primary" type="button" id="btn-delete-char-ok">Supprimer</button>
         <button class="btn" type="button" data-close>Garder</button>
+      </div>
+    </dialog>
+
+    <!-- Fenêtre : créer un oracle (table) -->
+    <dialog id="dialog-or-new" aria-labelledby="or-new-title">
+      <div class="dialog-body">
+        <h2 id="or-new-title" tabindex="-1">Nouvel oracle</h2>
+        <p class="info-note">Une table à tirer au dé : une entrée par ligne (jusqu'à 100). Le dé a autant de faces que d'entrées.</p>
+        <div class="ll-fiche">
+          <label class="ll-champ"><span>Thème (classement)</span><input id="or-new-theme" list="or-themes" maxlength="40" placeholder="Mes oracles" autocomplete="off" /></label>
+          <datalist id="or-themes"></datalist>
+          <label class="ll-champ"><span>Nom</span><input id="or-new-nom" maxlength="60" autocomplete="off" /></label>
+          <label class="ll-champ"><span>À quoi il sert (facultatif)</span><input id="or-new-desc" maxlength="200" autocomplete="off" /></label>
+          <label class="ll-champ"><span>Entrées (une par ligne)</span><textarea id="or-new-entrees" rows="8"></textarea></label>
+        </div>
+        <p class="info-note ask-roll-err" id="or-new-err" role="alert"></p>
+      </div>
+      <div class="dialog-foot">
+        <button class="btn btn-primary" type="button" id="btn-or-new-ok">Créer</button>
+        <button class="btn" type="button" data-close>Annuler</button>
+      </div>
+    </dialog>
+
+    <!-- Fenêtre : résultat d'un dé lancé par la personne (mode dés réels) -->
+    <dialog id="dialog-ask-roll" aria-labelledby="ask-roll-title">
+      <div class="dialog-body">
+        <h2 id="ask-roll-title" tabindex="-1">Ton dé</h2>
+        <p id="ask-roll-aide"></p>
+        <input class="brp-num ask-roll-input" id="ask-roll-input" type="text" inputmode="numeric" autocomplete="off" aria-label="Résultat du dé" />
+        <p class="info-note ask-roll-err" id="ask-roll-err" role="alert"></p>
+      </div>
+      <div class="dialog-foot">
+        <button class="btn btn-primary" type="button" id="btn-ask-roll-ok">Valider</button>
+        <button class="btn" type="button" data-close>Annuler</button>
       </div>
     </dialog>
 

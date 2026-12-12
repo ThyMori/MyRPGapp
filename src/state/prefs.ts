@@ -22,3 +22,11 @@ export function otherStyle(s: DiceStyle): DiceStyle {
 export function sanitizeVerdict(raw: unknown): boolean {
   return raw !== false; // même règle que le son
 }
+
+// Qui lance les dés : l'application (dés 3D) ou le joueur lui-même (dés réels, il tape le résultat).
+export type DiceMode = 'app' | 'irl';
+
+// Remet en ordre le mode lu dans le stockage : l'application par défaut.
+export function sanitizeDiceMode(raw: unknown): DiceMode {
+  return raw === 'irl' ? 'irl' : 'app'; // seule valeur reconnue autre que l'application
+}

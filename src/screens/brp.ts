@@ -1,5 +1,5 @@
 // Écran « Personnages » de GodHorizon : liste des fiches BRP et éditeur. Tout est gardé sur l'appareil, enregistrement automatique.
-import { bonusDegats, d100, issue, LIBELLES, lignes, ppMax, progresser, pvMax, reussi } from '../brp/derive'; // calculs
+import { bonusDegats, issue, LIBELLES, lignes, ppMax, progresser, pvMax, reussi } from '../brp/derive'; // calculs
 import { CARACS, CARAC_MAX, CARAC_MIN, FAMILLES, type BrpChar } from '../brp/model'; // modèle
 import { neuve } from '../brp/sanitize'; // fiche neuve
 import { cryptoRng } from '../rules/rng'; // tirage sûr
@@ -8,9 +8,9 @@ import { loadJson, saveJson } from '../state/storage'; // dernière fiche ouvert
 import { byId } from '../ui/dom'; // éléments
 import { onScreenShown } from '../ui/nav'; // navigation
 import { showToast } from '../ui/toast'; // messages
-import { jetBrp } from '../lonelog/capture'; // texte Lonelog d'un jet
+import { captureJet, jetBrp } from '../lonelog/capture'; // texte Lonelog d'un jet
+import { obtenirD100 } from '../ui/d100'; // d100 lancé par l'app ou tapé
 import { proposerCapture } from './lonelog'; // propose d'ajouter le jet au carnet
-import { rollPercentile } from './roller'; // dés 3D du d100
 
 let liste: BrpChar[] = []; // toutes les fiches
 let ouvert: BrpChar | null = null; // fiche en cours d'édition (null = la liste)
@@ -93,9 +93,9 @@ function modifier(fn: (c: BrpChar) => void): void {
 // Lance un d100 contre une compétence ; une réussite coche la compétence pour la progression.
 // Le dé est tiré ici (hasard cryptographique) ; les deux d10 en 3D ne font que l'animer, et le résultat s'affiche à leur arrivée.
 export function lancer(c: BrpChar, id: string, nom: string, total: number, perso: boolean, apres?: () => void): void {
-  const de = d100(cryptoRng); // dé tiré par l'appareil
-  const i = issue(de, total); // issue
-  rollPercentile(de, () => {
+  void obtenirD100(`${nom} (${total} %)`).then((de) => { // dé 3D tiré par l'appareil, ou tapé par la personne (dés réels)
+    if (de === null) return; // annulé
+    const i = issue(de, total); // issue
     dernierJet = `${nom} : d100 = ${de} pour ${total} % → ${LIBELLES[i]}`; // phrase
     showToast(dernierJet, reussi(i) ? 'ok' : 'error'); // annonce
     if (reussi(i)) {
@@ -105,7 +105,7 @@ export function lancer(c: BrpChar, id: string, nom: string, total: number, perso
     if (ouvert === c) modifier(() => undefined); // enregistre et redessine (si la fiche est encore ouverte)
     else enregistrer(); // sinon : enregistre seulement
     apres?.(); // prévient l'appelant (écran rapide : il se redessine)
-    proposerCapture(jetBrp(nom, de, total, LIBELLES[i])); // propose d'ajouter le jet au carnet Lonelog
+    proposerCapture(captureJet(jetBrp(nom, de, total, LIBELLES[i]))); // propose d'ajouter le jet au carnet Lonelog
   });
 }
 

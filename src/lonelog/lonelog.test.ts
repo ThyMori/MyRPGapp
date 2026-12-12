@@ -223,3 +223,13 @@ describe('capture d’un jet de fiche', () => {
     expect(jetTor('Épée', o, 'Échec')).toBe('Épée Destin=8 Maîtrise=4 = 12 vs SR 14 -> Échec');
   });
 });
+
+describe('capture d’un oracle', () => {
+  it('écrit un Oui/Non et un tirage de table', async () => {
+    const { captureOuiNon, captureTable, captureJet } = await import('./capture');
+    expect(captureOuiNon(' Est-il seul ? ', 'Non, mais…', 53, 'Une chance sur deux')).toEqual([
+      { type: 'question', texte: 'Est-il seul ?' }, { type: 'resultat', texte: 'Non, mais… (d100=53, une chance sur deux)' }, { type: 'consequence', texte: '' }]);
+    expect(captureTable('Action', 100, 42, 'Chasser')[0]).toEqual({ type: 'table', texte: 'Action d100=42 -> Chasser' });
+    expect(captureJet('Escalade d100=90 vs 40 -> échec').map((l) => l.type)).toEqual(['jet', 'consequence']);
+  });
+});

@@ -9,6 +9,7 @@ export interface BackContext {
   drawerOpen: boolean; // le tiroir latéral est ouvert (téléphone)
   characterOpen: boolean; // une fiche de personnage est ouverte dans l'éditeur
   brpOpen: boolean; // une fiche BRP est ouverte dans l'éditeur
+  oracleOpen: boolean; // un oracle est ouvert (écran de tirage)
   lonelogOpen: boolean; // un carnet Lonelog est ouvert dans l'éditeur
   archiveOpen: boolean; // un fichier de l'archive est ouvert en lecture
   returnTo: string | null; // écran d'où l'on vient (ex. la fiche, après avoir touché une compétence)
@@ -18,7 +19,7 @@ export interface BackContext {
 }
 
 // Les actions possibles.
-export type BackAction = 'close-omen' | 'close-dialog' | 'close-menu' | 'close-drawer' | 'close-character' | 'close-archive' | 'close-brp' | 'close-lonelog' | 'return-to-origin' | 'go-home' | 'arm-exit' | 'exit';
+export type BackAction = 'close-omen' | 'close-dialog' | 'close-menu' | 'close-drawer' | 'close-character' | 'close-archive' | 'close-brp' | 'close-lonelog' | 'close-oracle' | 'return-to-origin' | 'go-home' | 'arm-exit' | 'exit';
 
 // Choisit l'action, dans l'ordre de priorité.
 export function decideBack(c: BackContext): BackAction {
@@ -28,6 +29,7 @@ export function decideBack(c: BackContext): BackAction {
   if (c.drawerOpen) return 'close-drawer'; // 3. le tiroir ouvert
   if (c.screen === 'characters' && c.characterOpen) return 'close-character'; // 3b. la fiche ouverte : retour à la liste
   if (c.screen === 'fiche' && c.brpOpen) return 'close-brp'; // 3b''. la fiche BRP ouverte : retour à la liste
+  if (c.screen === 'oracles' && c.oracleOpen) return 'close-oracle'; // 3b''''. l'oracle ouvert : retour à la liste
   if (c.screen === 'lonelog' && c.lonelogOpen) return 'close-lonelog'; // 3b'''. le carnet ouvert : retour à la liste
   if (c.screen === 'archive' && c.archiveOpen) return 'close-archive'; // 3b'. le fichier de l'archive ouvert : retour à la liste
   if (c.returnTo && c.returnTo !== c.screen) return 'return-to-origin'; // 3c. retour à l'écran d'origine (la fiche)
