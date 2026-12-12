@@ -15,8 +15,9 @@ import { LARGEUR_HEXAS_KM, centreHexa, hexasVisibles, sommetsHexa } from '../glo
 import { genererProps, type Prop } from '../globe/props'; // objets posés sur le sol
 import { creerObjets } from '../globe/propsMesh'; // modèles 3D des objets
 import { VueInclinee } from '../globe/inclinee'; // vue inclinée en perspective
+import { EPOQUE_ACTUELLE, epoqueDe, resumeEpoque, type Epoque } from '../globe/epoque'; // ce qui existe selon la date
 import { SOURCE_RELIEF, fenetreRelief, poserTuileRelief, type GrilleRelief } from '../globe/relief'; // relief réel
-import { styliser } from '../globe/sol'; // sol redessiné
+import { styliserAvecEau } from '../globe/sol'; // sol redessiné
 import { distanceKm, longueurKm, texteDistance, type Point } from '../globe/mesure'; // outil de mesure
 import { construireMaillage, pointEcran, rhoMax } from '../globe/maillage'; // maillage du globe vu de face
 import { FENETRE, TAILLE_TUILE, colonne, ligne, fenetre as fenetreTuiles, niveauTuiles, NIVEAU_MIN, SOURCES, SOURCE_DONNEES, SOURCE_SOL, NIVEAU_DONNEES, type Fenetre } from '../globe/tuiles'; // tuiles satellite
@@ -40,18 +41,21 @@ const regionsCache = new Map<string, Pays[]>(); // régions déjà chargées, pa
 let regionsDemandees = ''; // code du pays dont on charge les régions
 let regionsPays: Pays[] = []; // régions du pays au centre (vide si pas encore chargées)
 let regionCentre: Pays | null = null; // région au centre de l'écran
+const masqueEau = { canvas: document.createElement('canvas'), tex: null as unknown as THREE.CanvasTexture }; // masque de l'eau (même disposition que la mosaïque, pour le shader d'eau)
 const mosaique = { canvas: document.createElement('canvas'), tex: null as unknown as THREE.CanvasTexture }; // tuiles satellite assemblées (fenêtre courante)
 const ancienne = { canvas: document.createElement('canvas'), tex: null as unknown as THREE.CanvasTexture, plein: false }; // fenêtre précédente, gardée à l'écran le temps que la nouvelle arrive
-const solsRendus = new Map<string, ImageData>(); // tuiles de sol déjà redessinées (clé z/x/y)
+const solsRendus = new Map<string, { couleur: ImageData; eau: ImageData; avecEau: boolean }>(); // tuiles de sol déjà redessinées (clé z/x/y)
 const tuilesLoties = new Set<string>(); // tuiles de la fenêtre courante déjà posées (clé x/y)
 const imagesTuiles = new Map<string, HTMLImageElement>(); // tuiles déjà demandées (clé z/x/y)
 let fenetreCourante: Fenetre | null = null; // fenêtre de tuiles montrée
 let source = 0; // numéro de la source de tuiles satellite utilisée (SOURCES)
 let modeSol = false; // de près, le sol est redessiné d'après OpenStreetMap (sinon image satellite)
+let epoque: Epoque = EPOQUE_ACTUELLE; // époque de la date du monde (bâti, cultures, soleil, saison)
 let vueInc: VueInclinee | null = null; // vue inclinée du sol (créée avec la 3D)
 let inclineeActive = false; // la vue inclinée est celle qui est dessinée en ce moment
 let relief: GrilleRelief | null = null; // altitudes de la zone
 let versionRelief = 0; // change à chaque tuile de relief reçue
+let eauPresente = false; // de l'eau est visible dans la fenêtre courante : le shader d'eau est animé
 let modeSolEchec = false; // OpenStreetMap injoignable : on reste sur le satellite
 
 // Source de tuiles en cours.
@@ -362,8 +366,8 @@ function dessiner(): void {
   }
   // Cases hexagonales (1 km de centre à centre), quand l'écran fait 25 km de large ou moins ; chacune résume la carte OpenStreetMap en pictogrammes.
   const largeurKm = (w * 6371) / rayon(); // largeur de l'écran en km
-  byId('globe-attrib').textContent = !carteHistorique && largeurKm <= LARGEUR_HEXAS_KM ? ' · Carte : © contributeurs d’OpenStreetMap.' : ''; // attribution
-  if (!carteHistorique && largeurKm <= LARGEUR_HEXAS_KM) {
+  byId('globe-attrib').textContent = largeurKm <= LARGEUR_HEXAS_KM ? ` · Carte : © contributeurs d’OpenStreetMap, adaptée à l’époque (${resumeEpoque(epoque)}).` : ''; // attribution et époque
+  if (largeurKm <= LARGEUR_HEXAS_KM) {
     const hauteurKm = (h * 6371) / rayon(); // hauteur de l'écran en km
     if (!enGeste && (rayon() * 0.5774) / 6371 >= 12) demanderDonnees(largeurKm * 1.5, hauteurKm * 1.7); // tuiles de données de la zone visible (seulement si les cases sont assez grandes)
     // En vue inclinée, le sol visible est plus large et plus profond que l'écran vu de dessus (surtout vers le nord).
@@ -517,6 +521,11 @@ function faireMatiere(): THREE.ShaderMaterial {
   mosaique.tex.colorSpace = THREE.SRGBColorSpace; // couleurs correctes
   mosaique.tex.generateMipmaps = false; // pas de mipmaps : la fenêtre change souvent
   mosaique.tex.minFilter = THREE.LinearFilter; // lissage simple
+  masqueEau.canvas.width = FENETRE * TAILLE_TUILE; // le masque de l'eau a la taille de la mosaïque
+  masqueEau.canvas.height = FENETRE * TAILLE_TUILE;
+  masqueEau.tex = new THREE.CanvasTexture(masqueEau.canvas);
+  masqueEau.tex.generateMipmaps = false;
+  masqueEau.tex.minFilter = THREE.LinearFilter;
   ancienne.canvas.width = FENETRE * TAILLE_TUILE; // même taille pour l'ancienne mosaïque
   ancienne.canvas.height = FENETRE * TAILLE_TUILE;
   ancienne.tex = new THREE.CanvasTexture(ancienne.canvas); // texture de l'ancienne mosaïque
@@ -586,7 +595,7 @@ function creerGL(): void {
     points.visible = false; // caché tant qu'on ne connaît pas la position
     maille.renderOrder = 0;
     const objets = creerObjets(6000); // arbres, maisons… en 3D
-    vueInc = new VueInclinee(mosaique.tex); // vue inclinée du sol
+    vueInc = new VueInclinee(mosaique.tex, masqueEau.tex); // vue inclinée du sol
     vueInc.scene.add(objets.groupe);
     scene.add(maille, points);
     gl = { rend, scene, cam, maille, points, matiere, objets };
@@ -626,7 +635,7 @@ function poserTuile(img: HTMLImageElement, z: number, x: number, y: number): voi
   const mctx = mosaique.canvas.getContext('2d')!; // dessin de la mosaïque
   if (modeSol) {
     // Sol redessiné : couleurs unies, routes et cours d'eau à leur place.
-    const cleSol = `${z}/${x}/${y}`; // identifiant de la tuile redessinée
+    const cleSol = `${epoque.styleCle}/${z}/${x}/${y}`; // identifiant de la tuile redessinée (selon l'époque)
     try {
       let rendu = solsRendus.get(cleSol); // déjà redessinée ? (le calcul coûte cher)
       if (!rendu) {
@@ -634,12 +643,17 @@ function poserTuile(img: HTMLImageElement, z: number, x: number, y: number): voi
         c.width = TAILLE_TUILE; c.height = TAILLE_TUILE;
         const cx = c.getContext('2d', { willReadFrequently: true })!;
         cx.drawImage(img, 0, 0, TAILLE_TUILE, TAILLE_TUILE);
-        const px = styliser(cx.getImageData(0, 0, TAILLE_TUILE, TAILLE_TUILE).data, z, x, y); // pixels redessinés (avec leurs textures)
-        rendu = new ImageData(px as Uint8ClampedArray<ArrayBuffer>, TAILLE_TUILE, TAILLE_TUILE);
+        const px = styliserAvecEau(cx.getImageData(0, 0, TAILLE_TUILE, TAILLE_TUILE).data, z, x, y, epoque); // sol redessiné (textures, époque) et masque de l'eau
+        let avecEau = false; // y a-t-il de l'eau dans cette tuile ?
+        for (let i = 0; i < px.eau.length; i += 4 * 61) if (px.eau[i] > 40) { avecEau = true; break; }
+        rendu = { couleur: new ImageData(px.couleur as Uint8ClampedArray<ArrayBuffer>, TAILLE_TUILE, TAILLE_TUILE), eau: new ImageData(px.eau as Uint8ClampedArray<ArrayBuffer>, TAILLE_TUILE, TAILLE_TUILE), avecEau };
         solsRendus.set(cleSol, rendu); // on la garde
-        if (solsRendus.size > 120) solsRendus.delete(solsRendus.keys().next().value as string); // au plus 120 tuiles (environ 30 Mo)
+        if (solsRendus.size > 100) solsRendus.delete(solsRendus.keys().next().value as string); // au plus 100 tuiles (environ 50 Mo)
       }
-      mctx.putImageData(rendu, (x - f.x0) * TAILLE_TUILE, (y - f.y0) * TAILLE_TUILE); // à sa place
+      mctx.putImageData(rendu.couleur, (x - f.x0) * TAILLE_TUILE, (y - f.y0) * TAILLE_TUILE); // à sa place
+      masqueEau.canvas.getContext('2d')!.putImageData(rendu.eau, (x - f.x0) * TAILLE_TUILE, (y - f.y0) * TAILLE_TUILE); // et son masque d'eau
+      masqueEau.tex.needsUpdate = true;
+      if (rendu.avecEau) eauPresente = true; // l'eau sera animée
     } catch {
       modeSolEchec = true; // lecture refusée : retour au satellite
       demander();
@@ -694,7 +708,7 @@ function lireTuileDonnees(img: HTMLImageElement, x: number, y: number): void {
   ctx.drawImage(img, 0, 0, 256, 256); // la tuile
   let pixels: Uint8ClampedArray;
   try { pixels = ctx.getImageData(0, 0, 256, 256).data; } catch { donneesBloquees = true; return; } // lecture refusée (tuile non autorisée)
-  propsTuiles.set(`${x}/${y}`, genererProps(pixels, NIVEAU_DONNEES, x, y)); // objets de la tuile
+  propsTuiles.set(`${x}/${y}`, genererProps(pixels, NIVEAU_DONNEES, x, y, epoque)); // objets de la tuile
   if (propsTuiles.size > 150) propsTuiles.delete(propsTuiles.keys().next().value as string); // garde au plus 150 tuiles
   demander(); // redessine avec les nouveaux objets
 }
@@ -736,6 +750,15 @@ function demanderDonnees(largeurKm: number, hauteurKm: number): void {
   pomperDonnees(); // démarre
 }
 
+// Recalcule l'époque d'après la date du monde ; renvoie vrai si l'aspect du sol doit être refait.
+function majEpoque(): boolean {
+  const e = epoqueDe(instant ?? maintenant(), vue.lat); // époque de la date choisie (ou du moment)
+  const change = e.styleCle !== epoque.styleCle; // le bâti, les cultures, les routes ou la saison ont changé ?
+  epoque = e;
+  if (change) { propsTuiles.clear(); tuilesLues.clear(); fileDonnees.length = 0; } // les objets sont à refaire
+  return change;
+}
+
 // Charge le relief (tuiles d'altitude Terrarium) autour du centre : 3 × 3 tuiles, niveau adapté au zoom.
 function majRelief(zMosaique: number): void {
   const z = Math.max(7, Math.min(13, zMosaique - 2)); // niveau du relief
@@ -775,13 +798,14 @@ function majTuiles(): void {
     fenetreCourante = null;
     return;
   }
-  const sol = !modeSolEchec && !carteHistorique && (canvas.clientWidth * 6371) / rayon() <= LARGEUR_HEXAS_KM; // assez près : sol redessiné
+  const sol = !modeSolEchec && (canvas.clientWidth * 6371) / rayon() <= LARGEUR_HEXAS_KM; // assez près : sol redessiné (à toutes les dates : OpenStreetMap est adapté à l'époque)
   const change = sol !== modeSol; // changement de source ?
   modeSol = sol; // adopte
+  const styleChange = majEpoque(); // date : bâti, cultures, routes, saison
   const z = Math.max(NIVEAU_MIN, niveauTuiles(rayon(), vue.lat, sourceActive().niveauMax) - (modeSol ? 1 : 0)); // niveau voulu (un cran de moins en vue inclinée : la mosaïque couvre plus large)
   if (modeSol) majRelief(z); // relief de la zone
   const cur = fenetreCourante; // fenêtre en place
-  if (!change && cur && cur.z === z && gardeFenetre(cur)) return; // le centre est encore bien à l'intérieur : on ne change rien
+  if (!change && !styleChange && cur && cur.z === z && gardeFenetre(cur)) return; // le centre est encore bien à l'intérieur : on ne change rien
   const f = fenetreTuiles(vue.lon, vue.lat, z); // nouvelle fenêtre
   if (cur && tuilesPosees > 0) {
     // L'ancienne mosaïque reste affichée sous la nouvelle, jusqu'à ce que celle-ci soit remplie.
@@ -795,6 +819,9 @@ function majTuiles(): void {
   fenetreCourante = f; // adopte la fenêtre
   tuilesPosees = 0; // aucune tuile posée dans la nouvelle
   tuilesLoties.clear();
+  eauPresente = false; // à recalculer avec les nouvelles tuiles
+  const mq = masqueEau.canvas.getContext('2d')!; mq.fillStyle = '#000'; mq.fillRect(0, 0, masqueEau.canvas.width, masqueEau.canvas.height); // pas d'eau tant que les tuiles ne sont pas là
+  masqueEau.tex.needsUpdate = true;
   tuilesEchec = 0; // aucun échec
   const mc = mosaique.canvas.getContext('2d')!; // mosaïque neuve
   mc.clearRect(0, 0, mosaique.canvas.width, mosaique.canvas.height);
@@ -890,6 +917,8 @@ function dessinerGL(): void {
   if (modeSol && vueInc && fenetreCourante && gl.matiere.uniforms.uActif.value === 1) {
     const b = gl.matiere.uniforms.uBornes.value as THREE.Vector4; // limites de la mosaïque
     vueInc.placer(vue.lon, vue.lat, (w * 6371000) / R, w, h, relief, versionRelief, { lonMin: b.x, lonMax: b.y, yMin: b.z, yMax: b.w }); // maillage et caméra
+    vueInc.eclairer(epoque.elevation, epoque.azimut); // soleil selon l'heure et la saison
+    vueInc.uTemps.value = performance.now() / 1000; // temps des vagues
     majObjets(w, h, R); // arbres, maisons… posés sur le relief
     gl.rend.render(vueInc.scene, vueInc.camera); // dessine
     inclineeActive = true;
@@ -1234,11 +1263,23 @@ function brancherGestes(): void {
   );
 }
 
+// Anime l'eau (vagues, reflets) : seulement quand de l'eau est visible en vue inclinée, au repos, à environ 30 images par seconde.
+let dernierEau = 0; // date du dernier dessin de l'eau
+function boucleEau(t: number): void {
+  requestAnimationFrame(boucleEau); // image suivante
+  if (!gl || !vueInc || !inclineeActive || !eauPresente || enGeste || document.visibilityState !== 'visible') return; // rien à animer
+  if (t - dernierEau < 33) return; // pas plus de 30 images par seconde
+  dernierEau = t;
+  vueInc.uTemps.value = t / 1000; // le temps des vagues
+  gl.rend.render(vueInc.scene, vueInc.camera); // redessine seulement la 3D (la vue n'a pas changé)
+}
+
 // Initialise l'écran Carte (globe).
 export function initGlobe(): void {
   canvas = byId('globe-canvas') as HTMLCanvasElement; // zone de dessin
   glCanvas = byId('globe-gl') as HTMLCanvasElement; // zone 3D
   creerGL(); // scène 3D
+  requestAnimationFrame(boucleEau); // animation de l'eau
   info = byId('globe-info'); // ligne d'information
   brancherGestes(); // gestes
   brancherDate(); // date du monde

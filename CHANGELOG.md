@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.41.0 — 2026-12-12
+- Globe : cases jointes (grille en fuseaux), shader d'eau, époque (bâti, cultures, routes, soleil, saison selon la date)
+
 ## 0.40.1 — 2026-12-12
 - Globe : flèche clignotante sur les cases non chargées, chargement des tuiles corrigé (tuiles oubliées, nouveaux essais, fenêtre 7×7)
 

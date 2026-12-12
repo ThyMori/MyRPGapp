@@ -2,6 +2,7 @@
 // d'après les types de sol d'une tuile OpenStreetMap. Le placement est déterministe (même tuile = mêmes objets).
 import { CLASSES } from './terrainHexa'; // types de sol
 import { classesTuile } from './sol'; // classes d'une tuile
+import { EPOQUE_ACTUELLE, type Epoque } from './epoque'; // ce qui existe selon la date
 import { pointTuile } from './terrainHexa'; // position d'un point de tuile
 
 export type Objet = 'arbre' | 'maison' | 'vigne' | 'buisson' | 'rocher' | 'meule'; // sortes d'objets
@@ -38,8 +39,8 @@ export function hasard(z: number, x: number, y: number, cx: number, cy: number, 
 }
 
 // Objets d'une tuile (niveau z, colonne x, ligne y) d'après ses pixels RGBA 256 × 256.
-export function genererProps(pixels: Uint8ClampedArray, z: number, x: number, y: number): Prop[] {
-  const cls = classesTuile(pixels); // type de sol de chaque pixel
+export function genererProps(pixels: Uint8ClampedArray, z: number, x: number, y: number, e: Epoque = EPOQUE_ACTUELLE): Prop[] {
+  const cls = classesTuile(pixels, z, x, y, e); // type de sol de chaque pixel (selon l'époque)
   const liste: Prop[] = []; // objets
   for (let cy = 0; cy < 256 / CELLULE; cy++) {
     for (let cx = 0; cx < 256 / CELLULE; cx++) {

@@ -26,19 +26,30 @@ export class VueInclinee {
   private lon0 = 0; private lat0 = 0; private alt0 = 0; // origine locale
   private demi = 0; // demi-côté du maillage en mètres
   private cleMaillage = ''; // ce qui a servi à bâtir le maillage (pour savoir quand le refaire)
+  soleil = new THREE.DirectionalLight(0xfff1d6, 2.2); // le soleil
+  ciel = new THREE.AmbientLight(0xcfe0ff, 1.15); // lumière du ciel
+  private fond = new THREE.Color(0x3d5560); // couleur de la brume
   private relief: GrilleRelief | null = null; // relief courant
   private w = 1; private h = 1; // taille de l'écran
 
-  constructor(texture: THREE.Texture) {
+  // Réglages du shader d'eau (partagés avec le sol).
+  uEau = { value: null as THREE.Texture | null }; // masque de l'eau (rouge = part d'eau)
+  uTemps = { value: 0 }; // temps en secondes (animation des vagues)
+  uSoleilDir = { value: new THREE.Vector3(0, 0, 1) }; // direction du soleil
+  uSoleilCol = { value: new THREE.Color(1, 1, 1) }; // couleur du soleil
+  uCiel = { value: new THREE.Color(0.6, 0.75, 0.9) }; // couleur du ciel reflété
+
+  constructor(texture: THREE.Texture, masqueEau: THREE.Texture) {
+    this.uEau.value = masqueEau;
     const matiere = new THREE.MeshLambertMaterial({ map: texture }); // sol éclairé
+    matiere.onBeforeCompile = (sh) => this.ajouterEau(sh); // l'eau est dessinée par un shader
     this.mesh = new THREE.Mesh(new THREE.BufferGeometry(), matiere);
     this.mesh.frustumCulled = false; // le maillage couvre toujours l'écran
     this.grille = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.6 })); // traits blancs
     this.grille.frustumCulled = false;
     this.scene.add(this.mesh, this.grille);
-    const soleil = new THREE.DirectionalLight(0xfff1d6, 2.2); // soleil bas venant du sud-ouest
-    soleil.position.set(-1.2, -1.6, 1.4);
-    this.scene.add(soleil, new THREE.AmbientLight(0xcfe0ff, 1.15)); // lumière du ciel
+    this.soleil.position.set(-1.2, -1.6, 1.4);
+    this.scene.add(this.soleil, this.ciel); // soleil et lumière du ciel
     this.scene.background = new THREE.Color(0x3d5560); // brume au loin
     this.camera.up.set(0, 0, 1); // le haut est l'altitude
   }
@@ -77,7 +88,7 @@ export class VueInclinee {
     this.camera.lookAt(c.x, c.y, cz);
     this.camera.updateProjectionMatrix();
     this.camera.updateMatrixWorld();
-    this.scene.fog = new THREE.Fog(0x3d5560, d * 1.6, d * 4.2); // brume au loin
+    this.scene.fog = new THREE.Fog(this.fond, d * 1.6, d * 4.2); // brume au loin
     return true;
   }
 
@@ -136,6 +147,73 @@ export class VueInclinee {
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pts), 3));
     this.grille.geometry.dispose();
     this.grille.geometry = g;
+  }
+
+  // Shader d'eau : vagues animées, reflet du ciel selon l'angle de vue (Fresnel), reflet du soleil, écume sur les rives, rives peu profondes plus claires.
+  private ajouterEau(sh: { uniforms: Record<string, { value: unknown }>; vertexShader: string; fragmentShader: string }): void {
+    sh.uniforms.uEau = this.uEau; sh.uniforms.uTemps = this.uTemps; sh.uniforms.uSoleilDir = this.uSoleilDir; sh.uniforms.uSoleilCol = this.uSoleilCol; sh.uniforms.uCiel = this.uCiel; // réglages partagés
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vLocal;') // position locale transmise
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLocal = transformed;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+        varying vec3 vLocal;
+        uniform sampler2D uEau; uniform float uTemps; uniform vec3 uSoleilDir; uniform vec3 uSoleilCol; uniform vec3 uCiel;
+        // hauteur des vagues (mètres) en un point
+        float vague(vec2 p, float t) {
+          return 0.50 * sin(p.x * 0.021 + t * 1.1 + sin(p.y * 0.013) * 2.0)
+               + 0.45 * sin(p.y * 0.017 - t * 0.9 + p.x * 0.006)
+               + 0.25 * sin((p.x + p.y) * 0.043 + t * 1.7)
+               + 0.06 * sin(p.x * 0.11 + p.y * 0.08 + t * 2.4)
+               + 0.05 * sin(p.x * 0.09 - p.y * 0.14 - t * 2.1);
+        }
+        float eauM; vec3 eauAjout; float eauFresnel;`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        eauM = smoothstep(0.30, 0.62, texture2D(uEau, vMapUv).r); // part d'eau à cet endroit
+        eauAjout = vec3(0.0); eauFresnel = 0.0;
+        if (eauM > 0.001) {
+          float prof = smoothstep(0.55, 1.0, texture2D(uEau, vMapUv).r); // 0 sur la rive, 1 en eau profonde
+          vec3 eauCol = mix(vec3(0.20, 0.55, 0.62), vec3(0.04, 0.22, 0.45), prof); // peu profonde → profonde
+          // pente des vagues (différences finies) → normale du plan d'eau
+          float e0 = 2.0; vec2 p = vLocal.xy;
+          float h0 = vague(p, uTemps);
+          vec3 nE = normalize(vec3(-(vague(p + vec2(e0, 0.0), uTemps) - h0) / e0 * 2.4, -(vague(p + vec2(0.0, e0), uTemps) - h0) / e0 * 2.4, 1.0));
+          vec3 vue = normalize(cameraPosition - vLocal); // direction vers la caméra
+          float cosv = max(dot(nE, vue), 0.0);
+          eauFresnel = 0.10 + 0.90 * pow(1.0 - cosv, 3.0); // plus de reflet en biais
+          eauCol *= 0.80 + 0.45 * clamp(dot(nE, normalize(uSoleilDir)) * 0.5 + 0.5, 0.0, 1.0) + 0.05 * h0; // les creux et les crêtes des vagues se distinguent
+          float hc = vague(p * 0.25, uTemps * 0.5); // grandes ondulations
+          eauCol += vec3(0.07, 0.11, 0.10) * pow(abs(sin(hc * 2.2)), 8.0) * (0.3 + 0.7 * prof); // longues lignes claires mouvantes
+          vec3 refl = reflect(-normalize(uSoleilDir), nE);
+          float spec = pow(max(dot(refl, vue), 0.0), 90.0); // reflet du soleil
+          // écume sur la rive
+          float rive = smoothstep(0.30, 0.45, texture2D(uEau, vMapUv).r) * (1.0 - smoothstep(0.45, 0.62, texture2D(uEau, vMapUv).r));
+          float ecume = rive * (0.55 + 0.45 * sin(uTemps * 1.6 + vague(p * 2.0, 0.0) * 4.0));
+          diffuseColor.rgb = mix(diffuseColor.rgb, eauCol, eauM);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.95, 0.98, 1.0), clamp(ecume, 0.0, 1.0) * 0.8);
+          eauAjout = uSoleilCol * spec * 1.6 * (1.0 - ecume);
+        }`)
+      .replace('#include <opaque_fragment>', `
+        outgoingLight = mix(outgoingLight, uCiel * 0.9, eauFresnel * eauM * 0.65) + eauAjout * eauM; // reflet du ciel et du soleil sur l'eau
+        #include <opaque_fragment>`);
+  }
+
+  // Éclairage selon la position du soleil (hauteur et direction en radians, direction depuis le nord vers l'est) : jour, crépuscule, nuit.
+  eclairer(elevation: number, azimut: number): void {
+    const jour = Math.max(0, Math.min(1, (elevation + 0.05) / 0.35)); // 0 la nuit, 1 en plein jour
+    const crepuscule = Math.max(0, 1 - Math.abs(elevation) / 0.2); // 1 au lever et au coucher
+    const el = Math.max(elevation, 0.12); // la lumière reste un peu rasante (le relief se voit)
+    this.soleil.position.set(Math.sin(azimut) * Math.cos(el), Math.cos(azimut) * Math.cos(el), Math.sin(el)).multiplyScalar(1000); // direction du soleil
+    this.soleil.color.set(0xfff1d6).lerp(new THREE.Color(0xff9a50), crepuscule); // plus orangé au lever et au coucher
+    this.soleil.intensity = 2.4 * jour; // pas de soleil la nuit
+    this.ciel.color.set(0x24325a).lerp(new THREE.Color(0xcfe0ff), jour); // ciel bleu nuit ou bleu clair
+    this.ciel.intensity = 0.45 + 0.75 * jour; // un peu de lune la nuit
+    const fond = new THREE.Color(0x0b1220).lerp(new THREE.Color(0x3d5560), jour).lerp(new THREE.Color(0x8a5a4a), crepuscule * 0.35); // couleur de la brume
+    (this.scene.background as THREE.Color).copy(fond);
+    this.fond = fond; // pour la brume
+    this.uSoleilDir.value.copy(this.soleil.position).normalize(); // pour le reflet sur l'eau
+    this.uSoleilCol.value.copy(this.soleil.color).multiplyScalar(jour); // pas de reflet de soleil la nuit
+    this.uCiel.value.copy(fond).lerp(new THREE.Color(0.7, 0.82, 0.95), jour * 0.7); // ciel reflété
   }
 
   // Le point est-il sur le sol dessiné (à l'intérieur du maillage) ?
