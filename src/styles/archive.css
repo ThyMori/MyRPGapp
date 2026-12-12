@@ -257,6 +257,7 @@ textarea.brp-txt {
   position: relative;
 }
 .globe-zone canvas {
+  /* Deux calques superposés : 3D pendant le geste, dessin net au repos. */
   position: absolute;
   inset: 0;
   width: 100%;

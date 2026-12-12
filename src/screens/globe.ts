@@ -1,8 +1,9 @@
 // Écran « Carte » de GodHorizon : un globe terrestre qu'on tourne au doigt ou à la souris.
 // Fond : Natural Earth via world-atlas (domaine public). Zoom maximal : un pays, avec son nom et sa frontière.
-import { geoContains, geoGraticule10, geoOrthographic, geoPath } from 'd3-geo'; // projection et tracé
+import { geoContains, geoEquirectangular, geoGraticule10, geoOrthographic, geoPath } from 'd3-geo'; // projection et tracé
 import type { GeoPermissibleObjects } from 'd3-geo'; // type des objets à tracer
 import type { Feature, FeatureCollection, MultiLineString } from 'geojson'; // formes géographiques
+import * as THREE from 'three'; // 3D (rotation fluide sur la carte graphique)
 import { feature, mesh } from 'topojson-client'; // conversion du fichier de pays
 import type { Topology } from 'topojson-specification'; // type du fichier
 import { numericToAlpha2 } from 'i18n-iso-countries'; // code ONU → code à 2 lettres
@@ -23,7 +24,9 @@ let position: { lon: number; lat: number } | null = null; // position réelle de
 let paysCentre: Pays | null = null; // pays au centre de l'écran
 let dernierCalcul = 0; // date du dernier calcul du pays central
 let dessinPrevu = false; // un dessin est-il déjà demandé ?
-let canvas: HTMLCanvasElement; // zone de dessin
+let canvas: HTMLCanvasElement; // zone de dessin nette (2D), visible au repos
+let glCanvas: HTMLCanvasElement; // zone 3D, visible pendant le geste
+let gl: { rend: THREE.WebGLRenderer; scene: THREE.Scene; cam: THREE.OrthographicCamera; haut: THREE.Group; sphere: THREE.Mesh; point: THREE.Mesh; matiere: THREE.MeshBasicMaterial } | null = null; // scène 3D (null = indisponible)
 let info: HTMLElement; // ligne d'information
 const noms = new Intl.DisplayNames(['fr'], { type: 'region' }); // noms de pays en français
 
@@ -164,6 +167,86 @@ function angleDuCentre(p: { lon: number; lat: number }): number {
   return Math.acos(Math.min(1, Math.max(-1, c))) / r; // angle en degrés
 }
 
+// Dessine le monde à plat (projection équirectangulaire) pour en faire la texture de la sphère 3D.
+function faireTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas'); // toile hors écran
+  c.width = 4096; // 360° en 4096 pixels
+  c.height = 2048; // 180° en 2048 pixels
+  const g = c.getContext('2d')!; // contexte 2D
+  const chemin = geoPath(geoEquirectangular().fitSize([c.width, c.height], { type: 'Sphere' }), g); // tracé plat
+  g.fillStyle = '#12202b'; // océan
+  g.fillRect(0, 0, c.width, c.height);
+  g.beginPath();
+  for (const p of pays) chemin(p as GeoPermissibleObjects); // terres
+  g.fillStyle = '#4b5a46';
+  g.fill();
+  if (frontieres) {
+    g.beginPath();
+    chemin(frontieres); // frontières
+    g.strokeStyle = 'rgba(235,235,225,0.55)';
+    g.lineWidth = 1.6;
+    g.stroke();
+  }
+  const t = new THREE.CanvasTexture(c); // texture
+  t.colorSpace = THREE.SRGBColorSpace; // couleurs correctes
+  t.anisotropy = 4; // moins de flou en biais
+  return t;
+}
+
+// Prépare la scène 3D (sphère texturée vue de face, caméra orthographique comme la projection 2D).
+function creerGL(): void {
+  try {
+    const rend = new THREE.WebGLRenderer({ canvas: glCanvas, antialias: true, alpha: true }); // moteur
+    const scene = new THREE.Scene(); // scène
+    const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 20000); // caméra sans perspective
+    cam.position.z = 10000; // recule
+    const matiere = new THREE.MeshBasicMaterial({ color: 0x12202b }); // sans lumière
+    const sphere = new THREE.Mesh(new THREE.SphereGeometry(1, 96, 64), matiere); // globe de rayon 1
+    const haut = new THREE.Group(); // groupe qui incline le globe (latitude)
+    haut.add(sphere);
+    const point = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), new THREE.MeshBasicMaterial({ color: 0x4285f4 })); // point bleu
+    point.visible = false; // caché tant qu'on ne connaît pas la position
+    sphere.add(point);
+    scene.add(haut);
+    gl = { rend, scene, cam, haut, sphere, point, matiere };
+  } catch {
+    gl = null; // pas de WebGL : on garde le dessin 2D léger
+  }
+}
+
+// Met la texture à jour quand les pays détaillés sont chargés.
+function majTexture(): void {
+  if (!gl) return; // pas de 3D
+  const ancienne = gl.matiere.map; // ancienne texture
+  gl.matiere.map = faireTexture(); // nouvelle
+  gl.matiere.color.set(0xffffff); // couleurs vraies
+  gl.matiere.needsUpdate = true;
+  ancienne?.dispose(); // libère
+}
+
+// Dessine la vue 3D (même cadrage que le dessin 2D).
+function dessinerGL(): void {
+  if (!gl) return;
+  const w = canvas.clientWidth; // largeur
+  const h = canvas.clientHeight; // hauteur
+  const R = rayon(); // rayon à l'écran
+  gl.rend.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); // netteté
+  gl.rend.setSize(w, h, false); // taille
+  gl.cam.left = -w / 2; gl.cam.right = w / 2; gl.cam.top = h / 2; gl.cam.bottom = -h / 2; // cadre en pixels
+  gl.cam.updateProjectionMatrix();
+  gl.haut.scale.setScalar(R); // taille du globe
+  gl.haut.rotation.x = (vue.lat * Math.PI) / 180; // latitude vers le centre
+  gl.sphere.rotation.y = -Math.PI / 2 - (vue.lon * Math.PI) / 180; // longitude vers le centre
+  if (position) {
+    const la = (position.lat * Math.PI) / 180; // latitude en radians
+    const lo = (position.lon * Math.PI) / 180; // longitude en radians
+    gl.point.position.set(Math.cos(la) * Math.cos(lo), Math.sin(la), -Math.cos(la) * Math.sin(lo)).multiplyScalar(1.001); // sur la sphère
+    gl.point.scale.setScalar(6 / R); // 6 pixels quel que soit le zoom
+    gl.point.visible = true;
+  }
+  gl.rend.render(gl.scene, gl.cam); // dessine
+}
+
 // Signale un geste en cours : dessin léger, puis dessin net 150 ms après le dernier mouvement.
 function geste(): void {
   enGeste = true; // dessin léger
@@ -177,10 +260,25 @@ function geste(): void {
 
 // Demande un dessin au prochain rafraîchissement (au plus un par image).
 function demander(): void {
+  if (enGeste && gl) {
+    if (dessinPrevu) return; // déjà prévu
+    dessinPrevu = true; // marque
+    requestAnimationFrame(() => {
+      dessinPrevu = false; // traité
+      dessinerGL(); // 3D rapide
+      canvas.style.visibility = 'hidden'; // montre la 3D
+      glCanvas.style.visibility = 'visible';
+    });
+    return;
+  }
   chercherPaysCentre(); // met à jour le pays central
   if (dessinPrevu) return; // déjà prévu
   dessinPrevu = true; // marque
-  requestAnimationFrame(dessiner); // dessine
+  requestAnimationFrame(() => {
+    dessiner(); // dessin net 2D
+    canvas.style.visibility = 'visible'; // montre le net
+    glCanvas.style.visibility = 'hidden';
+  });
 }
 
 // Demande la position réelle de l'utilisateur ; la recentre si demandé.
@@ -213,27 +311,30 @@ async function charger(): Promise<void> {
   pays = paysLeger; // en attendant le détail
   frontieres = frontieresLeger;
   demander(); // premier dessin
+  majTexture(); // texture simplifiée tout de suite
   const donnees = (await import('world-atlas/countries-50m.json')).default as unknown as Topology; // fichier des pays
   const collection = feature(donnees, donnees.objects.countries) as unknown as FeatureCollection; // pays
   pays = collection.features as Pays[]; // liste
   frontieres = mesh(donnees, donnees.objects.countries as never, (a, b) => a !== b) as MultiLineString; // frontières communes
+  majTexture(); // texture détaillée
   info.textContent = 'Tourne le globe au doigt ou à la souris ; pince ou molette pour zoomer.'; // aide courte
   demander(); // dessine
 }
 
 // Branche les gestes : un pointeur tourne, deux pointeurs zooment, la molette zoome.
 function brancherGestes(): void {
+  const zone = canvas.parentElement!; // les gestes sont reçus par la zone (les deux calques s'effacent à tour de rôle)
   const pointeurs = new Map<number, { x: number; y: number }>(); // pointeurs actifs
   let ecart = 0; // distance entre deux doigts
-  canvas.addEventListener('pointerdown', (e) => {
-    canvas.setPointerCapture(e.pointerId); // suit le doigt hors du canevas
+  zone.addEventListener('pointerdown', (e) => {
+    zone.setPointerCapture(e.pointerId); // suit le doigt hors du canevas
     pointeurs.set(e.pointerId, { x: e.clientX, y: e.clientY }); // note le pointeur
     if (pointeurs.size === 2) {
       const [a, b] = [...pointeurs.values()]; // les deux doigts
       ecart = Math.hypot(a.x - b.x, a.y - b.y); // distance de départ
     }
   });
-  canvas.addEventListener('pointermove', (e) => {
+  zone.addEventListener('pointermove', (e) => {
     const avant = pointeurs.get(e.pointerId); // ancienne position
     if (!avant) return; // pas de geste
     const apres = { x: e.clientX, y: e.clientY }; // nouvelle position
@@ -256,9 +357,9 @@ function brancherGestes(): void {
     dernierCalcul = 0; // force le calcul du pays
     demander(); // redessine
   };
-  canvas.addEventListener('pointerup', fin);
-  canvas.addEventListener('pointercancel', fin);
-  canvas.addEventListener(
+  zone.addEventListener('pointerup', fin);
+  zone.addEventListener('pointercancel', fin);
+  zone.addEventListener(
     'wheel',
     (e) => {
       e.preventDefault(); // la page ne défile pas
@@ -273,6 +374,8 @@ function brancherGestes(): void {
 // Initialise l'écran Carte (globe).
 export function initGlobe(): void {
   canvas = byId('globe-canvas') as HTMLCanvasElement; // zone de dessin
+  glCanvas = byId('globe-gl') as HTMLCanvasElement; // zone 3D
+  creerGL(); // scène 3D
   info = byId('globe-info'); // ligne d'information
   brancherGestes(); // gestes
   byId('globe-position').addEventListener('click', () => localiser(true)); // bouton « Ma position »

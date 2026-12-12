@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.27.2 — 2026-12-12
+- Globe : rotation et zoom sur la carte graphique (3D), dessin net au repos
+
 ## 0.27.1 — 2026-12-12
 - Globe : dessin allégé pendant le geste (fond simplifié), détail au repos, beaucoup plus fluide
 
