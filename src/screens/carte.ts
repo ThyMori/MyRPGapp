@@ -2,7 +2,7 @@
 // Un doigt déplace la carte, deux doigts zooment ; toucher des cases à la suite trace un trajet, « Partir » le joue (un jet de dés par étape).
 import { assombrissement, connue, voile } from '../carte/brouillard'; // brouillard
 import { couleurAltitude } from '../carte/couleur'; // couleur selon l'altitude
-import { PERIODE_MS, RAYON_CARTE_MAX, DEPART, attendre, avancer, casesDeCarte, etatNeuf, periode, type EtatCarte } from '../carte/etat'; // état de la carte
+import { PERIODE_MS, RAYON_CARTE_MAX, DEPART, attendre, avancer, casesDeCarte, etatNeuf, periode, type CarteManuscrite, type EtatCarte } from '../carte/etat'; // état de la carte
 import { versLatLon, versMetres } from '../carte/geo'; // mètres ↔ latitude / longitude
 import { ARETE_M, ECART_M, cellDe, centreDe, contourDe, disqueDe, graineDe, morceauDe, sontVoisines, voisinsDe, type Cell } from '../monde/grille'; // grille mondiale
 import { JOUR_MS } from '../carte/brouillard'; // un jour
@@ -15,6 +15,7 @@ import { chargerMorceau } from '../carte/osm'; // lecture d'OpenStreetMap
 import { loadDetails, loadSols, saveDetails, saveSols } from '../state/sols'; // sols gardés
 import { lisser, tracerColline, tracerEau, tracerMontagne, tracerRoute, tracerVillage, typeRelief } from '../carte/decor3d'; // rivières, routes, villages, reliefs
 import type { Habitat, Riviere, Route } from '../carte/osmLecture'; // détails
+import { dessinerParchemin, type CaseParchemin } from '../carte/parchemin'; // carte manuscrite
 import { creerMaillage, rendreTerrain, type InfoCase, type Maillage, type RVB } from '../carte/terrain'; // rendu du terrain
 import { decorerCase } from '../carte/texture'; // pictogrammes
 import { cryptoRng } from '../rules/rng'; // tirage sûr
@@ -40,6 +41,8 @@ const rivieres = new Map<number, Riviere>(detailsInit.rivieres.map((r) => [r.id,
 const routes = new Map<number, Route>(detailsInit.routes.map((r) => [r.id, r])); // routes par identifiant
 const habitat = new Map<string, Habitat>(detailsInit.habitat.map((h) => [h[0], h])); // habitat par case
 const lisses = new Map<number, number[]>(); // cours d'eau lissés, gardés pour ne pas les recalculer
+let parcheminOuvert: CarteManuscrite | null = null; // carte manuscrite affichée (null = la carte normale)
+let zoneParchemin: Cell[] = []; // cases de la carte manuscrite affichée (leurs sols et altitudes sont lus même si on n'y est jamais allé)
 let reduite: HTMLCanvasElement | null = null; // image réduite du terrain
 let trajet: Cell[] = []; // cases tracées, dans l'ordre, à partir du personnage
 let enVoyage = false; // un voyage est en cours (les touchers sont ignorés)
@@ -102,7 +105,7 @@ function majTextes(): void {
 
 // Demande l'altitude des cases connues qui n'en ont pas encore.
 function demanderAltitudes(): void {
-  for (const k of [...Object.keys(etat.vus), ...trajet]) {
+  for (const k of [...Object.keys(etat.vus), ...trajet, ...zoneParchemin]) {
     if (altitudes.has(k) || enCours.has(k)) continue; // déjà connue ou déjà demandée
     enCours.add(k); // demande en cours (évite les doublons)
     void altitudeDe(centreDe(k)).then((v) => {
@@ -224,7 +227,7 @@ async function demanderSols(): Promise<void> {
   solsActif = true;
   try {
     for (;;) {
-      const manque = [...Object.keys(etat.vus), ...trajet].filter((h) => !(h in sols) && !morceauxEchec.has(morceauDe(h))); // cases sans sol, hors morceaux en échec
+      const manque = [...Object.keys(etat.vus), ...trajet, ...zoneParchemin].filter((h) => !(h in sols) && !morceauxEchec.has(morceauDe(h))); // cases sans sol, hors morceaux en échec
       if (!manque.length) break; // tout est lu
       const m = morceauDe(manque[0]); // prochain morceau
       const r = await chargerMorceau(etat.origine, m); // lecture
@@ -377,7 +380,60 @@ let netEnAttente = false; // une image nette est déjà demandée
 function dessinerBientot(): void {
   if (netEnAttente) return; // déjà demandée
   netEnAttente = true;
-  requestAnimationFrame(() => { netEnAttente = false; dessiner(false); });
+  requestAnimationFrame(() => { netEnAttente = false; if (parcheminOuvert) afficherParchemin(); else dessiner(false); }); // la carte manuscrite ouverte se redessine à la place
+}
+
+// Données de la carte manuscrite ouverte : ce qu'on sait des cases de la zone (lu à la demande, même sans y être allé).
+function donneesParchemin(cm: CarteManuscrite): { nom: string; cases: CaseParchemin[]; rivieres: number[][]; routes: { pts: number[]; piste: boolean }[]; habitat: { x: number; y: number; n: number }[]; dansZone: (x: number, y: number) => boolean } {
+  const zone = new Set(casesDeCarte(cm)); // cases de la zone
+  const cases: CaseParchemin[] = [...zone].map((c) => {
+    const m = metres(c); const alt = altitudes.get(c); // centre et altitude
+    return { id: c, x: m.x, y: m.y, contour: contourM(c), sol: sols[c]?.sol ?? null, relief: typeof alt === 'number' ? typeRelief(alt, ecartRelief(c, alt)) : 'plat', graine: graineDe(c) }; // case
+  });
+  return {
+    nom: cm.nom, cases,
+    rivieres: [...rivieres.values()].map((r) => r.pts), // cours d'eau
+    routes: [...routes.values()].map((r) => ({ pts: r.pts, piste: r.piste })), // routes
+    habitat: [...habitat.values()].filter((h) => zone.has(h[0]) && h[1] >= 4).map((h) => ({ x: h[2], y: h[3], n: h[1] })), // lieux habités
+    dansZone: (x, y) => zone.has(caseDe(x, y)), // un point est-il dans la zone ?
+  };
+}
+
+// Dessine la carte manuscrite ouverte (une fois la police du titre chargée).
+function afficherParchemin(): void {
+  if (!parcheminOuvert) return; // rien d'ouvert
+  const cm = parcheminOuvert; // carte à dessiner
+  void Promise.race([document.fonts.load('700 26px "Almendra SC"'), new Promise((r) => setTimeout(r, 800))]).then(() => {
+    if (parcheminOuvert === cm) dessinerParchemin(byId<HTMLCanvasElement>('parchemin-canvas'), donneesParchemin(cm)); // dessine si elle est toujours ouverte
+  });
+}
+
+// Ouvre une carte manuscrite.
+function ouvrirParchemin(cm: CarteManuscrite): void {
+  parcheminOuvert = cm; // carte affichée
+  zoneParchemin = casesDeCarte(cm); // cases à lire
+  byId('carte-lieu').hidden = true; // le panneau du lieu se replie : la carte prend toute la place
+  byId('carte-parchemin').hidden = false; // montre le calque
+  byId<HTMLButtonElement>('btn-parchemin-suiv').hidden = etat.cartes.length < 2; // « Autre carte » seulement s'il y en a plusieurs
+  demanderAltitudes(); void demanderSols(); // lit le relief et les sols de la zone
+  afficherParchemin();
+}
+
+// Ferme la carte manuscrite (retour à la carte).
+export function closeParchemin(): void {
+  parcheminOuvert = null; // plus de carte manuscrite
+  zoneParchemin = []; // plus de zone à lire
+  byId('carte-parchemin').hidden = true; // cache le calque
+}
+
+// Une carte manuscrite est-elle ouverte ? (pour le bouton Retour)
+export function isParcheminOpen(): boolean {
+  return parcheminOuvert !== null; // état courant
+}
+
+// Montre ou cache le bouton des cartes manuscrites selon qu'on en possède.
+function majBoutonParchemin(): void {
+  byId('btn-carte-parchemin').hidden = etat.cartes.length === 0; // visible seulement avec au moins une carte
 }
 
 // Dessin pendant un geste : au plus une image par rafraîchissement d'écran, en version légère, puis une image nette après une courte pause.
@@ -467,6 +523,15 @@ export function initCarte(): void {
   byId('btn-carte-6h').addEventListener('click', () => { etat = attendre(etat, PERIODE_MS); enregistrer(); dessiner(); }); // +6 h
   byId('btn-carte-1j').addEventListener('click', () => { etat = attendre(etat, JOUR_MS); enregistrer(); dessiner(); showToast(`Un jour passe : les lieux déjà vus s'assombrissent (${Math.round(assombrissement(JOUR_MS) * 100)} % de voile pour ce qu'on a quitté).`); }); // +1 jour
   byId('btn-carte-partir').addEventListener('click', partir); // joue le trajet
+  byId('btn-carte-parchemin').addEventListener('click', () => { if (etat.cartes[0]) ouvrirParchemin(etat.cartes[0]); }); // ouvre la première carte manuscrite
+  byId('btn-parchemin-fermer').addEventListener('click', closeParchemin); // ferme
+  byId('btn-parchemin-suiv').addEventListener('click', () => { // passe à la carte suivante
+    if (!parcheminOuvert || etat.cartes.length < 2) return;
+    const i = etat.cartes.findIndex((c) => c.id === parcheminOuvert?.id); // position de la carte ouverte
+    ouvrirParchemin(etat.cartes[(i + 1) % etat.cartes.length]);
+  });
+  window.addEventListener('resize', () => { if (parcheminOuvert) afficherParchemin(); }); // redessine si la taille change
+  majBoutonParchemin();
   byId('btn-carte-annuler').addEventListener('click', () => { trajet = []; majTrajet(); dessiner(); }); // efface le tracé
   byId('btn-carte-centre').addEventListener('click', centrer); // recentrer
   byId('btn-carte-lieu').addEventListener('click', () => {
@@ -486,11 +551,12 @@ export function initCarte(): void {
   byId('btn-carte-manuscrite').addEventListener('click', () => {
     const n = Math.round(Number(byId<HTMLInputElement>('carte-rayon').value)); // rayon saisi (en cases de voyage)
     if (!Number.isFinite(n) || n < 1 || n > RAYON_CARTE_MAX) { showToast(`Rayon de 1 à ${RAYON_CARTE_MAX} cases.`, 'error'); return; } // refuse l'absurde
-    etat = { ...etat, cartes: [...etat.cartes, { id: `cm${Date.now()}`, nom: `Carte manuscrite ${etat.cartes.length + 1}`, centre: etat.pion, rayon: n }] }; // la carte devient un objet possédé
-    enregistrer(); demanderAltitudes(); majTrajet(); dessiner();
+    etat = { ...etat, cartes: [...etat.cartes, { id: `cm${Date.now()}`, nom: byId<HTMLInputElement>('carte-nom-manuscrite').value.trim().slice(0, 60) || `Carte manuscrite ${etat.cartes.length + 1}`, centre: etat.pion, rayon: n }] }; // la carte devient un objet possédé
+    enregistrer(); demanderAltitudes(); majTrajet(); dessiner(); majBoutonParchemin();
+    byId<HTMLInputElement>('carte-nom-manuscrite').value = ''; // le nom est utilisé
     showToast(`Tu possèdes une carte manuscrite de ${n} cases de rayon autour d'ici.`);
   }); // acquiert une carte
-  byId('btn-carte-effacer-cartes').addEventListener('click', () => { etat = { ...etat, cartes: [] }; enregistrer(); trajet = []; majTrajet(); dessiner(); showToast('Tu ne possèdes plus de carte manuscrite.'); }); // les perd
+  byId('btn-carte-effacer-cartes').addEventListener('click', () => { etat = { ...etat, cartes: [] }; closeParchemin(); majBoutonParchemin(); enregistrer(); trajet = []; majTrajet(); dessiner(); showToast('Tu ne possèdes plus de carte manuscrite.'); }); // les perd
   const bn = byId('btn-carte-nouvelle'); // nouvelle carte
   bn.addEventListener('click', () => {
     const lat = Number(byId<HTMLInputElement>('carte-lat').value.replace(',', '.')); // latitude saisie
@@ -498,7 +564,9 @@ export function initCarte(): void {
     if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 85 || Math.abs(lon) > 180) { showToast('Latitude (−85 à 85) et longitude (−180 à 180) invalides.', 'error'); return; } // refuse l'absurde
     if (!nouvelleSure) { nouvelleSure = true; bn.textContent = 'Confirmer : tout effacer'; showToast('Une nouvelle carte efface les cases vues. Touche encore pour confirmer.'); return; } // deux appuis
     nouvelleSure = false; bn.textContent = 'Nouvelle carte ici';
+    closeParchemin(); // plus de carte manuscrite ouverte
     etat = etatNeuf({ lat, lon }, Date.now()); // carte neuve, temps de jeu = maintenant
+    majBoutonParchemin(); // plus de cartes
     trajet = []; // plus de tracé
     altitudes.clear(); // relief oublié
     morceauxEchec.clear(); // nouvel essai pour tous les morceaux
@@ -510,7 +578,7 @@ export function initCarte(): void {
     demanderAltitudes(); void demanderSols();
     centrer();
   });
-  onScreenShown('carte', () => { morceauxEchec.clear(); void demanderSols(); majTrajet(); nouvelleSure = false; bn.textContent = 'Nouvelle carte ici'; centrer(); demanderAltitudes(); }); // à chaque ouverture
+  onScreenShown('carte', () => { majBoutonParchemin(); morceauxEchec.clear(); void demanderSols(); majTrajet(); nouvelleSure = false; bn.textContent = 'Nouvelle carte ici'; centrer(); demanderAltitudes(); }); // à chaque ouverture
   if (!etat.origine) etat = etatNeuf(DEPART, Date.now()); // garde-fou
   centrer();
   demanderAltitudes();

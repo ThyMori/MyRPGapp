@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.25.0 — 2026-12-11
+- GodHorizon : carte manuscrite dessinée à l'encre sur parchemin (par ville ou région), avec titre en rouge
+
 ## 0.24.2 — 2026-12-11
 - Carte : vraies routes d'OpenStreetMap (grands axes et pistes) et hameaux/villages au lieu de tous les bâtiments
 
