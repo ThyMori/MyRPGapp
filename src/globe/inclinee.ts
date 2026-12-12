@@ -4,7 +4,7 @@ import * as THREE from 'three'; // 3D
 import { altitudeA, type GrilleRelief } from './relief'; // relief
 import { hexasVisibles, sommetsHexa } from './hexa'; // cases du globe
 
-export const EXAGERATION = 2.5; // les reliefs sont accentués pour qu'on les voie
+export const EXAGERATION = 1; // relief à l'échelle réelle
 export const INCLINAISON = (42 * Math.PI) / 180; // angle de la caméra au-dessus de l'horizon
 const FOV = 35; // ouverture verticale de la caméra (degrés)
 const RAYON_TERRE = 6371000; // mètres

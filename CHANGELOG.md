@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.40.0 — 2026-12-12
+- Globe : textures de sol riches (forêt, herbe, parcelles, vigne, eau, toits…), relief à l'échelle réelle
+
 ## 0.39.0 — 2026-12-12
 - Globe : vue inclinée en perspective avec relief réel, sol adouci, cases posées sur le relief
 

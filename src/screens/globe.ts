@@ -585,7 +585,7 @@ function poserTuile(img: HTMLImageElement, z: number, x: number, y: number): voi
     const cx = c.getContext('2d', { willReadFrequently: true })!;
     cx.drawImage(img, 0, 0, TAILLE_TUILE, TAILLE_TUILE);
     try {
-      const px = styliser(cx.getImageData(0, 0, TAILLE_TUILE, TAILLE_TUILE).data); // pixels redessinés
+      const px = styliser(cx.getImageData(0, 0, TAILLE_TUILE, TAILLE_TUILE).data, z, x, y); // pixels redessinés (avec leurs textures)
       mctx.putImageData(new ImageData(px as Uint8ClampedArray<ArrayBuffer>, TAILLE_TUILE, TAILLE_TUILE), (x - f.x0) * TAILLE_TUILE, (y - f.y0) * TAILLE_TUILE); // à sa place
     } catch {
       modeSolEchec = true; // lecture refusée : retour au satellite

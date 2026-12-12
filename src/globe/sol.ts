@@ -78,13 +78,112 @@ export function adoucir(px: Uint8ClampedArray): Uint8ClampedArray {
   return sortie;
 }
 
-// Pixels RGBA du sol redessiné d'une tuile (couleurs unies, bords adoucis).
-export function styliser(pixels: Uint8ClampedArray): Uint8ClampedArray {
+// Nombre pseudo-aléatoire stable (0 à 1) pour une case entière.
+function hash(ix: number, iy: number, grain: number): number {
+  let h = Math.imul(ix, 374761393) ^ Math.imul(iy, 668265263) ^ Math.imul(grain, 2147483647); // mélange
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  h ^= h >>> 16;
+  return (h >>> 0) / 4294967296;
+}
+
+// Bruit doux (0 à 1) : interpolation entre valeurs au hasard aux coins d'une grille.
+export function bruit(x: number, y: number, grain: number): number {
+  const ix = Math.floor(x); const iy = Math.floor(y); // case
+  const fx = x - ix; const fy = y - iy; // position dans la case
+  const u = fx * fx * (3 - 2 * fx); const v = fy * fy * (3 - 2 * fy); // lissage
+  const a = hash(ix, iy, grain); const b = hash(ix + 1, iy, grain); // coins du haut
+  const c = hash(ix, iy + 1, grain); const d = hash(ix + 1, iy + 1, grain); // coins du bas
+  return a * (1 - u) * (1 - v) + b * u * (1 - v) + c * (1 - u) * v + d * u * v; // mélange
+}
+
+// Bruit à plusieurs échelles (0 à 1).
+function fbm(x: number, y: number, grain: number): number {
+  return (bruit(x, y, grain) * 4 + bruit(x * 2.1, y * 2.1, grain + 7) * 2 + bruit(x * 4.3, y * 4.3, grain + 13)) / 7; // trois échelles
+}
+
+// Teintes de parcelles de champs (or, paille, vert tendre, terre labourée).
+const PARCELLES: [number, number, number][] = [[214, 190, 96], [190, 170, 90], [150, 172, 82], [160, 124, 84], [226, 208, 128]];
+
+// Couleur d'un pixel avec sa texture : (gx, gy) = position du pixel dans le monde (au niveau de la tuile), pour que les motifs se raccordent d'une tuile à l'autre.
+export function texturer(classe: number, base: [number, number, number], gx: number, gy: number): [number, number, number] {
+  const n1 = fbm(gx / 7, gy / 7, 1); // grandes taches
+  const n2 = bruit(gx / 1.7, gy / 1.7, 2); // grain fin
+  let [r, g, b] = base; // couleur de départ
+  let k = 1; // facteur de luminosité
+  switch (CLASSES[classe] ?? 'route') {
+    case 'foret': // canopée : taches sombres et claires, ombres des arbres
+      k = 0.72 + 0.5 * n1 + (n2 > 0.72 ? -0.28 : n2 < 0.22 ? 0.18 : 0);
+      g *= 1 + 0.12 * (n1 - 0.5); // un peu plus vert ou plus jaune
+      break;
+    case 'prairie': // herbe : taches douces et brins clairs
+      k = 0.88 + 0.28 * n1 + (n2 > 0.8 ? 0.1 : 0);
+      break;
+    case 'champs': { // parcelles aux teintes différentes, avec des sillons
+      const gauchi = fbm(gx / 31, gy / 31, 5); // déforme les limites des parcelles
+      const id = Math.floor((gx + gauchi * 40) / 44) * 7919 + Math.floor((gy + gauchi * 40) / 44) * 104729; // numéro de parcelle
+      const teinte = PARCELLES[Math.floor(hash(id, id >> 3, 9) * PARCELLES.length)]; // sa teinte
+      [r, g, b] = teinte;
+      const ang = Math.floor(hash(id, 3, 11) * 4) * (Math.PI / 4); // sens des sillons
+      const phase = (gx * Math.cos(ang) + gy * Math.sin(ang)) / 2.6; // position le long des sillons
+      k = 0.94 + 0.1 * Math.sin(phase * Math.PI * 2) + 0.08 * (n2 - 0.5);
+      break;
+    }
+    case 'vigne': { // rangs de vigne sur sol clair
+      const rang = Math.sin(((gx + gy * 0.35) / 3.2) * Math.PI * 2); // rangs légèrement penchés
+      if (rang > 0.2) { r = 96; g = 128; b = 52; k = 0.9 + 0.2 * n2; } // feuillage
+      else { r = 176; g = 150; b = 104; k = 0.9 + 0.15 * n1; } // sol entre les rangs
+      break;
+    }
+    case 'eau': // reflets et petites vagues
+      k = 0.9 + 0.14 * n1 + 0.06 * Math.sin((gx * 0.7 + n1 * 9) * 1.3);
+      break;
+    case 'urbain': { // toits et cours : petits carreaux
+      const toit = hash(Math.floor(gx / 3), Math.floor(gy / 3), 4); // un carreau de 3 pixels
+      if (toit > 0.72) { r = 168; g = 92; b = 72; } // toit rouge
+      else if (toit > 0.5) { r = 120; g = 116; b = 118; } // toit gris
+      k = 0.9 + 0.2 * n2;
+      break;
+    }
+    case 'lande': // bruyère et ajoncs
+      k = 0.8 + 0.4 * n1 + 0.15 * (n2 - 0.5);
+      r *= 0.9 + 0.2 * n2; // un peu de violet
+      break;
+    case 'sable': // grains
+      k = 0.94 + 0.12 * n2 + 0.06 * n1;
+      break;
+    case 'roche': // pierre : grandes taches contrastées
+      k = 0.7 + 0.6 * n1 + 0.1 * (n2 - 0.5);
+      break;
+    case 'terre': // sol nu
+      k = 0.88 + 0.22 * n1 + 0.08 * (n2 - 0.5);
+      break;
+    default: // route : à peine marquée
+      k = 0.97 + 0.06 * n2;
+  }
+  return [Math.min(255, r * k), Math.min(255, g * k), Math.min(255, b * k)]; // couleur finale
+}
+
+// Pixels RGBA du sol redessiné d'une tuile (niveau z, colonne x, ligne y) : couleurs de base adoucies (bords fondus), puis textures propres à chaque sol.
+export function styliser(pixels: Uint8ClampedArray, _z = 13, x = 0, y = 0): Uint8ClampedArray {
   const cls = classesTuile(pixels); // classes
-  const sortie = new Uint8ClampedArray(256 * 256 * 4); // image redessinée
+  const base = new Uint8ClampedArray(256 * 256 * 4); // couleurs de base
   for (let i = 0; i < cls.length; i++) {
     const c = COULEURS_SOL[cls[i]]; // couleur de la classe
-    sortie[i * 4] = c[0]; sortie[i * 4 + 1] = c[1]; sortie[i * 4 + 2] = c[2]; sortie[i * 4 + 3] = 255; // opaque
+    base[i * 4] = c[0]; base[i * 4 + 1] = c[1]; base[i * 4 + 2] = c[2]; base[i * 4 + 3] = 255; // opaque
   }
-  return adoucir(adoucir(sortie)); // deux passes : fondu plus doux
+  const fondu = adoucir(adoucir(base)); // transitions douces entre les sols
+  const sortie = new Uint8ClampedArray(256 * 256 * 4); // image finale
+  for (let py = 0; py < 256; py++) for (let px = 0; px < 256; px++) {
+    const i = py * 256 + px; // pixel
+    // la texture est celle du sol dominant ; on garde le fondu des couleurs de base près des limites en mélangeant
+    const t = texturer(cls[i], [fondu[i * 4], fondu[i * 4 + 1], fondu[i * 4 + 2]], x * 256 + px, y * 256 + py); // couleur texturée
+    const fond = COULEURS_SOL[cls[i]]; // couleur de base du sol
+    const proche = Math.abs(fondu[i * 4] - fond[0]) + Math.abs(fondu[i * 4 + 1] - fond[1]) + Math.abs(fondu[i * 4 + 2] - fond[2]) < 30; // loin des limites ?
+    const m = proche ? 1 : 0.5; // près d'une limite, la texture pèse moitié moins
+    sortie[i * 4] = fondu[i * 4] * (1 - m) + t[0] * m;
+    sortie[i * 4 + 1] = fondu[i * 4 + 1] * (1 - m) + t[1] * m;
+    sortie[i * 4 + 2] = fondu[i * 4 + 2] * (1 - m) + t[2] * m;
+    sortie[i * 4 + 3] = 255;
+  }
+  return sortie;
 }

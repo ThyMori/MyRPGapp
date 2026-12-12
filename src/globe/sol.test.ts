@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'; // outils de test
-import { COULEURS_SOL, adoucir, classesTuile, styliser } from './sol'; // code testé
+import { COULEURS_SOL, adoucir, bruit, classesTuile, styliser } from './sol'; // code testé
 import { CLASSES } from './terrainHexa'; // types de sol
 
 // Tuile d'une couleur, avec une bande d'une autre couleur.
@@ -23,10 +23,27 @@ describe('sol redessiné', () => {
     const cls = classesTuile(tuile([170, 211, 223], { c: [0, 0, 0], x0: 50, x1: 52 })); // eau avec un trait noir
     expect(CLASSES[cls[10 * 256 + 50]]).toBe('eau');
   });
-  it('la couleur de sortie est celle du sol', () => {
+  it('la couleur de sortie reste celle du sol, avec une texture', () => {
     const s = styliser(tuile([173, 209, 158])); // forêt
-    expect([s[0], s[1], s[2]]).toEqual(COULEURS_SOL[CLASSES.indexOf('foret')]);
+    const vert = COULEURS_SOL[CLASSES.indexOf('foret')]; // couleur de base
+    const rouges = new Set<number>(); // valeurs différentes du rouge
+    for (let i = 0; i < s.length; i += 4 * 97) { rouges.add(Math.round(s[i])); expect(s[i + 1]).toBeGreaterThan(s[i]); } // plus de vert que de rouge
+    expect(rouges.size).toBeGreaterThan(5); // la texture varie
+    expect(Math.abs(s[1] - vert[1])).toBeLessThan(vert[1]); // reste dans la gamme
     expect(s[3]).toBe(255);
+  });
+  it('les textures se raccordent d\'une tuile à l\'autre', () => {
+    const a = styliser(tuile([173, 209, 158]), 13, 5, 5); // une tuile
+    const b = styliser(tuile([173, 209, 158]), 13, 6, 5); // la voisine de droite
+    const c = styliser(tuile([173, 209, 158]), 13, 5, 5); // la première à nouveau
+    expect(Array.from(a.slice(0, 64))).toEqual(Array.from(c.slice(0, 64))); // stable
+    expect(Array.from(a.slice(0, 64))).not.toEqual(Array.from(b.slice(0, 64))); // pas la même
+  });
+  it('le bruit est stable et entre 0 et 1', () => {
+    expect(bruit(3.3, 4.4, 1)).toBe(bruit(3.3, 4.4, 1));
+    const v = bruit(12.7, 8.1, 2);
+    expect(v).toBeGreaterThanOrEqual(0);
+    expect(v).toBeLessThanOrEqual(1);
   });
   it('l\'adoucissement fond les bords sans changer une zone unie', () => {
     const p = new Uint8ClampedArray(256 * 256 * 4).fill(255); // blanc
