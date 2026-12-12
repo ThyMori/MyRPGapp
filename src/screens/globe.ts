@@ -10,6 +10,7 @@ import { numericToAlpha2 } from 'i18n-iso-countries'; // code ONU → code à 2 
 import { byId } from '../ui/dom'; // éléments
 import { onScreenShown } from '../ui/nav'; // navigation
 import { centrerSur, montrerRegions, nommerPays, tourner, zoomer, type VueGlobe } from '../globe/vue'; // logique pure
+import { FENETRE, TAILLE_TUILE, fenetre as fenetreTuiles, niveauTuiles, urlTuile, type Fenetre } from '../globe/tuiles'; // tuiles satellite
 import { choisirCarte, comparer, corriger, decalerMois, enTexte, grilleMois, maintenant, type Instant } from '../globe/date'; // date du monde
 import { openDialog, closeTopDialog } from '../ui/dialogs'; // fenêtres
 
@@ -29,6 +30,9 @@ const regionsCache = new Map<string, Pays[]>(); // régions déjà chargées, pa
 let regionsDemandees = ''; // code du pays dont on charge les régions
 let regionsPays: Pays[] = []; // régions du pays au centre (vide si pas encore chargées)
 let regionCentre: Pays | null = null; // région au centre de l'écran
+const mosaique = { canvas: document.createElement('canvas'), tex: null as unknown as THREE.CanvasTexture }; // tuiles satellite assemblées
+const imagesTuiles = new Map<string, HTMLImageElement>(); // tuiles déjà demandées (clé z/x/y)
+let fenetreCourante: Fenetre | null = null; // fenêtre de tuiles montrée
 let enGeste = false; // un geste est-il en cours ? (dessin léger)
 let minuteurRepos: number | undefined; // minuteur du dessin net
 let position: { lon: number; lat: number } | null = null; // position réelle de l'utilisateur
@@ -37,7 +41,7 @@ let dernierCalcul = 0; // date du dernier calcul du pays central
 let dessinPrevu = false; // un dessin est-il déjà demandé ?
 let canvas: HTMLCanvasElement; // zone de dessin nette (2D), visible au repos
 let glCanvas: HTMLCanvasElement; // zone 3D, visible pendant le geste
-let gl: { rend: THREE.WebGLRenderer; scene: THREE.Scene; cam: THREE.OrthographicCamera; haut: THREE.Group; sphere: THREE.Mesh; point: THREE.Mesh; matiere: THREE.MeshBasicMaterial } | null = null; // scène 3D (null = indisponible)
+let gl: { rend: THREE.WebGLRenderer; scene: THREE.Scene; cam: THREE.OrthographicCamera; haut: THREE.Group; sphere: THREE.Mesh; point: THREE.Mesh; matiere: THREE.ShaderMaterial } | null = null; // scène 3D (null = indisponible)
 let info: HTMLElement; // ligne d'information
 const noms = new Intl.DisplayNames(['fr'], { type: 'region' }); // noms de pays en français
 
@@ -245,6 +249,52 @@ function angleDuCentre(p: { lon: number; lat: number }): number {
   return Math.acos(Math.min(1, Math.max(-1, c))) / r; // angle en degrés
 }
 
+// Matière du globe : photo du monde, et par-dessus, les tuiles satellite de la zone visée (calculées par pixel dans le shader).
+function faireMatiere(): THREE.ShaderMaterial {
+  const sombre = new THREE.DataTexture(new Uint8Array([18, 32, 43, 255]), 1, 1); // 1 pixel bleu nuit en attendant la photo
+  sombre.needsUpdate = true;
+  mosaique.canvas.width = FENETRE * TAILLE_TUILE; // la mosaïque est un carré de tuiles
+  mosaique.canvas.height = FENETRE * TAILLE_TUILE;
+  mosaique.tex = new THREE.CanvasTexture(mosaique.canvas); // texture de la mosaïque
+  mosaique.tex.colorSpace = THREE.SRGBColorSpace; // couleurs correctes
+  mosaique.tex.generateMipmaps = false; // pas de mipmaps : la fenêtre change souvent
+  mosaique.tex.minFilter = THREE.LinearFilter; // lissage simple
+  return new THREE.ShaderMaterial({
+    uniforms: { base: { value: sombre }, detail: { value: mosaique.tex }, bornes: { value: new THREE.Vector4(0, 1, 0, 1) }, actif: { value: 0 } }, // textures, limites de la mosaïque, interrupteur
+    vertexShader: `
+      varying vec2 vUv; // coordonnées de la photo du monde
+      varying vec3 vDir; // direction du point sur la sphère
+      void main() {
+        vUv = uv; // transmet les coordonnées
+        vDir = position; // la sphère est de rayon 1 : la position est la direction
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); // position à l'écran
+      }`,
+    fragmentShader: `
+      uniform sampler2D base; // photo du monde
+      uniform sampler2D detail; // mosaïque de tuiles
+      uniform vec4 bornes; // ouest, est, sud, nord (radians, Mercator)
+      uniform float actif; // 1 si la mosaïque est utilisée
+      varying vec2 vUv;
+      varying vec3 vDir;
+      void main() {
+        vec4 c = texture2D(base, vUv); // photo du monde
+        if (actif > 0.5) {
+          vec3 d = normalize(vDir); // direction
+          float lon = atan(-d.z, d.x); // longitude (même convention que le point bleu)
+          float lat = asin(clamp(d.y, -1.0, 1.0)); // latitude
+          float y = log(tan(0.78539816 + lat * 0.5)); // ordonnée de Mercator
+          vec2 q = vec2((lon - bornes.x) / (bornes.y - bornes.x), (y - bornes.z) / (bornes.w - bornes.z)); // position dans la mosaïque
+          if (q.x >= 0.0 && q.x <= 1.0 && q.y >= 0.0 && q.y <= 1.0) {
+            vec4 t = texture2D(detail, q); // pixel de la mosaïque
+            c.rgb = mix(c.rgb, t.rgb, t.a); // par-dessus la photo là où la tuile est arrivée
+          }
+        }
+        gl_FragColor = vec4(c.rgb, 1.0); // couleur finale
+        #include <colorspace_fragment>
+      }`,
+  });
+}
+
 // Prépare la scène 3D (sphère texturée vue de face, caméra orthographique comme la projection 2D).
 function creerGL(): void {
   try {
@@ -252,7 +302,7 @@ function creerGL(): void {
     const scene = new THREE.Scene(); // scène
     const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 20000); // caméra sans perspective
     cam.position.z = 10000; // recule
-    const matiere = new THREE.MeshBasicMaterial({ color: 0x12202b }); // sans lumière
+    const matiere = faireMatiere(); // photo du globe + tuiles satellite de près
     const sphere = new THREE.Mesh(new THREE.SphereGeometry(1, 192, 128), matiere); // globe de rayon 1
     const haut = new THREE.Group(); // groupe qui incline le globe (latitude)
     haut.add(sphere);
@@ -274,11 +324,49 @@ function chargerPhoto(): void {
   new THREE.TextureLoader().load(`${import.meta.env.BASE_URL}globe/terre-2048.jpg`, (t) => {
     t.colorSpace = THREE.SRGBColorSpace; // couleurs correctes
     t.anisotropy = 4; // moins de flou en biais
-    matiere.map = t; // pose la photo
-    matiere.color.set(0xffffff); // couleurs vraies
-    matiere.needsUpdate = true;
+    matiere.uniforms.base.value = t; // pose la photo
     demander(); // redessine avec la photo
   });
+}
+
+// Dessine une tuile arrivée dans la mosaïque, si elle fait encore partie de la fenêtre.
+function poserTuile(img: HTMLImageElement, z: number, x: number, y: number): void {
+  const f = fenetreCourante; // fenêtre montrée
+  if (!f || f.z !== z || x < f.x0 || x >= f.x0 + f.n || y < f.y0 || y >= f.y0 + f.n) return; // tuile périmée
+  mosaique.canvas.getContext('2d')!.drawImage(img, (x - f.x0) * TAILLE_TUILE, (y - f.y0) * TAILLE_TUILE, TAILLE_TUILE, TAILLE_TUILE); // à sa place
+  mosaique.tex.needsUpdate = true; // la carte graphique reprend la mosaïque
+}
+
+// Choisit les tuiles satellite de la zone visée (au repos, de près) et les charge.
+function majTuiles(): void {
+  if (!gl) return; // pas de 3D
+  const u = gl.matiere.uniforms; // réglages du shader
+  if (vue.zoom < 2.5) {
+    u.actif.value = 0; // globe entier : la photo suffit
+    fenetreCourante = null;
+    return;
+  }
+  const f = fenetreTuiles(vue.lon, vue.lat, niveauTuiles(rayon(), vue.lat)); // fenêtre voulue
+  if (fenetreCourante && fenetreCourante.z === f.z && fenetreCourante.x0 === f.x0 && fenetreCourante.y0 === f.y0) return; // déjà en place
+  fenetreCourante = f; // adopte la fenêtre
+  mosaique.canvas.getContext('2d')!.clearRect(0, 0, mosaique.canvas.width, mosaique.canvas.height); // repart d'une mosaïque vide
+  (u.bornes.value as THREE.Vector4).set(f.lonMin, f.lonMax, f.yMin, f.yMax); // limites pour le shader
+  u.actif.value = 1; // active
+  for (const { x, y } of f.tuiles) {
+    const cle = `${f.z}/${x}/${y}`; // identifiant de la tuile
+    const connue = imagesTuiles.get(cle); // déjà demandée ?
+    if (connue) {
+      if (connue.complete && connue.naturalWidth > 0) poserTuile(connue, f.z, x, y); // déjà là : on la pose
+      continue; // sinon elle arrive
+    }
+    const img = new Image(); // nouvelle tuile
+    img.crossOrigin = 'anonymous'; // le shader a besoin de lire les pixels
+    img.onload = () => { poserTuile(img, f.z, x, y); demander(); }; // arrivée : pose et redessine
+    img.onerror = () => imagesTuiles.delete(cle); // échec (réseau) : on pourra réessayer plus tard
+    imagesTuiles.set(cle, img); // note la demande
+    if (imagesTuiles.size > 150) imagesTuiles.delete(imagesTuiles.keys().next().value as string); // garde au plus 150 tuiles en mémoire
+    img.src = urlTuile(f.z, x, y); // télécharge
+  }
 }
 
 // Dessine la vue 3D (même cadrage que le dessin 2D).
@@ -332,6 +420,7 @@ function demander(): void {
   if (dessinPrevu) return; // déjà prévu
   dessinPrevu = true; // marque
   requestAnimationFrame(() => {
+    majTuiles(); // tuiles satellite de la zone visée
     dessinerGL(); // photo 3D dessous
     dessiner(); // frontières nettes 2D dessus
     canvas.style.visibility = 'visible'; // montre le net
