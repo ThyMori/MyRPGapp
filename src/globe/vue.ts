@@ -1,7 +1,7 @@
 // Logique pure du globe (sans DOM ni réseau) : zoom, rotation par le geste, conversions.
 
 export const ZOOM_MIN = 1; // globe entier
-export const ZOOM_MAX = 160; // dernier niveau du globe : environ 70 km de large à l'écran (ensuite viendra la carte hexagonale)
+export const ZOOM_MAX = 240; // dernier niveau du globe : environ 45 km de large à l'écran (ensuite viendra la carte hexagonale)
 export const ZOOM_PAYS = 3; // à partir de là, on nomme le pays au centre
 export const ZOOM_VILLAGES = 40; // à partir de là, toutes les localités (petites villes comprises)
 export const ZOOM_REGION = 10; // à partir de là, on voit les régions du pays au centre

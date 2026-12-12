@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.33.2 — 2026-12-12
+- Globe : zoom maximum porté à 240× (environ 45 km de large)
+
 ## 0.33.1 — 2026-12-12
 - Dernier zoom : tous les points de localités sont dessinés (même sans nom), noms sur 8 côtés, seuil 2000 habitants à 40–80×
 
