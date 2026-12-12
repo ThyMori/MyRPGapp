@@ -75,6 +75,15 @@
   --safe-bottom: env(safe-area-inset-bottom, 0px); /* bas */
   --safe-left: env(safe-area-inset-left, 0px); /* gauche */
   --safe-right: env(safe-area-inset-right, 0px); /* droite */
+
+  /* Carnets Lonelog : une couleur par famille de ligne (marge et symbole). */
+  --ll-structure: hsl(var(--h) 62% 70%); /* sessions et scènes */
+  --ll-jeu: hsl(205 62% 70%); /* @ ? d: -> => */
+  --ll-suivi: hsl(150 42% 60%); /* PNJ, lieux, événements, fils, personnage */
+  --ll-progression: hsl(44 85% 62%); /* horloges, pistes, compteurs */
+  --ll-hasard: hsl(285 45% 72%); /* tables et générateurs */
+  --ll-recit: hsl(var(--h) 22% 90%); /* narration, dialogue, blocs */
+  --ll-meta: hsl(var(--h) 10% 62%); /* notes méta */
 }
 
 /* Dés blancs : même rouge, un peu plus profond pour garder le contraste sur le blanc. */

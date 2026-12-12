@@ -1,0 +1,301 @@
+/* Écran « Carnets » (Lonelog) : liste des histoires et éditeur ligne par ligne. Couleurs : variables de tokens.css uniquement. */
+
+/* Liste. */
+.ll-liste {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ll-carte {
+  display: flex;
+  align-items: stretch;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg-raised);
+}
+.ll-carte-ouvrir {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  text-align: left;
+  padding: 12px 14px;
+  background: none;
+  border: 0;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.ll-carte-ouvrir:hover,
+.ll-carte-ouvrir:active {
+  background: var(--bg-hover);
+}
+.ll-carte-titre {
+  font-weight: 600;
+  font-size: 1.1rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ll-carte-info {
+  color: var(--text-dim);
+  font-size: 0.85rem;
+}
+.ll-carte-sup {
+  width: var(--tap);
+  background: none;
+  border: 0;
+  border-left: 1px solid var(--line);
+  color: var(--text-dim);
+  cursor: pointer;
+}
+.ll-carte-sup:hover {
+  color: var(--bad);
+}
+.ll-actionbar {
+  display: flex;
+  gap: 10px;
+}
+.ll-actionbar .btn {
+  width: auto;
+  flex: 1;
+}
+
+/* Barre de l'éditeur. */
+.ll-bar {
+  align-items: center;
+  flex-wrap: wrap;
+}
+.ll-saved {
+  margin-left: auto;
+  color: var(--text-dim);
+}
+
+/* Page d'écriture : une colonne centrée, lisible sur PC comme sur téléphone. */
+.ll-scroll {
+  padding-bottom: 40vh;
+}
+.ll-titre {
+  display: block;
+  width: 100%;
+  max-width: 52rem;
+  margin: 0 auto 10px;
+  padding: 8px 4px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: none;
+  color: var(--accent-strong);
+  font-family: var(--font-title);
+  font-size: 1.7rem;
+}
+.ll-lignes {
+  max-width: 52rem;
+  margin: 0 auto;
+}
+
+/* Une ligne : marge (type) | corps | actions (visibles quand on est dedans). */
+.ll-ligne {
+  --ll-couleur: var(--ll-recit);
+  display: grid;
+  grid-template-columns: 7.6rem 1fr;
+  grid-template-areas: 'type corps' '. actions';
+  column-gap: 8px;
+  padding: 3px 0;
+  border-left: 3px solid var(--ll-couleur);
+  padding-left: 6px;
+  margin-top: 1px;
+}
+.ll-g-structure { --ll-couleur: var(--ll-structure); }
+.ll-g-jeu { --ll-couleur: var(--ll-jeu); }
+.ll-g-suivi { --ll-couleur: var(--ll-suivi); }
+.ll-g-progression { --ll-couleur: var(--ll-progression); }
+.ll-g-hasard { --ll-couleur: var(--ll-hasard); }
+.ll-g-recit { --ll-couleur: var(--ll-recit); }
+.ll-g-meta { --ll-couleur: var(--ll-meta); }
+/* Une scène ou une session ouvre un nouveau paragraphe visuel. */
+.ll-ligne[data-type='scene'],
+.ll-ligne[data-type='flashback'],
+.ll-ligne[data-type='montage'],
+.ll-ligne[data-type='parallele'],
+.ll-ligne[data-type='session'] {
+  margin-top: 14px;
+  background: var(--bg-raised);
+  border-radius: 0 6px 6px 0;
+}
+.ll-type {
+  grid-area: type;
+  align-self: start;
+  width: 100%;
+  min-width: 0;
+  padding: 5px 2px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg-sunken);
+  color: var(--ll-couleur);
+  font-size: 0.82rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
+.ll-corps {
+  grid-area: corps;
+  min-width: 0;
+}
+.ll-texte {
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+}
+.ll-pre,
+.ll-post {
+  flex: none;
+  padding-top: 5px;
+  color: var(--ll-couleur);
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  font-weight: 700;
+}
+.ll-txt {
+  flex: 1;
+  min-width: 0;
+  display: block;
+  width: 100%;
+  resize: none;
+  overflow: hidden;
+  padding: 4px 4px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--text);
+  line-height: 1.4;
+}
+.ll-txt:focus {
+  outline: none;
+  background: var(--bg-sunken);
+}
+.ll-ligne[data-type='jet'] .ll-txt,
+.ll-ligne[data-type='table'] .ll-txt,
+.ll-ligne[data-type='generateur'] .ll-txt,
+.ll-g-suivi .ll-txt,
+.ll-g-progression .ll-txt {
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  font-size: 0.95rem;
+}
+.ll-ligne[data-type='meta'] .ll-txt,
+.ll-ligne[data-type='bloc'] .ll-txt {
+  font-style: italic;
+  color: var(--ll-couleur);
+}
+.ll-ligne[data-type='consequence'] .ll-txt,
+.ll-ligne[data-type='prose'] .ll-txt {
+  color: var(--ll-recit);
+}
+.ll-scene,
+.ll-session {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+}
+.ll-etiq {
+  flex: none;
+  width: 4.8rem;
+  padding: 5px 4px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg-sunken);
+  color: var(--ll-structure);
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  font-weight: 700;
+}
+.ll-session {
+  flex-wrap: wrap;
+}
+.ll-champ {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.8rem;
+  color: var(--text-dim);
+}
+.ll-champ input,
+.ll-champ textarea {
+  padding: 5px 6px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg-sunken);
+}
+.ll-session .ll-champ input {
+  width: 8.5rem;
+}
+.ll-session .ll-champ:first-child input {
+  width: 5rem;
+}
+.ll-sec {
+  margin-top: 4px;
+}
+.ll-actions {
+  grid-area: actions;
+  display: none;
+  gap: 4px;
+  justify-content: flex-end;
+}
+.ll-ligne:focus-within .ll-actions {
+  display: flex;
+}
+.ll-act {
+  min-width: 34px;
+  min-height: 30px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg-raised);
+  color: var(--text-dim);
+  cursor: pointer;
+}
+.ll-act:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+/* Boutons d'ajout rapide, sous la dernière ligne. */
+.ll-ajout {
+  max-width: 52rem;
+  margin: 16px auto 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ll-puce {
+  min-height: 38px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--bg-raised);
+  color: var(--text);
+  cursor: pointer;
+}
+.ll-puce:hover {
+  background: var(--bg-hover);
+}
+
+/* Fenêtres : fiche et export. */
+.ll-fiche {
+  display: grid;
+  gap: 10px;
+  margin-top: 10px;
+}
+.ll-fiche .ll-champ input,
+.ll-fiche .ll-champ textarea {
+  width: 100%;
+}
+.ll-export-texte {
+  width: 100%;
+  margin-top: 8px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg-sunken);
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  font-size: 0.85rem;
+}

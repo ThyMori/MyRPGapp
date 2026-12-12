@@ -52,6 +52,7 @@ Fixe l'adresse AVANT d'installer l'app sur des téléphones.
 | 0.27.2 | Globe : pendant le geste, une vraie sphère 3D texturée tourne sur la carte graphique (fluide) ; le dessin net des frontières revient au repos. |
 | 0.27.3 | Le glissement vers la droite qui ouvre le menu latéral ne marche plus que depuis le bord gauche de l'écran (plus d'ouverture involontaire en naviguant sur la carte). |
 | 0.27.4 | Plus de zoom de la page (pincement, double-toucher) ni de rechargement en tirant vers le bas ; bouton ⇄ en haut du menu latéral pour forcer un rechargement. |
+| 0.43.0 | **Lonelog** (troisième jeu du menu) : carnets d'histoires écrits ligne par ligne avec la notation Lonelog. Une liste déroulante dans la marge choisit le type de chaque ligne ; Entrée crée la ligne suivante au type logique ; numérotation automatique des scènes. Export en Markdown ou en carnet papier, import d'un journal existant. Voir la section « Carnets Lonelog » ci-dessous. |
 | 0.42.0 | Globe : on sent le biome, la saison et l'heure : palette et arbres selon le climat (taïga, tempéré, méditerranéen, tropical…), feuillus nus ou roux, neige selon l'altitude et la saison, lumière du jour et de la nuit, texte « tempéré · été · matin ». |
 | 0.41.0 | Globe : hexagones enfin jointes (grille découpée en fuseaux de 2°), shader d'eau animé, et sol adapté à la date (bâti, cultures, routes, soleil, saison). |
 | 0.40.1 | Globe : double flèche circulaire clignotante sur les cases non chargées ; chargement corrigé (tuiles d'objets oubliées, essais répétés, fenêtre de sol 7 × 7, centre d'abord, tuiles redessinées gardées). |
@@ -190,6 +191,17 @@ Le dossier `archive/` contient les règles additionnelles, objets, oracles et r�
 - Pas de dés visibles : l'appareil n'a pas WebGL, un message l'indique, le jet marche quand même.
 - Pas de son : vérifie « Son des dés » dans le menu ⚙ (et le volume « média » du téléphone, pas la sonnerie).
 - Nouvelle version non visible : menu ⚙ → recharger, ou fermer et rouvrir l'app.
+
+## Carnets Lonelog (0.43.0)
+
+Troisième jeu du menu (`Lonelog` → `Carnets`) : on y écrit ses histoires de jeu de rôle solo avec la notation Lonelog (version 1.3.0, © Roberto Bisceglie, CC BY-SA 4.0 ; traduction française d'Eilir Mistwind). Le dépôt n'en copie pas le texte : il implémente la notation.
+
+- **Un carnet = une histoire.** Gardé sur l'appareil (`myrpgapp.lonelog.carnets`), enregistré tout seul ; plafonds : 200 carnets, 5 000 lignes, 20 000 caractères par ligne.
+- **Une ligne = un type** (choix de conception par défaut). La liste déroulante de la marge change le type ; l'app écrit la notation (`@ `, `d: `, `[N:…]`…) à l'export. Types : session, scène, flashback (S#a), montage (S#.#), fil parallèle (T#-S#), @ action, ? question, d: jet, -> résultat, => conséquence, balises PNJ / lieu / événement / fil conducteur / personnage / rappel (#), horloge / piste / compteur, tbl: / gen: (multilignes), narration, dialogue, bloc narratif (`\---`), note méta `( )`.
+- **Saisie rapide** : Entrée → ligne suivante au type conseillé (@ → d: → -> → =>) ; symbole tapé en début de ligne = changement de type ; collage de plusieurs lignes lu comme du Lonelog ; boutons ▲ ▼ ↵ ＋ ✕ sur la ligne active.
+- **Export** : Markdown numérique (YAML, `# titre`, `## Session`, `### S1 *contexte*`, notation dans des clôtures de code, lignes `Scènes : S1-S3` calculées) ou carnet analogique (`=== Session 1 ===`, `[Date]`…, aucune clôture). **Import** des deux formats ; une ligne non reconnue devient de la narration, rien n'est jeté. Écrire, relire, réécrire redonne le même texte (testé).
+- Code : `src/lonelog/` (logique pure : `model.ts`, `numbering.ts`, `flow.ts`, `format.ts`, `parse.ts`, `sanitize.ts`, `neuf.ts`, 21 tests), `src/state/lonelog.ts`, `src/screens/lonelog.ts`, `src/styles/lonelog.css`.
+- Pas encore : tirage de dés intégré aux lignes `d:`, tables d'oracle de l'archive, recherche dans un carnet, résumé des balises (liste des PNJ / lieux), add-ons Lonelog (combat, donjon, ressources), session sans date.
 
 ## Carte : globe terrestre (0.27.0)
 **Biome, saison, heure (0.42.0)** : `src/globe/epoque.ts` déduit le climat de la seule latitude (polaire, taïga, tempéré, méditerranéen, subtropical, tropical : modèle simple, aucun désert reconnu), la température au niveau de la mer (27 − 0,0074 × lat² plus ou moins 0,16 × lat selon la saison), la limite des neiges (0 °C, baisse de 6,5 °C par 1 000 m), la saison et le moment de la journée. Effets : palette du sol par climat (`appliquerBiome` dans `sol.ts`) ; arbres selon le climat (conifères, feuillus, palmiers : `propsMesh.ts`, choix dans `majObjets`) ; feuillus nus l'hiver, roux à l'automne ; conifères enneigés et sol blanc au-dessus de la limite des neiges (shader du sol, altitude lue dans le relief) ; lumière (soleil, crépuscule, clair de lune) selon la date et l'heure. Le texte sous la carte donne par exemple « tempéré · été · matin ».

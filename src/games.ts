@@ -12,6 +12,7 @@ export interface Game {
 export const GAMES: Game[] = [
   { id: 'tor', name: "L'Anneau Unique", hue: 38, screens: ['roller', 'characters', 'oracles'], home: 'roller' }, // The One Ring : or patiné
   { id: 'godhorizon', name: 'GodHorizon', hue: 215, screens: ['fiche', 'carte', 'archive'], home: 'fiche' }, // jeu de rôle générique (BRP) : thème gris neutre
+  { id: 'lonelog', name: 'Lonelog', hue: 152, screens: ['lonelog'], home: 'lonelog' }, // carnets d'histoires en notation Lonelog : vert profond
 ];
 
 // Le jeu auquel appartient un écran (le premier jeu si l'écran est inconnu).

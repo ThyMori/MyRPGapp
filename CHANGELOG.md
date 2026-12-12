@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.43.0 — 2026-12-12
+- Lonelog : carnets d'histoires (boîte de texte ligne par ligne, type de ligne choisi dans la marge, export Markdown et carnet papier, import)
+
 ## 0.42.0 — 2026-12-12
 - Globe : biome, saison et heure (palette, arbres, neige, lumière)
 

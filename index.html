@@ -77,6 +77,10 @@
             <li><button class="nav-item" type="button" data-screen="carte">Carte</button></li>
             <li><button class="nav-item" type="button" data-screen="archive">Archive</button></li>
           </ul>
+          <button class="nav-game" type="button" data-game="lonelog" style="--pastille: hsl(152 42% 58%)">Lonelog</button>
+          <ul class="nav-list" data-game-list="lonelog">
+            <li><button class="nav-item" type="button" data-screen="lonelog">Carnets</button></li>
+          </ul>
         </nav>
         <!-- Pied du tiroir : toujours visible -->
         <div class="sidebar-foot">
@@ -272,6 +276,36 @@
             </div>
           </section>
 
+          <!-- ÉCRAN : Carnets Lonelog (écrire ses histoires de jeu de rôle solo) -->
+          <section class="screen" id="screen-lonelog" data-screen="lonelog" aria-label="Carnets Lonelog" hidden>
+            <!-- Vue liste -->
+            <div class="arch-list-view" id="ll-list-view">
+              <div class="arch-scroll">
+                <ul class="ll-liste" id="ll-list"></ul>
+                <div class="empty-state" id="ll-empty" hidden>
+                  <h3>Aucun carnet</h3>
+                  <p>Un carnet = une histoire. Tu l'écris ligne par ligne, avec les notations du Lonelog ; tout est gardé sur cet appareil.</p>
+                  <p style="margin-top: 14px"><button class="btn btn-primary" type="button" id="btn-ll-new-empty">Nouveau carnet</button></p>
+                </div>
+              </div>
+              <div class="actionbar ll-actionbar">
+                <button class="btn" type="button" id="btn-ll-import">Importer un fichier</button>
+                <button class="btn btn-primary" type="button" id="btn-ll-new">Nouveau carnet</button>
+              </div>
+              <input type="file" id="ll-file" accept=".md,.txt,.markdown,text/plain,text/markdown" hidden />
+            </div>
+            <!-- Vue éditeur : un carnet -->
+            <div class="arch-reader" id="ll-editor" hidden>
+              <div class="arch-bar ll-bar">
+                <button class="btn" type="button" id="btn-ll-back">← Liste</button>
+                <button class="btn" type="button" id="btn-ll-fiche">Fiche</button>
+                <button class="btn" type="button" id="btn-ll-export">Exporter</button>
+                <span class="char-saved ll-saved" id="ll-saved">Enregistré sur l'appareil</span>
+              </div>
+              <div class="arch-scroll ll-scroll" id="ll-page"></div>
+            </div>
+          </section>
+
           <!-- ÉCRAN : Oracles (à venir) -->
           <section class="screen" id="screen-oracles" data-screen="oracles" aria-label="Oracles" hidden>
             <div class="empty-state">
@@ -323,6 +357,11 @@
         <p>Le bouton ☰ ouvre le menu, comme un glissement du doigt vers la droite <strong>depuis le bord gauche de l'écran</strong> (ailleurs, le glissement ne fait rien, pour ne pas ouvrir le menu en naviguant sur la carte). Le bouton <strong>Retour</strong> du téléphone ferme d'abord ce qui est ouvert, puis revient au lanceur ; il faut appuyer deux fois pour quitter l'app.</p>
         <h3>8. Installer et dépanner</h3>
         <p>La roue crantée du menu propose <strong>Installer l'app</strong>, <strong>Chercher une mise à jour</strong> et <strong>Réinitialiser et recharger</strong> si quelque chose se bloque. Le zoom à deux doigts et le rechargement en tirant vers le bas sont désactivés ; la double flèche ⇄ en haut du menu latéral force un rechargement. Tes jets et tes réglages sont gardés sur cet appareil.</p>
+        <h3>9. Carnets Lonelog</h3>
+        <p>Le troisième jeu du menu, <strong>Lonelog</strong>, sert à <strong>écrire tes histoires</strong> de jeu de rôle solo avec la notation Lonelog (une façon standard de noter une partie : ce qui est tenté, ce que répond le hasard ou l'oracle, ce qui en découle). Chaque <strong>carnet</strong> est une histoire, gardée sur cet appareil et enregistrée toute seule.</p>
+        <p>Le texte s'écrit <strong>ligne par ligne</strong>. Dans la <strong>marge</strong> de chaque ligne, une liste déroulante choisit son type : <strong>Session</strong>, <strong>Scène</strong> (numérotée toute seule : S1, S2 ; flashback S2a ; montage S2.1 ; fil parallèle T1-S1), les cinq symboles de base <strong>@ Action</strong>, <strong>? Question</strong>, <strong>d: Jet</strong>, <strong>-&gt; Résultat</strong>, <strong>=&gt; Conséquence</strong>, les balises de suivi (<strong>[N:] PNJ</strong>, <strong>[L:] Lieu</strong>, <strong>[E:] Événement</strong>, <strong>[Fil:]</strong>, <strong>[PJ:]</strong>, rappel <strong>[#]</strong>), la progression (<strong>Horloge</strong>, <strong>Piste</strong>, <strong>Compteur</strong>), le hasard (<strong>tbl:</strong> table, <strong>gen:</strong> générateur), le récit (narration, dialogue, bloc narratif) et la note méta entre parenthèses. Le symbole et les crochets s'affichent devant ton texte : tu n'écris que le contenu.</p>
+        <p><strong>Entrée</strong> crée la ligne suivante, avec le type qui suit naturellement (@ puis d: puis -&gt; puis =&gt;) ; <strong>Maj + Entrée</strong> fait un saut de ligne dans la ligne (pour les tables, générateurs et blocs, c'est Entrée qui saute et <strong>Ctrl + Entrée</strong> qui crée la ligne). Retour arrière sur une ligne vide la supprime ; les flèches haut et bas passent d'une ligne à l'autre. Taper <strong>@ </strong>, <strong>? </strong>, <strong>d: </strong>, <strong>-&gt; </strong>, <strong>=&gt; </strong>, <strong>tbl: </strong> ou <strong>gen: </strong> au début d'une ligne en change le type. Quand tu es dans une ligne, des boutons ▲ ▼ (déplacer), ↵ (saut de ligne), ＋ (ligne dessous) et ✕ (supprimer) apparaissent ; les pastilles sous le texte ajoutent une scène, une action, une question… à la fin. Coller un texte de plusieurs lignes le lit comme du Lonelog.</p>
+        <p>Le bouton <strong>Fiche</strong> remplit l'en-tête de campagne (règles, genre, joueur, personnages, thèmes, ton…). <strong>Exporter</strong> donne le texte en <strong>Markdown</strong> (en-tête YAML, titres, notation dans des blocs de code) ou en <strong>carnet papier</strong> (texte nu à recopier à la main), à copier ou à télécharger. <strong>Importer un fichier</strong> (dans la liste) lit un journal Lonelog existant, dans l'un ou l'autre format. Notation Lonelog © Roberto Bisceglie, licence CC BY-SA 4.0 ; traduction française d'Eilir Mistwind.</p>
       </div>
       <div class="dialog-foot"><button class="btn btn-primary" type="button" data-close>Fermer</button></div>
     </dialog>
@@ -336,6 +375,49 @@
       <div class="dialog-foot">
         <button class="btn btn-primary" type="button" id="btn-delete-char-ok">Supprimer</button>
         <button class="btn" type="button" data-close>Garder</button>
+      </div>
+    </dialog>
+
+    <!-- Fenêtre : confirmer la suppression d'un carnet Lonelog -->
+    <dialog id="dialog-ll-delete" aria-labelledby="ll-delete-title">
+      <div class="dialog-body">
+        <h2 id="ll-delete-title" tabindex="-1">Supprimer ce carnet ?</h2>
+        <p><strong id="ll-delete-name"></strong> sera effacé de cet appareil. Ce n'est pas récupérable : pense à l'exporter avant.</p>
+      </div>
+      <div class="dialog-foot">
+        <button class="btn btn-primary" type="button" id="btn-ll-delete-ok">Supprimer</button>
+        <button class="btn" type="button" data-close>Garder</button>
+      </div>
+    </dialog>
+
+    <!-- Fenêtre : fiche de campagne d'un carnet Lonelog (remplie par le code) -->
+    <dialog id="dialog-ll-fiche" aria-labelledby="ll-fiche-title">
+      <div class="dialog-body">
+        <h2 id="ll-fiche-title" tabindex="-1">Fiche du carnet</h2>
+        <p class="info-note">L'en-tête de campagne du Lonelog. Tout est facultatif ; ce qui est rempli ouvre le fichier exporté.</p>
+        <div class="ll-fiche" id="ll-fiche-champs"></div>
+      </div>
+      <div class="dialog-foot"><button class="btn btn-primary" type="button" data-close>Fermer</button></div>
+    </dialog>
+
+    <!-- Fenêtre : export d'un carnet Lonelog -->
+    <dialog id="dialog-ll-export" aria-labelledby="ll-export-title">
+      <div class="dialog-body">
+        <h2 id="ll-export-title" tabindex="-1">Exporter le carnet</h2>
+        <fieldset class="seg-wrap">
+          <legend class="row-label">Format</legend>
+          <div class="seg">
+            <label class="seg-item"><input type="radio" name="ll-format" value="numerique" checked /><span>Markdown</span></label>
+            <label class="seg-item"><input type="radio" name="ll-format" value="analogique" /><span>Carnet papier</span></label>
+          </div>
+        </fieldset>
+        <p class="info-note" id="ll-export-aide"></p>
+        <textarea class="ll-export-texte" id="ll-export-texte" readonly rows="12" aria-label="Texte exporté"></textarea>
+      </div>
+      <div class="dialog-foot">
+        <button class="btn btn-primary" type="button" id="btn-ll-copy">Copier</button>
+        <button class="btn" type="button" id="btn-ll-download">Télécharger</button>
+        <button class="btn" type="button" data-close>Fermer</button>
       </div>
     </dialog>
 
