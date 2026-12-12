@@ -52,6 +52,7 @@ Fixe l'adresse AVANT d'installer l'app sur des téléphones.
 | 0.27.2 | Globe : pendant le geste, une vraie sphère 3D texturée tourne sur la carte graphique (fluide) ; le dessin net des frontières revient au repos. |
 | 0.27.3 | Le glissement vers la droite qui ouvre le menu latéral ne marche plus que depuis le bord gauche de l'écran (plus d'ouverture involontaire en naviguant sur la carte). |
 | 0.27.4 | Plus de zoom de la page (pincement, double-toucher) ni de rechargement en tirant vers le bas ; bouton ⇄ en haut du menu latéral pour forcer un rechargement. |
+| 0.37.2 | Globe : correction, le plafond interne de zoom (2 000×) bloquait à environ 7 km ; il est relevé pour que 3 cases tiennent bien dans la largeur de l'écran. |
 | 0.37.1 | Globe : zoom maximum porté à 3 km de large (3 cases sur la largeur de l'écran). |
 | 0.37.0 | Globe : chaque hexagone résume en pictogrammes (moyenne des couleurs de la tuile OpenStreetMap lue, jamais affichée) ; le fond de rues de 0.36.0 est retiré, le satellite reste. |
 | 0.36.0 | Globe : zoom maximum = 7 km de large (7 cases). Au-delà du niveau 12 du satellite, la carte de rues OpenStreetMap (tuiles `tile.openstreetmap.org`, © contributeurs d'OpenStreetMap, ODbL) prend le relais ; repli sur le satellite si elle est injoignable. |

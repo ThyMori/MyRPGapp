@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.37.2 — 2026-12-12
+- Globe : le plafond de zoom empêchait d'atteindre 3 cases par écran
+
 ## 0.37.1 — 2026-12-12
 - Globe : zoom maximum = 3 cases sur la largeur de l'écran
 

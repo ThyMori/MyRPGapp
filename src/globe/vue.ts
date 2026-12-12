@@ -1,7 +1,7 @@
 // Logique pure du globe (sans DOM ni réseau) : zoom, rotation par le geste, conversions.
 
 export const ZOOM_MIN = 1; // globe entier
-export const ZOOM_MAX = 2000; // plafond absolu du zoom (le vrai dernier niveau dépend de l'écran : voir zoomMaxPour)
+export const ZOOM_MAX = 20000; // plafond absolu du zoom (le vrai dernier niveau dépend de l'écran : voir zoomMaxPour)
 export const LARGEUR_MIN_KM = 3; // dernier niveau : la largeur de l'écran représente 3 km, soit 3 cases
 
 // Zoom maximal pour que la largeur de l'écran fasse LARGEUR_MIN_KM (logique pure, sans DOM).

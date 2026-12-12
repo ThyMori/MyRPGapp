@@ -16,7 +16,7 @@ describe('globe', () => {
   });
   it('limite le zoom', () => {
     expect(zoomer(base, 0.1).zoom).toBe(ZOOM_MIN); // pas plus loin que le globe entier
-    expect(zoomer(base, 100000).zoom).toBe(ZOOM_MAX); // pas plus près qu'un pays
+    expect(zoomer(base, 1000000).zoom).toBe(ZOOM_MAX); // pas plus près qu'un pays
     expect(zoomer(base, 1000, 300).zoom).toBe(300); // limite propre à l'écran
   });
   it('tourne dans le bon sens et plus lentement quand on zoome', () => {
@@ -47,7 +47,7 @@ describe('globe', () => {
     expect(v?.lon).toBeCloseTo(2.3); // longitude
     expect(v?.lat).toBe(48.8); // latitude
     expect(v?.zoom).toBe(12); // zoom
-    const b = lireVue('{"lon":200,"lat":99,"zoom":99999}'); // hors bornes
+    const b = lireVue('{"lon":200,"lat":99,"zoom":9999999}'); // hors bornes
     expect(b?.lon).toBeCloseTo(-160); // longitude ramenée
     expect(b?.lat).toBe(85); // latitude bornée
     expect(b?.zoom).toBe(ZOOM_MAX); // zoom borné
