@@ -14,10 +14,12 @@ import { carresVisibles, echelle, placerEtiquettes, seuilLocalites, seuilPopulat
 import { LARGEUR_HEXAS_KM, hexasVisibles, sommetsHexa } from '../globe/hexa'; // cases à 1 km de centre à centre
 import { genererProps, type Prop } from '../globe/props'; // objets posés sur le sol
 import { creerObjets } from '../globe/propsMesh'; // modèles 3D des objets
+import { VueInclinee } from '../globe/inclinee'; // vue inclinée en perspective
+import { SOURCE_RELIEF, fenetreRelief, poserTuileRelief, type GrilleRelief } from '../globe/relief'; // relief réel
 import { styliser } from '../globe/sol'; // sol redessiné
 import { distanceKm, longueurKm, texteDistance, type Point } from '../globe/mesure'; // outil de mesure
 import { construireMaillage, pointEcran, rhoMax } from '../globe/maillage'; // maillage du globe vu de face
-import { FENETRE, TAILLE_TUILE, colonne, ligne, fenetre as fenetreTuiles, niveauTuiles, SOURCES, SOURCE_DONNEES, SOURCE_SOL, NIVEAU_DONNEES, type Fenetre } from '../globe/tuiles'; // tuiles satellite
+import { FENETRE, TAILLE_TUILE, colonne, ligne, fenetre as fenetreTuiles, niveauTuiles, NIVEAU_MIN, SOURCES, SOURCE_DONNEES, SOURCE_SOL, NIVEAU_DONNEES, type Fenetre } from '../globe/tuiles'; // tuiles satellite
 import { choisirCarte, comparer, corriger, decalerMois, enTexte, grilleMois, maintenant, type Instant } from '../globe/date'; // date du monde
 import { openDialog, closeTopDialog } from '../ui/dialogs'; // fenêtres
 
@@ -44,6 +46,10 @@ const imagesTuiles = new Map<string, HTMLImageElement>(); // tuiles déjà deman
 let fenetreCourante: Fenetre | null = null; // fenêtre de tuiles montrée
 let source = 0; // numéro de la source de tuiles satellite utilisée (SOURCES)
 let modeSol = false; // de près, le sol est redessiné d'après OpenStreetMap (sinon image satellite)
+let vueInc: VueInclinee | null = null; // vue inclinée du sol (créée avec la 3D)
+let inclineeActive = false; // la vue inclinée est celle qui est dessinée en ce moment
+let relief: GrilleRelief | null = null; // altitudes de la zone
+let versionRelief = 0; // change à chaque tuile de relief reçue
 let modeSolEchec = false; // OpenStreetMap injoignable : on reste sur le satellite
 
 // Source de tuiles en cours.
@@ -185,8 +191,9 @@ function dessiner(): void {
   if (!g || w === 0) return; // rien à faire
   g.setTransform(dpr, 0, 0, dpr, 0, 0); // coordonnées CSS
   g.clearRect(0, 0, w, h); // efface
-  const proj = projection(); // projection
-  const chemin = geoPath(proj, g); // tracé sur le canevas
+  const projGlobe = projection(); // projection du globe
+  const proj = inclineeActive && vueInc ? ((p: [number, number]) => vueInc!.projeter(p[0], p[1])) as typeof projGlobe : projGlobe; // en vue inclinée : la caméra du sol
+  const chemin = inclineeActive ? ((() => null) as unknown as ReturnType<typeof geoPath>) : geoPath(projGlobe, g); // tracé sur le canevas (inutile en vue inclinée)
   const texte = couleur('--text', '#e8e8e8'); // couleur du texte
   // Fond (seulement sans 3D : sinon la photo du globe est dessous).
   if (!gl || repli) {
@@ -248,7 +255,7 @@ function dessiner(): void {
     g.stroke();
   }
   // Point bleu : position réelle (seulement sur la face visible).
-  if (position && (!gl || repli)) {
+  if (position && (!gl || repli || inclineeActive)) {
     const pt = proj([position.lon, position.lat]);
     const visible = angleDuCentre(position) < 90;
     if (pt && visible) {
@@ -331,14 +338,16 @@ function dessiner(): void {
   byId('globe-attrib').textContent = !carteHistorique && largeurKm <= LARGEUR_HEXAS_KM ? ' · Carte : © contributeurs d’OpenStreetMap.' : ''; // attribution
   if (!carteHistorique && largeurKm <= LARGEUR_HEXAS_KM) {
     const hauteurKm = (h * 6371) / rayon(); // hauteur de l'écran en km
-    if (!enGeste && (rayon() * 0.5774) / 6371 >= 12) demanderDonnees(largeurKm, hauteurKm); // tuiles de données de la zone visible (seulement si les cases sont assez grandes)
-    const cases = hexasVisibles(vue.lon, vue.lat, largeurKm / 2, hauteurKm / 2); // cases visibles
+    if (!enGeste && (rayon() * 0.5774) / 6371 >= 12) demanderDonnees(largeurKm * 1.5, hauteurKm * 1.7); // tuiles de données de la zone visible (seulement si les cases sont assez grandes)
+    // En vue inclinée, le sol visible est plus large et plus profond que l'écran vu de dessus (surtout vers le nord).
+    const cases = inclineeActive ? hexasVisibles(vue.lon, vue.lat + (0.9 * hauteurKm) / 111.195, largeurKm * 1.5, hauteurKm * 1.7) : hexasVisibles(vue.lon, vue.lat, largeurKm / 2, hauteurKm / 2); // cases visibles
     g.lineWidth = 1; // trait fin
     g.strokeStyle = 'rgba(255,255,255,0.55)'; // blanc translucide
     g.beginPath();
-    for (const hx of cases) {
+    for (const hx of inclineeActive ? [] : cases) { // en vue inclinée, les contours sont dessinés en 3D (cachés derrière les reliefs)
       const pts = sommetsHexa(hx).map((s) => proj(s)); // sommets à l'écran
       if (pts.some((p) => !p)) continue; // case hors du globe
+      if (inclineeActive && pts.every((p) => p![0] < -40 || p![0] > w + 40 || p![1] < -40 || p![1] > h + 40)) continue; // case hors de l'écran
       pts.forEach((p, i) => (i === 0 ? g.moveTo(p![0], p![1]) : g.lineTo(p![0], p![1]))); // contour
       g.closePath();
     }
@@ -351,7 +360,16 @@ function dessiner(): void {
     g.setLineDash([8, 5]); // pointillés
     for (let i = 1; i < mesurePoints.length; i++) {
       g.beginPath();
-      chemin({ type: 'LineString', coordinates: [[mesurePoints[i - 1].lon, mesurePoints[i - 1].lat], [mesurePoints[i].lon, mesurePoints[i].lat]] }); // segment
+      if (inclineeActive) {
+        // Vue inclinée : le segment est découpé en petits pas qui suivent le relief.
+        for (let s = 0; s <= 24; s++) {
+          const f = s / 24; // avancement sur le segment
+          const pp = proj([mesurePoints[i - 1].lon + (mesurePoints[i].lon - mesurePoints[i - 1].lon) * f, mesurePoints[i - 1].lat + (mesurePoints[i].lat - mesurePoints[i - 1].lat) * f]); // point à l'écran
+          if (pp) (s === 0 ? g.moveTo(pp[0], pp[1]) : g.lineTo(pp[0], pp[1])); // trace
+        }
+      } else {
+        chemin({ type: 'LineString', coordinates: [[mesurePoints[i - 1].lon, mesurePoints[i - 1].lat], [mesurePoints[i].lon, mesurePoints[i].lat]] }); // segment
+      }
       g.stroke();
     }
     g.setLineDash([]); // trait plein pour les points
@@ -437,6 +455,7 @@ function dessiner(): void {
 
 // Distance angulaire (degrés) entre un point et le centre de la vue.
 function angleDuCentre(p: { lon: number; lat: number }): number {
+  if (inclineeActive) return 0; // vue inclinée : tout est du bon côté
   const r = Math.PI / 180; // degrés → radians
   const c = Math.sin(vue.lat * r) * Math.sin(p.lat * r) + Math.cos(vue.lat * r) * Math.cos(p.lat * r) * Math.cos((p.lon - vue.lon) * r); // cosinus de l'angle
   return Math.acos(Math.min(1, Math.max(-1, c))) / r; // angle en degrés
@@ -521,7 +540,9 @@ function creerGL(): void {
     points.visible = false; // caché tant qu'on ne connaît pas la position
     maille.renderOrder = 0;
     const objets = creerObjets(6000); // arbres, maisons… en 3D
-    scene.add(maille, points, objets.groupe);
+    vueInc = new VueInclinee(mosaique.tex); // vue inclinée du sol
+    vueInc.scene.add(objets.groupe);
+    scene.add(maille, points);
     gl = { rend, scene, cam, maille, points, matiere, objets };
     chargerPhoto(); // texture du globe
   } catch {
@@ -659,6 +680,35 @@ function demanderDonnees(largeurKm: number, hauteurKm: number): void {
   pomperDonnees(); // démarre
 }
 
+// Charge le relief (tuiles d'altitude Terrarium) autour du centre : 3 × 3 tuiles, niveau adapté au zoom.
+function majRelief(zMosaique: number): void {
+  const z = Math.max(7, Math.min(13, zMosaique - 2)); // niveau du relief
+  const garde = relief && relief.z === z && (() => { // le centre est-il encore dans la tuile centrale de la grille ?
+    const cx = colonne(vue.lon, z); const cy = ligne(vue.lat, z);
+    return cx >= relief!.x0 + 1 && cx < relief!.x0 + relief!.n - 1 && cy >= relief!.y0 + 1 && cy < relief!.y0 + relief!.n - 1;
+  })();
+  if (garde) return; // grille encore bonne
+  const g = fenetreRelief(vue.lon, vue.lat, z, 3); // nouvelle grille
+  relief = g; // adopte (les altitudes arrivent ensuite)
+  versionRelief++;
+  for (let j = 0; j < g.n; j++) for (let i = 0; i < g.n; i++) {
+    const x = g.x0 + i; const y = g.y0 + j; // tuile
+    const img = new Image(); // téléchargement
+    img.crossOrigin = 'anonymous'; // pour lire les pixels
+    img.onload = () => {
+      if (relief !== g) return; // grille périmée
+      const c = document.createElement('canvas'); // lecture
+      c.width = 256; c.height = 256;
+      const cx = c.getContext('2d', { willReadFrequently: true })!;
+      cx.drawImage(img, 0, 0);
+      try { poserTuileRelief(g, x, y, cx.getImageData(0, 0, 256, 256).data); } catch { return; } // lecture refusée : relief plat
+      versionRelief++; // le maillage doit être refait
+      demander();
+    };
+    img.src = SOURCE_RELIEF(z, x, y); // télécharge
+  }
+}
+
 // Choisit les tuiles satellite de la zone visée (au repos, de près) et les charge.
 function majTuiles(): void {
   if (!gl || repli) return; // pas de 3D, ou matière simple
@@ -672,7 +722,8 @@ function majTuiles(): void {
   const sol = !modeSolEchec && !carteHistorique && (canvas.clientWidth * 6371) / rayon() <= LARGEUR_HEXAS_KM; // assez près : sol redessiné
   const change = sol !== modeSol; // changement de source ?
   modeSol = sol; // adopte
-  const z = niveauTuiles(rayon(), vue.lat, sourceActive().niveauMax); // niveau voulu
+  const z = Math.max(NIVEAU_MIN, niveauTuiles(rayon(), vue.lat, sourceActive().niveauMax) - (modeSol ? 1 : 0)); // niveau voulu (un cran de moins en vue inclinée : la mosaïque couvre plus large)
+  if (modeSol) majRelief(z); // relief de la zone
   const cur = fenetreCourante; // fenêtre en place
   if (!change && cur && cur.z === z && gardeFenetre(cur)) return; // le centre est encore bien à l'intérieur : on ne change rien
   const f = fenetreTuiles(vue.lon, vue.lat, z); // nouvelle fenêtre
@@ -688,7 +739,10 @@ function majTuiles(): void {
   fenetreCourante = f; // adopte la fenêtre
   tuilesPosees = 0; // aucune tuile posée dans la nouvelle
   tuilesEchec = 0; // aucun échec
-  mosaique.canvas.getContext('2d')!.clearRect(0, 0, mosaique.canvas.width, mosaique.canvas.height); // mosaïque neuve
+  const mc = mosaique.canvas.getContext('2d')!; // mosaïque neuve
+  mc.clearRect(0, 0, mosaique.canvas.width, mosaique.canvas.height);
+  if (modeSol) { mc.fillStyle = '#a8a270'; mc.fillRect(0, 0, mosaique.canvas.width, mosaique.canvas.height); } // en attendant les tuiles : couleur de terre
+  mosaique.tex.needsUpdate = true; // la carte graphique reprend la mosaïque
   (u.uBornes.value as THREE.Vector4).set(f.lonMin, f.lonMax, f.yMin, f.yMax); // limites pour le shader
   u.uActif.value = 1; // active
   for (const { x, y } of f.tuiles) {
@@ -722,13 +776,16 @@ function verifierRendu(w: number, h: number): void {
   if (vide && !repli) replier('rendu 3D vide (pixel du centre noir)'); // la 3D complète ne donne rien : photo simple
 }
 
-// Place les objets 3D (arbres, maisons…) des tuiles lues, seulement quand les cases sont assez grandes pour qu'on les distingue.
-function majObjets(w: number, h: number, R: number): void {
-  if (!gl) return;
+// Place les objets 3D (arbres, maisons…) des tuiles lues sur le relief, quand les cases sont assez grandes pour qu'on les distingue.
+function majObjets(w: number, _h: number, R: number): void {
+  if (!gl || !vueInc) return;
   const { groupe, meshes } = gl.objets; // objets 3D
   const rayonHexa = (R * 0.5774) / 6371; // rayon d'une case en pixels
-  if (modeSol === false || rayonHexa < 12 || propsTuiles.size === 0) { groupe.visible = false; return; } // trop loin : rien
-  const echelle = rayonHexa * 0.3; // hauteur d'un arbre en pixels
+  if (rayonHexa < 12 || propsTuiles.size === 0) { groupe.visible = false; return; } // trop loin : rien
+  const largeurM = (w * 6371000) / R; // largeur de l'écran en mètres
+  const portee = largeurM * 1.6; // distance maximale du centre
+  const centre = vueInc.local(vue.lon, vue.lat); // centre de la vue
+  const echelle = 0.13 * 577; // hauteur d'un arbre en mètres (accentuée pour qu'on la voie)
   const compte = meshes.map(() => 0); // objets posés par sorte
   const m = new THREE.Matrix4(); // matrice d'un objet
   const q = new THREE.Quaternion(); // rotation
@@ -739,10 +796,10 @@ function majObjets(w: number, h: number, R: number): void {
     for (const p of liste) {
       const k = p.objet; // sorte d'objet
       if (compte[k] >= 6000) continue; // plafond d'instances atteint
-      const pt = pointEcran(p.lon, p.lat, vue.lon, vue.lat, R); // position à l'écran (null si face cachée)
-      if (!pt || Math.abs(pt.x) > w / 2 + 40 || Math.abs(pt.y) > h / 2 + 40) continue; // hors de l'écran
+      const l = vueInc.local(p.lon, p.lat); // position locale
+      if (Math.abs(l.x - centre.x) > portee || Math.abs(l.y - centre.y) > portee * 1.6) continue; // trop loin
       q.setFromAxisAngle(axe, p.angle); // tourne l'objet
-      pos.set(pt.x, pt.y, 0); // sur le sol
+      pos.set(l.x, l.y, vueInc.hauteur(p.lon, p.lat)); // posé sur le relief
       const s = echelle * p.taille; // taille de cet objet
       sc.set(s, s, s);
       m.compose(pos, q, sc);
@@ -762,6 +819,17 @@ function dessinerGL(): void {
   const R = rayon(); // rayon à l'écran
   gl.rend.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); // netteté
   gl.rend.setSize(w, h, false); // taille
+  // Vue inclinée du sol (de près, quand la mosaïque du sol est là).
+  inclineeActive = false;
+  if (modeSol && vueInc && fenetreCourante && gl.matiere.uniforms.uActif.value === 1) {
+    const b = gl.matiere.uniforms.uBornes.value as THREE.Vector4; // limites de la mosaïque
+    vueInc.placer(vue.lon, vue.lat, (w * 6371000) / R, w, h, relief, versionRelief, { lonMin: b.x, lonMax: b.y, yMin: b.z, yMax: b.w }); // maillage et caméra
+    majObjets(w, h, R); // arbres, maisons… posés sur le relief
+    gl.rend.render(vueInc.scene, vueInc.camera); // dessine
+    inclineeActive = true;
+    return;
+  }
+  gl.objets.groupe.visible = false; // objets seulement en vue inclinée
   gl.cam.left = -w / 2; gl.cam.right = w / 2; gl.cam.top = h / 2; gl.cam.bottom = -h / 2; // cadre en pixels
   gl.cam.updateProjectionMatrix();
   const dpr = gl.rend.getPixelRatio(); // pixels de l'écran par pixel CSS
@@ -775,7 +843,6 @@ function dessinerGL(): void {
   const pt = position ? pointEcran(position.lon, position.lat, vue.lon, vue.lat, R) : null; // point bleu à l'écran
   gl.points.visible = pt !== null; // caché s'il est derrière le globe
   if (pt) gl.points.position.set(pt.x, pt.y, 1); // place le point
-  majObjets(w, h, R); // arbres, maisons… posés sur le sol
   gl.rend.render(gl.scene, gl.cam); // dessine
   verifierRendu(w, h); // contrôle que quelque chose est bien dessiné
 }
@@ -1068,7 +1135,7 @@ function brancherGestes(): void {
     pointeurs.set(e.pointerId, apres); // met à jour
     if (pointeurs.size === 1) {
       geste(); // dessin léger
-      vue = tourner(vue, apres.x - avant.x, apres.y - avant.y, rayon()); // tourne
+      vue = tourner(vue, apres.x - avant.x, (apres.y - avant.y) * (inclineeActive ? 1.4 : 1), rayon()); // tourne (en vue inclinée, un pixel vertical vaut plus de terrain)
     } else if (pointeurs.size === 2) {
       const [a, b] = [...pointeurs.values()]; // les deux doigts
       const d = Math.hypot(a.x - b.x, a.y - b.y); // nouvelle distance

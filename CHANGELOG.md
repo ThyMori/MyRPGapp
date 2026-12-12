@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.39.0 — 2026-12-12
+- Globe : vue inclinée en perspective avec relief réel, sol adouci, cases posées sur le relief
+
 ## 0.38.0 — 2026-12-12
 - Globe : sol redessiné d'après OpenStreetMap (routes et cours d'eau à leur place) et objets 3D (arbres, maisons, rochers) à la place des pictogrammes
 

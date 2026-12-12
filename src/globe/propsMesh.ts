@@ -63,14 +63,6 @@ export function creerObjets(capacite: number): { groupe: THREE.Group; meshes: TH
     groupe.add(mesh);
     return mesh;
   });
-  const soleil = new THREE.DirectionalLight(0xffffff, 1.5); // lumière directe
-  soleil.position.set(-0.4, 0.6, 1);
-  groupe.add(soleil, new THREE.AmbientLight(0xffffff, 1.1)); // lumière ambiante
-  // Inclinaison de la vue : la hauteur des objets (z) décale leur image vers le haut de l'écran.
-  const incline = new THREE.Matrix4().set(1, 0, 0, 0, 0, 1, 0.8, 0, 0, 0, 1, 0, 0, 0, 0, 1); // y' = y + 0,8 z
-  groupe.matrixAutoUpdate = false;
-  groupe.matrix.copy(incline);
-  groupe.matrixWorldNeedsUpdate = true;
   groupe.visible = false; // caché jusqu'à ce qu'il y ait de quoi montrer
   return { groupe, meshes };
 }

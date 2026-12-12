@@ -61,7 +61,24 @@ export function classesTuile(pixels: Uint8ClampedArray): Int8Array {
   return cls;
 }
 
-// Pixels RGBA du sol redessiné d'une tuile.
+// Adoucit une image RGBA 256 × 256 (moyenne pondérée 1-2-1 en largeur puis en hauteur) : les bords deviennent fondus, comme peints.
+export function adoucir(px: Uint8ClampedArray): Uint8ClampedArray {
+  const n = 256; // côté
+  const tmp = new Float32Array(n * n * 3); // résultat de la première passe
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const xm = Math.max(0, x - 1); const xp = Math.min(n - 1, x + 1); // voisins de gauche et de droite
+    for (let c = 0; c < 3; c++) tmp[(y * n + x) * 3 + c] = (px[(y * n + xm) * 4 + c] + 2 * px[(y * n + x) * 4 + c] + px[(y * n + xp) * 4 + c]) / 4; // passe horizontale
+  }
+  const sortie = new Uint8ClampedArray(n * n * 4); // image adoucie
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const ym = Math.max(0, y - 1); const yp = Math.min(n - 1, y + 1); // voisins du haut et du bas
+    for (let c = 0; c < 3; c++) sortie[(y * n + x) * 4 + c] = (tmp[(ym * n + x) * 3 + c] + 2 * tmp[(y * n + x) * 3 + c] + tmp[(yp * n + x) * 3 + c]) / 4; // passe verticale
+    sortie[(y * n + x) * 4 + 3] = 255; // opaque
+  }
+  return sortie;
+}
+
+// Pixels RGBA du sol redessiné d'une tuile (couleurs unies, bords adoucis).
 export function styliser(pixels: Uint8ClampedArray): Uint8ClampedArray {
   const cls = classesTuile(pixels); // classes
   const sortie = new Uint8ClampedArray(256 * 256 * 4); // image redessinée
@@ -69,5 +86,5 @@ export function styliser(pixels: Uint8ClampedArray): Uint8ClampedArray {
     const c = COULEURS_SOL[cls[i]]; // couleur de la classe
     sortie[i * 4] = c[0]; sortie[i * 4 + 1] = c[1]; sortie[i * 4 + 2] = c[2]; sortie[i * 4 + 3] = 255; // opaque
   }
-  return sortie;
+  return adoucir(adoucir(sortie)); // deux passes : fondu plus doux
 }

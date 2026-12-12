@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'; // outils de test
-import { COULEURS_SOL, classesTuile, styliser } from './sol'; // code testé
+import { COULEURS_SOL, adoucir, classesTuile, styliser } from './sol'; // code testé
 import { CLASSES } from './terrainHexa'; // types de sol
 
 // Tuile d'une couleur, avec une bande d'une autre couleur.
@@ -27,6 +27,14 @@ describe('sol redessiné', () => {
     const s = styliser(tuile([173, 209, 158])); // forêt
     expect([s[0], s[1], s[2]]).toEqual(COULEURS_SOL[CLASSES.indexOf('foret')]);
     expect(s[3]).toBe(255);
+  });
+  it('l\'adoucissement fond les bords sans changer une zone unie', () => {
+    const p = new Uint8ClampedArray(256 * 256 * 4).fill(255); // blanc
+    for (let y = 0; y < 256; y++) for (let x = 0; x < 128; x++) { const i = (y * 256 + x) * 4; p[i] = 0; p[i + 1] = 0; p[i + 2] = 0; } // moitié gauche noire
+    const a = adoucir(p);
+    expect(a[(10 * 256 + 10) * 4]).toBe(0); // loin du bord : inchangé
+    expect(a[(10 * 256 + 127) * 4]).toBeGreaterThan(0); // au bord : fondu
+    expect(a[(10 * 256 + 127) * 4]).toBeLessThan(255);
   });
   it('une tuile sans rien de reconnu devient de la terre', () => {
     const cls = classesTuile(tuile([0, 0, 0]));
