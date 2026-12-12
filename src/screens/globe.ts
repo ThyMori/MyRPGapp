@@ -446,6 +446,20 @@ function majTuiles(): void {
   }
 }
 
+// Lit le pixel du centre juste après le rendu : s'il est noir, la 3D ne donne rien et on se replie sur la photo simple.
+function verifierRendu(w: number, h: number): void {
+  if (!gl || enGeste || w === 0 || h === 0) return; // seulement au repos, et si la zone est visible
+  const ctx = gl.rend.getContext(); // contexte WebGL
+  const dpr = gl.rend.getPixelRatio(); // rapport de pixels
+  const px = new Uint8Array(4); // pixel lu
+  ctx.readPixels(Math.floor((w / 2) * dpr), Math.floor((h / 2) * dpr), 1, 1, ctx.RGBA, ctx.UNSIGNED_BYTE, px); // centre de l'écran
+  const ext = ctx.getExtension('WEBGL_debug_renderer_info'); // nom de la carte graphique
+  const carte = ext ? String(ctx.getParameter(ext.UNMASKED_RENDERER_WEBGL)).slice(0, 40) : 'carte inconnue'; // nom court
+  byId('globe-diag').textContent = ` · 3D ${repli ? 'simple' : 'shader'} pixel ${px[0]},${px[1]},${px[2]},${px[3]} · tuiles ${tuilesPosees}/${fenetreCourante?.tuiles.length ?? 0}${tuilesEchec ? ` (échecs ${tuilesEchec})` : ''} · ${carte}`; // diagnostic
+  const vide = px[0] + px[1] + px[2] === 0 || px[3] === 0; // noir ou transparent
+  if (vide && !repli) replier('rendu 3D vide (pixel du centre noir)'); // la 3D complète ne donne rien : photo simple
+}
+
 // Dessine la vue 3D (même cadrage que le dessin 2D).
 function dessinerGL(): void {
   if (!gl) return;
@@ -467,6 +481,7 @@ function dessinerGL(): void {
     gl.point.visible = true;
   }
   gl.rend.render(gl.scene, gl.cam); // dessine
+  verifierRendu(w, h); // contrôle que quelque chose est bien dessiné
 }
 
 // Signale un geste en cours : dessin léger, puis dessin net 150 ms après le dernier mouvement.

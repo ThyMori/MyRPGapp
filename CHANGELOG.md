@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.30.5 — 2026-12-12
+- Globe : contrôle du rendu 3D et diagnostic affiché en bas de la carte
+
 ## 0.30.4 — 2026-12-12
 - Globe : shader plus tolérant et repli sur la photo simple si la carte graphique le refuse
 
