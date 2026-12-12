@@ -1,6 +1,6 @@
 // Écran « Carte » de GodHorizon : un globe terrestre qu'on tourne au doigt ou à la souris.
 // Fond : Natural Earth via world-atlas (domaine public). Zoom maximal : un pays, avec son nom et sa frontière.
-import { geoContains, geoEquirectangular, geoGraticule10, geoOrthographic, geoPath } from 'd3-geo'; // projection et tracé
+import { geoContains, geoGraticule10, geoOrthographic, geoPath } from 'd3-geo'; // projection et tracé
 import type { GeoPermissibleObjects } from 'd3-geo'; // type des objets à tracer
 import type { Feature, FeatureCollection, MultiLineString } from 'geojson'; // formes géographiques
 import * as THREE from 'three'; // 3D (rotation fluide sur la carte graphique)
@@ -86,13 +86,15 @@ function dessiner(): void {
   const proj = projection(); // projection
   const chemin = geoPath(proj, g); // tracé sur le canevas
   const texte = couleur('--text', '#e8e8e8'); // couleur du texte
-  // Océan.
-  g.beginPath();
-  chemin({ type: 'Sphere' });
-  g.fillStyle = '#12202b';
-  g.fill();
+  // Fond (seulement sans 3D : sinon la photo du globe est dessous).
+  if (!gl) {
+    g.beginPath();
+    chemin({ type: 'Sphere' });
+    g.fillStyle = '#12202b';
+    g.fill();
+  }
   // Quadrillage (seulement au repos).
-  if (!enGeste) {
+  if (!gl && !enGeste) {
     g.beginPath();
     chemin(geoGraticule10());
     g.strokeStyle = 'rgba(255,255,255,0.07)';
@@ -102,15 +104,17 @@ function dessiner(): void {
   const terres = enGeste && paysLeger.length ? paysLeger : pays; // détail selon le geste
   const bords = enGeste && paysLeger.length ? frontieresLeger : frontieres; // idem
   // Terres.
-  g.beginPath();
-  for (const p of terres) chemin(p as GeoPermissibleObjects);
-  g.fillStyle = '#4b5a46';
-  g.fill();
+  if (!gl) {
+    g.beginPath();
+    for (const p of terres) chemin(p as GeoPermissibleObjects);
+    g.fillStyle = '#4b5a46';
+    g.fill();
+  }
   // Frontières.
   if (bords) {
     g.beginPath();
     chemin(bords);
-    g.strokeStyle = 'rgba(235,235,225,0.55)';
+    g.strokeStyle = gl ? 'rgba(255,255,255,0.6)' : 'rgba(235,235,225,0.55)';
     g.lineWidth = 0.8;
     g.stroke();
   }
@@ -124,14 +128,8 @@ function dessiner(): void {
     g.lineWidth = 2;
     g.stroke();
   }
-  // Contour du globe.
-  g.beginPath();
-  chemin({ type: 'Sphere' });
-  g.strokeStyle = 'rgba(255,255,255,0.25)';
-  g.lineWidth = 1;
-  g.stroke();
   // Point bleu : position réelle (seulement sur la face visible).
-  if (position) {
+  if (position && !gl) {
     const pt = proj([position.lon, position.lat]);
     const visible = angleDuCentre(position) < 90;
     if (pt && visible) {
@@ -167,32 +165,6 @@ function angleDuCentre(p: { lon: number; lat: number }): number {
   return Math.acos(Math.min(1, Math.max(-1, c))) / r; // angle en degrés
 }
 
-// Dessine le monde à plat (projection équirectangulaire) pour en faire la texture de la sphère 3D.
-function faireTexture(): THREE.CanvasTexture {
-  const c = document.createElement('canvas'); // toile hors écran
-  c.width = 4096; // 360° en 4096 pixels
-  c.height = 2048; // 180° en 2048 pixels
-  const g = c.getContext('2d')!; // contexte 2D
-  const chemin = geoPath(geoEquirectangular().fitSize([c.width, c.height], { type: 'Sphere' }), g); // tracé plat
-  g.fillStyle = '#12202b'; // océan
-  g.fillRect(0, 0, c.width, c.height);
-  g.beginPath();
-  for (const p of pays) chemin(p as GeoPermissibleObjects); // terres
-  g.fillStyle = '#4b5a46';
-  g.fill();
-  if (frontieres) {
-    g.beginPath();
-    chemin(frontieres); // frontières
-    g.strokeStyle = 'rgba(235,235,225,0.55)';
-    g.lineWidth = 1.6;
-    g.stroke();
-  }
-  const t = new THREE.CanvasTexture(c); // texture
-  t.colorSpace = THREE.SRGBColorSpace; // couleurs correctes
-  t.anisotropy = 4; // moins de flou en biais
-  return t;
-}
-
 // Prépare la scène 3D (sphère texturée vue de face, caméra orthographique comme la projection 2D).
 function creerGL(): void {
   try {
@@ -209,19 +181,24 @@ function creerGL(): void {
     sphere.add(point);
     scene.add(haut);
     gl = { rend, scene, cam, haut, sphere, point, matiere };
+    chargerPhoto(); // texture du globe
   } catch {
     gl = null; // pas de WebGL : on garde le dessin 2D léger
   }
 }
 
-// Met la texture à jour quand les pays détaillés sont chargés.
-function majTexture(): void {
+// Charge la photo de la Terre (basse définition, NASA Blue Marble, domaine public) comme texture du globe.
+function chargerPhoto(): void {
   if (!gl) return; // pas de 3D
-  const ancienne = gl.matiere.map; // ancienne texture
-  gl.matiere.map = faireTexture(); // nouvelle
-  gl.matiere.color.set(0xffffff); // couleurs vraies
-  gl.matiere.needsUpdate = true;
-  ancienne?.dispose(); // libère
+  const matiere = gl.matiere; // matière du globe
+  new THREE.TextureLoader().load(`${import.meta.env.BASE_URL}globe/terre-2048.jpg`, (t) => {
+    t.colorSpace = THREE.SRGBColorSpace; // couleurs correctes
+    t.anisotropy = 4; // moins de flou en biais
+    matiere.map = t; // pose la photo
+    matiere.color.set(0xffffff); // couleurs vraies
+    matiere.needsUpdate = true;
+    demander(); // redessine avec la photo
+  });
 }
 
 // Dessine la vue 3D (même cadrage que le dessin 2D).
@@ -275,9 +252,10 @@ function demander(): void {
   if (dessinPrevu) return; // déjà prévu
   dessinPrevu = true; // marque
   requestAnimationFrame(() => {
-    dessiner(); // dessin net 2D
+    dessinerGL(); // photo 3D dessous
+    dessiner(); // frontières nettes 2D dessus
     canvas.style.visibility = 'visible'; // montre le net
-    glCanvas.style.visibility = 'hidden';
+    glCanvas.style.visibility = 'visible';
   });
 }
 
@@ -311,12 +289,10 @@ async function charger(): Promise<void> {
   pays = paysLeger; // en attendant le détail
   frontieres = frontieresLeger;
   demander(); // premier dessin
-  majTexture(); // texture simplifiée tout de suite
   const donnees = (await import('world-atlas/countries-50m.json')).default as unknown as Topology; // fichier des pays
   const collection = feature(donnees, donnees.objects.countries) as unknown as FeatureCollection; // pays
   pays = collection.features as Pays[]; // liste
   frontieres = mesh(donnees, donnees.objects.countries as never, (a, b) => a !== b) as MultiLineString; // frontières communes
-  majTexture(); // texture détaillée
   info.textContent = 'Tourne le globe au doigt ou à la souris ; pince ou molette pour zoomer.'; // aide courte
   demander(); // dessine
 }

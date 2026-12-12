@@ -52,6 +52,7 @@ Fixe l'adresse AVANT d'installer l'app sur des téléphones.
 | 0.27.2 | Globe : pendant le geste, une vraie sphère 3D texturée tourne sur la carte graphique (fluide) ; le dessin net des frontières revient au repos. |
 | 0.27.3 | Le glissement vers la droite qui ouvre le menu latéral ne marche plus que depuis le bord gauche de l'écran (plus d'ouverture involontaire en naviguant sur la carte). |
 | 0.27.4 | Plus de zoom de la page (pincement, double-toucher) ni de rechargement en tirant vers le bas ; bouton ⇄ en haut du menu latéral pour forcer un rechargement. |
+| 0.28.0 | Globe : photo de la Terre en basse définition (NASA Blue Marble) sur la sphère ; les frontières nettes et le nom du pays se dessinent par-dessus au repos. |
 | 0.27.0 | GodHorizon : la carte repart d'un globe terrestre tournable (point bleu de ta position réelle, zoom maximal = un pays avec son nom et sa frontière). |
 | 0.27.1 | Globe : dessin allégé pendant le geste (fond simplifié, sans quadrillage), détail complet au repos ; environ huit fois plus rapide en mesure. |
 | 0.26.0 | GodHorizon : l'ancienne carte est retirée (gardée sur la branche `archive-carte-0.25.0`) ; l'écran Carte est vide en attendant sa reconception ; h3-js retiré. |
@@ -161,7 +162,7 @@ Le dossier `archive/` contient les règles additionnelles, objets, oracles et r�
 - Nouvelle version non visible : menu ⚙ → recharger, ou fermer et rouvrir l'app.
 
 ## Carte : globe terrestre (0.27.0)
-Première étape de la carte repensée : un globe en 3D apparente (projection orthographique, d3-geo) qu'on tourne au doigt ou à la souris, avec le point bleu de ta position réelle (géolocalisation, non enregistrée). Fond : Natural Earth via world-atlas (domaine public), noms de pays en français. Zoom maximal : un pays, avec son nom et sa frontière. Hors ligne : les données sont dans l'app. L'ancienne carte (0.25.0) reste sur la branche `archive-carte-0.25.0`. Document de départ : [docs/carte-du-monde.md](docs/carte-du-monde.md).
+Première étape de la carte repensée : un globe en 3D apparente (projection orthographique, d3-geo) qu'on tourne au doigt ou à la souris, avec le point bleu de ta position réelle (géolocalisation, non enregistrée). Photo de la Terre en basse définition (NASA Blue Marble, domaine public, `public/globe/terre-2048.jpg`, 2048×1024) ; frontières Natural Earth via world-atlas ; noms de pays en français. Zoom maximal : un pays, avec son nom et sa frontière. Hors ligne : les données sont dans l'app. L'ancienne carte (0.25.0) reste sur la branche `archive-carte-0.25.0`. Document de départ : [docs/carte-du-monde.md](docs/carte-du-monde.md).
 
 ## Feuille de route
 

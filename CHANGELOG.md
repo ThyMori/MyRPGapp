@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.28.0 — 2026-12-12
+- Globe : photo de la Terre en basse définition (NASA Blue Marble)
+
 ## 0.27.4 — 2026-12-12
 - Zoom de la page et rechargement par glissement vers le bas désactivés ; bouton ⇄ du menu pour recharger
 
