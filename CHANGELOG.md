@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.30.4 — 2026-12-12
+- Globe : shader plus tolérant et repli sur la photo simple si la carte graphique le refuse
+
 ## 0.30.3 — 2026-12-12
 - Globe : tuiles Sentinel-2 (EOX) plus fines, repli NASA, source affichée
 

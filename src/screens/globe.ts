@@ -36,6 +36,8 @@ const imagesTuiles = new Map<string, HTMLImageElement>(); // tuiles déjà deman
 let fenetreCourante: Fenetre | null = null; // fenêtre de tuiles montrée
 let source = 0; // numéro de la source de tuiles utilisée (SOURCES)
 let tuilesEchec = 0; // tuiles qui ont échoué dans la fenêtre courante
+let photo: THREE.Texture | null = null; // photo du monde chargée
+let repli = false; // le shader a échoué : on utilise une matière simple (photo seule)
 let tuilesPosees = 0; // nombre de tuiles posées dans la fenêtre courante
 let enGeste = false; // un geste est-il en cours ? (dessin léger)
 let minuteurRepos: number | undefined; // minuteur du dessin net
@@ -270,7 +272,7 @@ function faireMatiere(): THREE.ShaderMaterial {
   ancienne.tex.generateMipmaps = false;
   ancienne.tex.minFilter = THREE.LinearFilter;
   return new THREE.ShaderMaterial({
-    uniforms: { base: { value: sombre }, detail: { value: mosaique.tex }, bornes: { value: new THREE.Vector4(0, 1, 0, 1) }, actif: { value: 0 }, vieux: { value: ancienne.tex }, bornesVieux: { value: new THREE.Vector4(0, 1, 0, 1) }, actifVieux: { value: 0 } }, // textures, limites, interrupteurs (nouvelle et ancienne mosaïque)
+    uniforms: { uPhoto: { value: sombre }, uDetail: { value: mosaique.tex }, uBornes: { value: new THREE.Vector4(0, 1, 0, 1) }, uActif: { value: 0 }, uVieux: { value: ancienne.tex }, uBornesVieux: { value: new THREE.Vector4(0, 1, 0, 1) }, uActifVieux: { value: 0 } }, // textures, limites, interrupteurs (nouvelle et ancienne mosaïque)
     vertexShader: `
       varying vec2 vUv; // coordonnées de la photo du monde
       varying vec3 vDir; // direction du point sur la sphère
@@ -280,35 +282,29 @@ function faireMatiere(): THREE.ShaderMaterial {
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); // position à l'écran
       }`,
     fragmentShader: `
-      uniform sampler2D base; // photo du monde
-      uniform sampler2D detail; // mosaïque de tuiles
-      uniform vec4 bornes; // ouest, est, sud, nord (radians, Mercator)
-      uniform float actif; // 1 si la mosaïque est utilisée
-      uniform sampler2D vieux; // ancienne mosaïque
-      uniform vec4 bornesVieux; // ses limites
-      uniform float actifVieux; // 1 si on la garde encore
+      uniform sampler2D uPhoto; // photo du monde
+      uniform sampler2D uDetail; // mosaïque de tuiles
+      uniform vec4 uBornes; // ouest, est, sud, nord (radians, Mercator)
+      uniform float uActif; // 1 si la mosaïque est utilisée
+      uniform sampler2D uVieux; // ancienne mosaïque
+      uniform vec4 uBornesVieux; // ses limites
+      uniform float uActifVieux; // 1 si on la garde encore
       varying vec2 vUv;
       varying vec3 vDir;
       void main() {
-        vec4 c = texture2D(base, vUv); // photo du monde
+        vec4 c = texture2D(uPhoto, vUv); // photo du monde
         vec3 d = normalize(vDir); // direction
         float lon = atan(-d.z, d.x); // longitude (même convention que le point bleu)
-        float lat = asin(clamp(d.y, -1.0, 1.0)); // latitude
+        float lat = clamp(asin(clamp(d.y, -1.0, 1.0)), -1.48, 1.48); // latitude, bornée avant les pôles (Mercator)
         float y = log(tan(0.78539816 + lat * 0.5)); // ordonnée de Mercator
-        if (actifVieux > 0.5) {
-          vec2 qv = vec2((lon - bornesVieux.x) / (bornesVieux.y - bornesVieux.x), (y - bornesVieux.z) / (bornesVieux.w - bornesVieux.z)); // position dans l'ancienne mosaïque
-          if (qv.x >= 0.0 && qv.x <= 1.0 && qv.y >= 0.0 && qv.y <= 1.0) {
-            vec4 tv = texture2D(vieux, qv); // pixel de l'ancienne mosaïque
-            c.rgb = mix(c.rgb, tv.rgb, tv.a); // sous la nouvelle
-          }
-        }
-        if (actif > 0.5) {
-          vec2 q = vec2((lon - bornes.x) / (bornes.y - bornes.x), (y - bornes.z) / (bornes.w - bornes.z)); // position dans la mosaïque
-          if (q.x >= 0.0 && q.x <= 1.0 && q.y >= 0.0 && q.y <= 1.0) {
-            vec4 t = texture2D(detail, q); // pixel de la mosaïque
-            c.rgb = mix(c.rgb, t.rgb, t.a); // par-dessus la photo là où la tuile est arrivée
-          }
-        }
+        vec2 qv = vec2((lon - uBornesVieux.x) / (uBornesVieux.y - uBornesVieux.x), (y - uBornesVieux.z) / (uBornesVieux.w - uBornesVieux.z)); // position dans l'ancienne mosaïque
+        float mv = uActifVieux * step(0.0, qv.x) * step(qv.x, 1.0) * step(0.0, qv.y) * step(qv.y, 1.0); // 1 si le point est dans l'ancienne mosaïque
+        vec4 tv = texture2D(uVieux, clamp(qv, 0.0, 1.0)); // lecture sans condition (compatible avec tous les pilotes)
+        c.rgb = mix(c.rgb, tv.rgb, tv.a * mv); // ancienne mosaïque sous la nouvelle
+        vec2 q = vec2((lon - uBornes.x) / (uBornes.y - uBornes.x), (y - uBornes.z) / (uBornes.w - uBornes.z)); // position dans la mosaïque
+        float m = uActif * step(0.0, q.x) * step(q.x, 1.0) * step(0.0, q.y) * step(q.y, 1.0); // 1 si le point est dans la mosaïque
+        vec4 t = texture2D(uDetail, clamp(q, 0.0, 1.0)); // pixel de la mosaïque
+        c.rgb = mix(c.rgb, t.rgb, t.a * m); // par-dessus la photo là où la tuile est arrivée
         gl_FragColor = vec4(c.rgb, 1.0); // couleur finale
         #include <colorspace_fragment>
       }`,
@@ -319,6 +315,7 @@ function faireMatiere(): THREE.ShaderMaterial {
 function creerGL(): void {
   try {
     const rend = new THREE.WebGLRenderer({ canvas: glCanvas, antialias: true, alpha: true }); // moteur
+    rend.debug.onShaderError = (g, _p, _vs, fs) => replier(g.getShaderInfoLog(fs) ?? 'shader'); // si la carte graphique refuse le shader : repli
     const scene = new THREE.Scene(); // scène
     const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 20000); // caméra sans perspective
     cam.position.z = 10000; // recule
@@ -337,6 +334,16 @@ function creerGL(): void {
   }
 }
 
+// Repli : la carte graphique refuse le shader, on garde la photo seule sur une matière simple (sans tuiles satellite).
+function replier(message: string): void {
+  if (!gl || repli) return; // déjà fait
+  repli = true; // note le repli
+  console.error('Shader du globe refusé :', message); // pour le diagnostic
+  gl.sphere.material = new THREE.MeshBasicMaterial({ map: photo, color: photo ? 0xffffff : 0x12202b }); // matière simple
+  info.textContent = `Image simplifiée : ${message.replace(/\s+/g, ' ').slice(0, 90)}`; // dit pourquoi
+  demander(); // redessine
+}
+
 // Charge la photo de la Terre (basse définition, NASA Blue Marble, domaine public) comme texture du globe.
 function chargerPhoto(): void {
   if (!gl) return; // pas de 3D
@@ -344,7 +351,14 @@ function chargerPhoto(): void {
   new THREE.TextureLoader().load(`${import.meta.env.BASE_URL}globe/terre-2048.jpg`, (t) => {
     t.colorSpace = THREE.SRGBColorSpace; // couleurs correctes
     t.anisotropy = 4; // moins de flou en biais
-    matiere.uniforms.base.value = t; // pose la photo
+    photo = t; // garde la photo
+    matiere.uniforms.uPhoto.value = t; // pose la photo
+    if (repli && gl) {
+      const m = gl.sphere.material as THREE.MeshBasicMaterial; // matière de repli
+      m.map = t; // photo
+      m.color.set(0xffffff);
+      m.needsUpdate = true;
+    }
     demander(); // redessine avec la photo
   });
 }
@@ -357,7 +371,7 @@ function poserTuile(img: HTMLImageElement, z: number, x: number, y: number): voi
   mosaique.tex.needsUpdate = true; // la carte graphique reprend la mosaïque
   tuilesPosees++; // une de plus
   if (tuilesPosees === 1) info.textContent = `Image satellite : ${SOURCES[source].nom}.`; // source affichée
-  if (tuilesPosees >= f.tuiles.length && gl) gl.matiere.uniforms.actifVieux.value = 0; // fenêtre complète : on lâche l'ancienne
+  if (tuilesPosees >= f.tuiles.length && gl) gl.matiere.uniforms.uActifVieux.value = 0; // fenêtre complète : on lâche l'ancienne
 }
 
 // Le centre de la vue est-il encore bien à l'intérieur de la fenêtre (au moins une tuile de marge) ?
@@ -388,11 +402,11 @@ function echecTuile(f: Fenetre): void {
 
 // Choisit les tuiles satellite de la zone visée (au repos, de près) et les charge.
 function majTuiles(): void {
-  if (!gl) return; // pas de 3D
+  if (!gl || repli) return; // pas de 3D, ou matière simple
   const u = gl.matiere.uniforms; // réglages du shader
   if (vue.zoom < 2.5) {
-    u.actif.value = 0; // globe entier : la photo suffit
-    u.actifVieux.value = 0; // plus d'ancienne mosaïque
+    u.uActif.value = 0; // globe entier : la photo suffit
+    u.uActifVieux.value = 0; // plus d'ancienne mosaïque
     fenetreCourante = null;
     return;
   }
@@ -406,15 +420,15 @@ function majTuiles(): void {
     ctx.clearRect(0, 0, ancienne.canvas.width, ancienne.canvas.height);
     ctx.drawImage(mosaique.canvas, 0, 0); // copie la mosaïque en place
     ancienne.tex.needsUpdate = true;
-    (u.bornesVieux.value as THREE.Vector4).copy(u.bornes.value as THREE.Vector4); // ses limites
-    u.actifVieux.value = 1; // on la garde
+    (u.uBornesVieux.value as THREE.Vector4).copy(u.uBornes.value as THREE.Vector4); // ses limites
+    u.uActifVieux.value = 1; // on la garde
   }
   fenetreCourante = f; // adopte la fenêtre
   tuilesPosees = 0; // aucune tuile posée dans la nouvelle
   tuilesEchec = 0; // aucun échec
   mosaique.canvas.getContext('2d')!.clearRect(0, 0, mosaique.canvas.width, mosaique.canvas.height); // mosaïque neuve
-  (u.bornes.value as THREE.Vector4).set(f.lonMin, f.lonMax, f.yMin, f.yMax); // limites pour le shader
-  u.actif.value = 1; // active
+  (u.uBornes.value as THREE.Vector4).set(f.lonMin, f.lonMax, f.yMin, f.yMax); // limites pour le shader
+  u.uActif.value = 1; // active
   for (const { x, y } of f.tuiles) {
     const cle = `${source}/${f.z}/${x}/${y}`; // identifiant de la tuile (source comprise)
     const connue = imagesTuiles.get(cle); // déjà demandée ?
