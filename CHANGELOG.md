@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.30.7 — 2026-12-12
+- Globe : dessin 3D par grille projetée en pixels (plus de sphère géante au zoom max)
+
 ## 0.30.6 — 2026-12-12
 - Globe : position et zoom gardés au relancement
 

@@ -10,6 +10,7 @@ import { numericToAlpha2 } from 'i18n-iso-countries'; // code ONU → code à 2 
 import { byId } from '../ui/dom'; // éléments
 import { onScreenShown } from '../ui/nav'; // navigation
 import { centrerSur, lireVue, montrerRegions, nommerPays, tourner, zoomer, type VueGlobe } from '../globe/vue'; // logique pure
+import { construireMaillage, pointEcran, rhoMax } from '../globe/maillage'; // maillage du globe vu de face
 import { FENETRE, TAILLE_TUILE, colonne, ligne, fenetre as fenetreTuiles, niveauTuiles, SOURCES, type Fenetre } from '../globe/tuiles'; // tuiles satellite
 import { choisirCarte, comparer, corriger, decalerMois, enTexte, grilleMois, maintenant, type Instant } from '../globe/date'; // date du monde
 import { openDialog, closeTopDialog } from '../ui/dialogs'; // fenêtres
@@ -37,7 +38,6 @@ const imagesTuiles = new Map<string, HTMLImageElement>(); // tuiles déjà deman
 let fenetreCourante: Fenetre | null = null; // fenêtre de tuiles montrée
 let source = 0; // numéro de la source de tuiles utilisée (SOURCES)
 let tuilesEchec = 0; // tuiles qui ont échoué dans la fenêtre courante
-let photo: THREE.Texture | null = null; // photo du monde chargée
 let repli = false; // le shader a échoué : on utilise une matière simple (photo seule)
 let tuilesPosees = 0; // nombre de tuiles posées dans la fenêtre courante
 let enGeste = false; // un geste est-il en cours ? (dessin léger)
@@ -48,7 +48,7 @@ let dernierCalcul = 0; // date du dernier calcul du pays central
 let dessinPrevu = false; // un dessin est-il déjà demandé ?
 let canvas: HTMLCanvasElement; // zone de dessin nette (2D), visible au repos
 let glCanvas: HTMLCanvasElement; // zone 3D, visible pendant le geste
-let gl: { rend: THREE.WebGLRenderer; scene: THREE.Scene; cam: THREE.OrthographicCamera; haut: THREE.Group; sphere: THREE.Mesh; point: THREE.Mesh; matiere: THREE.ShaderMaterial } | null = null; // scène 3D (null = indisponible)
+let gl: { rend: THREE.WebGLRenderer; scene: THREE.Scene; cam: THREE.OrthographicCamera; maille: THREE.Mesh; points: THREE.Group; matiere: THREE.ShaderMaterial } | null = null; // scène 3D (null = indisponible)
 let info: HTMLElement; // ligne d'information
 const noms = new Intl.DisplayNames(['fr'], { type: 'region' }); // noms de pays en français
 
@@ -154,14 +154,14 @@ function dessiner(): void {
   const chemin = geoPath(proj, g); // tracé sur le canevas
   const texte = couleur('--text', '#e8e8e8'); // couleur du texte
   // Fond (seulement sans 3D : sinon la photo du globe est dessous).
-  if (!gl) {
+  if (!gl || repli) {
     g.beginPath();
     chemin({ type: 'Sphere' });
     g.fillStyle = '#12202b';
     g.fill();
   }
   // Quadrillage (seulement au repos).
-  if (!gl && !enGeste) {
+  if ((!gl || repli) && !enGeste) {
     g.beginPath();
     chemin(geoGraticule10());
     g.strokeStyle = 'rgba(255,255,255,0.07)';
@@ -171,7 +171,7 @@ function dessiner(): void {
   const terres = enGeste && paysLeger.length ? paysLeger : pays; // détail selon le geste
   const bords = enGeste && paysLeger.length ? frontieresLeger : frontieres; // idem
   // Terres.
-  if (!gl) {
+  if (!gl || repli) {
     g.beginPath();
     for (const p of terres) chemin(p as GeoPermissibleObjects);
     g.fillStyle = '#4b5a46';
@@ -181,7 +181,7 @@ function dessiner(): void {
   if (bords) {
     g.beginPath();
     chemin(bords);
-    g.strokeStyle = gl ? 'rgba(255,255,255,0.6)' : 'rgba(235,235,225,0.55)';
+    g.strokeStyle = gl && !repli ? 'rgba(255,255,255,0.6)' : 'rgba(235,235,225,0.55)';
     g.lineWidth = 0.8;
     g.stroke();
   }
@@ -213,7 +213,7 @@ function dessiner(): void {
     g.stroke();
   }
   // Point bleu : position réelle (seulement sur la face visible).
-  if (position && !gl) {
+  if (position && (!gl || repli)) {
     const pt = proj([position.lon, position.lat]);
     const visible = angleDuCentre(position) < 90;
     if (pt && visible) {
@@ -273,15 +273,17 @@ function faireMatiere(): THREE.ShaderMaterial {
   ancienne.tex.generateMipmaps = false;
   ancienne.tex.minFilter = THREE.LinearFilter;
   return new THREE.ShaderMaterial({
-    uniforms: { uPhoto: { value: sombre }, uDetail: { value: mosaique.tex }, uBornes: { value: new THREE.Vector4(0, 1, 0, 1) }, uActif: { value: 0 }, uVieux: { value: ancienne.tex }, uBornesVieux: { value: new THREE.Vector4(0, 1, 0, 1) }, uActifVieux: { value: 0 } }, // textures, limites, interrupteurs (nouvelle et ancienne mosaïque)
+    uniforms: { uLod: { value: 0 }, uPhoto: { value: sombre }, uDetail: { value: mosaique.tex }, uBornes: { value: new THREE.Vector4(0, 1, 0, 1) }, uActif: { value: 0 }, uVieux: { value: ancienne.tex }, uBornesVieux: { value: new THREE.Vector4(0, 1, 0, 1) }, uActifVieux: { value: 0 } }, // textures, limites, interrupteurs (nouvelle et ancienne mosaïque)
     vertexShader: `
-      varying vec2 vUv; // coordonnées de la photo du monde
-      varying vec3 vDir; // direction du point sur la sphère
+      attribute vec3 dir; // direction du point sur le globe (calculée côté JavaScript)
+      varying vec3 vDir; // transmise au fragment
       void main() {
-        vUv = uv; // transmet les coordonnées
-        vDir = position; // la sphère est de rayon 1 : la position est la direction
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); // position à l'écran
+        vDir = dir; // direction du point
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); // la position est déjà en pixels à l'écran
       }`,
+    side: THREE.DoubleSide, // pas de face cachée à gérer
+    depthTest: false, // tout est dans un même plan
+    depthWrite: false,
     fragmentShader: `
       uniform sampler2D uPhoto; // photo du monde
       uniform sampler2D uDetail; // mosaïque de tuiles
@@ -290,13 +292,14 @@ function faireMatiere(): THREE.ShaderMaterial {
       uniform sampler2D uVieux; // ancienne mosaïque
       uniform vec4 uBornesVieux; // ses limites
       uniform float uActifVieux; // 1 si on la garde encore
-      varying vec2 vUv;
+      uniform float uLod; // niveau de détail de la photo (réduction à l'écran)
       varying vec3 vDir;
       void main() {
-        vec4 c = texture2D(uPhoto, vUv); // photo du monde
         vec3 d = normalize(vDir); // direction
-        float lon = atan(-d.z, d.x); // longitude (même convention que le point bleu)
-        float lat = clamp(asin(clamp(d.y, -1.0, 1.0)), -1.48, 1.48); // latitude, bornée avant les pôles (Mercator)
+        float lon = atan(-d.z, d.x); // longitude
+        float latBrute = asin(clamp(d.y, -1.0, 1.0)); // latitude
+        vec4 c = textureLod(uPhoto, vec2(0.5 + lon / 6.2831853, 0.5 + latBrute / 3.14159265), uLod); // photo du monde (niveau de détail imposé : pas de couture)
+        float lat = clamp(latBrute, -1.48, 1.48); // latitude bornée avant les pôles (Mercator)
         float y = log(tan(0.78539816 + lat * 0.5)); // ordonnée de Mercator
         vec2 qv = vec2((lon - uBornesVieux.x) / (uBornesVieux.y - uBornesVieux.x), (y - uBornesVieux.z) / (uBornesVieux.w - uBornesVieux.z)); // position dans l'ancienne mosaïque
         float mv = uActifVieux * step(0.0, qv.x) * step(qv.x, 1.0) * step(0.0, qv.y) * step(qv.y, 1.0); // 1 si le point est dans l'ancienne mosaïque
@@ -312,37 +315,41 @@ function faireMatiere(): THREE.ShaderMaterial {
   });
 }
 
-// Prépare la scène 3D (sphère texturée vue de face, caméra orthographique comme la projection 2D).
+// Prépare la scène 3D : un maillage déjà projeté en pixels (même projection que le dessin 2D), vu par une caméra orthographique.
 function creerGL(): void {
   try {
     const rend = new THREE.WebGLRenderer({ canvas: glCanvas, antialias: true, alpha: true }); // moteur
     rend.debug.onShaderError = (g, _p, _vs, fs) => replier(g.getShaderInfoLog(fs) ?? 'shader'); // si la carte graphique refuse le shader : repli
     const scene = new THREE.Scene(); // scène
-    const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 20000); // caméra sans perspective
-    cam.position.z = 10000; // recule
+    const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 100); // caméra sans perspective
+    cam.position.z = 10; // recule un peu
     const matiere = faireMatiere(); // photo du globe + tuiles satellite de près
-    const sphere = new THREE.Mesh(new THREE.SphereGeometry(1, 192, 128), matiere); // globe de rayon 1
-    const haut = new THREE.Group(); // groupe qui incline le globe (latitude)
-    haut.add(sphere);
-    const point = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), new THREE.MeshBasicMaterial({ color: 0x4285f4 })); // point bleu
-    point.visible = false; // caché tant qu'on ne connaît pas la position
-    sphere.add(point);
-    scene.add(haut);
-    gl = { rend, scene, cam, haut, sphere, point, matiere };
+    const maille = new THREE.Mesh(new THREE.BufferGeometry(), matiere); // le globe vu de face
+    maille.frustumCulled = false; // la géométrie change à chaque image
+    const points = new THREE.Group(); // point bleu (halo blanc + disque)
+    const halo = new THREE.Mesh(new THREE.CircleGeometry(8, 24), new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false })); // contour blanc
+    const disque = new THREE.Mesh(new THREE.CircleGeometry(6, 24), new THREE.MeshBasicMaterial({ color: 0x4285f4, depthTest: false })); // disque bleu
+    disque.position.z = 0.5; // devant le halo
+    points.add(halo, disque);
+    points.position.z = 1; // devant le globe
+    points.visible = false; // caché tant qu'on ne connaît pas la position
+    maille.renderOrder = 0;
+    scene.add(maille, points);
+    gl = { rend, scene, cam, maille, points, matiere };
     chargerPhoto(); // texture du globe
   } catch {
     gl = null; // pas de WebGL : on garde le dessin 2D léger
   }
 }
 
-// Repli : la carte graphique refuse le shader, on garde la photo seule sur une matière simple (sans tuiles satellite).
+// Repli : la 3D ne donne rien (shader refusé ou rendu vide) : on revient au dessin 2D simple, sans photo.
 function replier(message: string): void {
   if (!gl || repli) return; // déjà fait
   repli = true; // note le repli
-  console.error('Shader du globe refusé :', message); // pour le diagnostic
-  gl.sphere.material = new THREE.MeshBasicMaterial({ map: photo, color: photo ? 0xffffff : 0x12202b }); // matière simple
-  info.textContent = `Image simplifiée : ${message.replace(/\s+/g, ' ').slice(0, 90)}`; // dit pourquoi
-  demander(); // redessine
+  console.error('Rendu 3D du globe refusé :', message); // pour le diagnostic
+  glCanvas.style.visibility = 'hidden'; // la 3D est cachée
+  info.textContent = `Dessin simplifié (3D indisponible : ${message.replace(/\s+/g, ' ').slice(0, 80)})`; // dit pourquoi
+  demander(); // redessine en 2D
 }
 
 // Charge la photo de la Terre (basse définition, NASA Blue Marble, domaine public) comme texture du globe.
@@ -352,14 +359,8 @@ function chargerPhoto(): void {
   new THREE.TextureLoader().load(`${import.meta.env.BASE_URL}globe/terre-2048.jpg`, (t) => {
     t.colorSpace = THREE.SRGBColorSpace; // couleurs correctes
     t.anisotropy = 4; // moins de flou en biais
-    photo = t; // garde la photo
+    t.wrapS = THREE.RepeatWrapping; // continue de l'autre côté de la couture à 180°
     matiere.uniforms.uPhoto.value = t; // pose la photo
-    if (repli && gl) {
-      const m = gl.sphere.material as THREE.MeshBasicMaterial; // matière de repli
-      m.map = t; // photo
-      m.color.set(0xffffff);
-      m.needsUpdate = true;
-    }
     demander(); // redessine avec la photo
   });
 }
@@ -463,24 +464,26 @@ function verifierRendu(w: number, h: number): void {
 
 // Dessine la vue 3D (même cadrage que le dessin 2D).
 function dessinerGL(): void {
-  if (!gl) return;
+  if (!gl || repli) return;
   const w = canvas.clientWidth; // largeur
   const h = canvas.clientHeight; // hauteur
+  if (w === 0 || h === 0) return; // zone cachée : rien à dessiner
   const R = rayon(); // rayon à l'écran
   gl.rend.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); // netteté
   gl.rend.setSize(w, h, false); // taille
   gl.cam.left = -w / 2; gl.cam.right = w / 2; gl.cam.top = h / 2; gl.cam.bottom = -h / 2; // cadre en pixels
   gl.cam.updateProjectionMatrix();
-  gl.haut.scale.setScalar(R); // taille du globe
-  gl.haut.rotation.x = (vue.lat * Math.PI) / 180; // latitude vers le centre
-  gl.sphere.rotation.y = -Math.PI / 2 - (vue.lon * Math.PI) / 180; // longitude vers le centre
-  if (position) {
-    const la = (position.lat * Math.PI) / 180; // latitude en radians
-    const lo = (position.lon * Math.PI) / 180; // longitude en radians
-    gl.point.position.set(Math.cos(la) * Math.cos(lo), Math.sin(la), -Math.cos(la) * Math.sin(lo)).multiplyScalar(1.001); // sur la sphère
-    gl.point.scale.setScalar(6 / R); // 6 pixels quel que soit le zoom
-    gl.point.visible = true;
-  }
+  const dpr = gl.rend.getPixelRatio(); // pixels de l'écran par pixel CSS
+  const rho = rhoMax(R, (Math.hypot(w, h) / 2) * 1.02); // angle visible dans l'écran
+  const m = construireMaillage(vue.lon, vue.lat, R, rho); // grille déjà projetée en pixels
+  const g = gl.maille.geometry; // géométrie du globe
+  g.setAttribute('position', new THREE.BufferAttribute(m.positions, 3)); // positions à l'écran
+  g.setAttribute('dir', new THREE.BufferAttribute(m.directions, 3)); // directions sur le globe
+  if (!g.getIndex()) g.setIndex(new THREE.BufferAttribute(m.indices, 1)); // triangles (toujours les mêmes)
+  gl.matiere.uniforms.uLod.value = Math.max(0, Math.log2(2048 / (2 * Math.PI * R * dpr))); // détail de la photo adapté à la taille à l'écran
+  const pt = position ? pointEcran(position.lon, position.lat, vue.lon, vue.lat, R) : null; // point bleu à l'écran
+  gl.points.visible = pt !== null; // caché s'il est derrière le globe
+  if (pt) gl.points.position.set(pt.x, pt.y, 1); // place le point
   gl.rend.render(gl.scene, gl.cam); // dessine
   verifierRendu(w, h); // contrôle que quelque chose est bien dessiné
 }
@@ -499,7 +502,7 @@ function geste(): void {
 
 // Demande un dessin au prochain rafraîchissement (au plus un par image).
 function demander(): void {
-  if (enGeste && gl) {
+  if (enGeste && gl && !repli) {
     if (dessinPrevu) return; // déjà prévu
     dessinPrevu = true; // marque
     requestAnimationFrame(() => {
@@ -518,7 +521,7 @@ function demander(): void {
     dessinerGL(); // photo 3D dessous
     dessiner(); // frontières nettes 2D dessus
     canvas.style.visibility = 'visible'; // montre le net
-    glCanvas.style.visibility = 'visible';
+    glCanvas.style.visibility = repli ? 'hidden' : 'visible'; // la 3D, sauf si elle ne marche pas
   });
 }
 

@@ -52,6 +52,7 @@ Fixe l'adresse AVANT d'installer l'app sur des téléphones.
 | 0.27.2 | Globe : pendant le geste, une vraie sphère 3D texturée tourne sur la carte graphique (fluide) ; le dessin net des frontières revient au repos. |
 | 0.27.3 | Le glissement vers la droite qui ouvre le menu latéral ne marche plus que depuis le bord gauche de l'écran (plus d'ouverture involontaire en naviguant sur la carte). |
 | 0.27.4 | Plus de zoom de la page (pincement, double-toucher) ni de rechargement en tirant vers le bas ; bouton ⇄ en haut du menu latéral pour forcer un rechargement. |
+| 0.30.7 | Globe : nouveau dessin 3D robuste (grille déjà projetée en pixels par la même projection que le dessin 2D, `src/globe/maillage.ts`) au lieu d'une sphère géante au zoom max, qui ne s'affichait pas sur certaines cartes graphiques (Intel Iris Xe) ; repli sur le dessin 2D si la 3D reste vide. |
 | 0.30.6 | Globe : la position et le niveau de zoom sont gardés sur l'appareil et retrouvés au lancement (le globe ne se recentre plus tout seul sur toi si une vue était gardée). |
 | 0.30.5 | Globe : contrôle du rendu 3D (lecture du pixel du centre, repli sur la photo simple si vide) et ligne de diagnostic en bas de la carte (rendu, tuiles, carte graphique). |
 | 0.30.4 | Globe : shader plus tolérant (lectures sans condition, noms sûrs) et repli automatique sur la photo seule si la carte graphique refuse le shader (la ligne d'information donne la raison). |

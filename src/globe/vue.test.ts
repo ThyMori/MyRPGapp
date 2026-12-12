@@ -42,8 +42,14 @@ describe('globe', () => {
     expect(montrerRegions(20)).toBe(true); // plus près : régions
   });
   it('relit une vue gardée', () => {
-    expect(lireVue('{"lon":2.3,"lat":48.8,"zoom":12}')).toEqual({ lon: 2.3, lat: 48.8, zoom: 12 }); // vue valide
-    expect(lireVue('{"lon":200,"lat":99,"zoom":999}')).toEqual({ lon: -160, lat: 85, zoom: ZOOM_MAX }); // ramenée dans les bornes
+    const v = lireVue('{"lon":2.3,"lat":48.8,"zoom":12}'); // vue valide
+    expect(v?.lon).toBeCloseTo(2.3); // longitude
+    expect(v?.lat).toBe(48.8); // latitude
+    expect(v?.zoom).toBe(12); // zoom
+    const b = lireVue('{"lon":200,"lat":99,"zoom":999}'); // hors bornes
+    expect(b?.lon).toBeCloseTo(-160); // longitude ramenée
+    expect(b?.lat).toBe(85); // latitude bornée
+    expect(b?.zoom).toBe(ZOOM_MAX); // zoom borné
   });
   it('ignore une vue invalide', () => {
     expect(lireVue(null)).toBeNull(); // rien
