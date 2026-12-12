@@ -1,6 +1,6 @@
 // Tests des villes du globe.
 import { describe, expect, it } from 'vitest'; // outils de test
-import { echelle, placerEtiquettes, seuilPopulation } from './villes'; // code testé
+import { carresVisibles, echelle, placerEtiquettes, seuilLocalites, seuilPopulation } from './villes'; // code testé
 
 const largeur = (nom: string) => nom.length * 7; // largeur simulée du texte
 
@@ -54,5 +54,17 @@ describe('villes', () => {
     expect(e.px).toBeGreaterThan(40); // pas ridiculement court
     expect(echelle(190, 100).texte).toContain('km'); // globe entier
     expect(echelle(3000000, 100).texte).toContain(' m'); // beaucoup plus près : en mètres
+  });
+  it('montre de plus en plus de localités au dernier niveau', () => {
+    expect(seuilLocalites(20)).toBe(Infinity); // pas encore
+    expect(seuilLocalites(50)).toBe(5); // 5 000 habitants
+    expect(seuilLocalites(120)).toBe(1); // 1 000 habitants
+  });
+  it('trouve les carrés de 5° de la vue', () => {
+    const c = carresVisibles(-0.63, 44.77, 0.03); // Canéjan, vue d'environ 350 km
+    expect(c).toContain('35_27'); // carré à l'ouest du méridien, 45° nord
+    expect(c.length).toBeGreaterThanOrEqual(1);
+    expect(c.length).toBeLessThanOrEqual(16);
+    expect(carresVisibles(179.9, 0, 0.05).some((n) => n.startsWith('0_'))).toBe(true); // boucle de l'autre côté de l'antiméridien
   });
 });

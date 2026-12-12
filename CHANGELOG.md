@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.33.0 — 2026-12-12
+- Globe : beaucoup plus de localités au dernier niveau (GeoNames)
+
 ## 0.32.0 — 2026-12-12
 - Globe : dernier niveau de zoom, petites localités, échelle
 

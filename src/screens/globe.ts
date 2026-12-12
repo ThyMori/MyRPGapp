@@ -10,7 +10,7 @@ import { numericToAlpha2 } from 'i18n-iso-countries'; // code ONU → code à 2 
 import { byId } from '../ui/dom'; // éléments
 import { onScreenShown } from '../ui/nav'; // navigation
 import { centrerSur, lireVue, montrerRegions, nommerPays, tourner, zoomer, type VueGlobe } from '../globe/vue'; // logique pure
-import { echelle, placerEtiquettes, seuilPopulation, type Ville } from '../globe/villes'; // villes du globe
+import { carresVisibles, echelle, placerEtiquettes, seuilLocalites, seuilPopulation, type Ville } from '../globe/villes'; // villes du globe
 import { construireMaillage, pointEcran, rhoMax } from '../globe/maillage'; // maillage du globe vu de face
 import { FENETRE, TAILLE_TUILE, colonne, ligne, fenetre as fenetreTuiles, niveauTuiles, SOURCES, type Fenetre } from '../globe/tuiles'; // tuiles satellite
 import { choisirCarte, comparer, corriger, decalerMois, enTexte, grilleMois, maintenant, type Instant } from '../globe/date'; // date du monde
@@ -42,6 +42,7 @@ let tuilesEchec = 0; // tuiles qui ont échoué dans la fenêtre courante
 let repli = false; // le shader a échoué : on utilise une matière simple (photo seule)
 let tuilesPosees = 0; // nombre de tuiles posées dans la fenêtre courante
 let villes: Ville[] = []; // grandes villes (chargées au premier besoin)
+const localites = new Map<string, Ville[]>(); // localités par carré de 5° (dernier niveau), chargées à la demande
 let villesDemandees = false; // chargement des villes lancé ?
 let carteHistorique = false; // la carte montrée est une carte historique (pas de villes modernes)
 let enGeste = false; // un geste est-il en cours ? (dessin léger)
@@ -96,6 +97,10 @@ function chercherPaysCentre(): void {
   paysCentre = nommerPays(vue.zoom) ? (pays.find((p) => nomDe(p) !== '' && geoContains(p, [vue.lon, vue.lat])) ?? null) : null; // pays ou rien
   chercherRegions(); // régions du pays au centre
   if (!villesDemandees && !carteHistorique && vue.zoom >= 3) void chargerVilles(); // de près : va chercher les villes
+  if (!carteHistorique && vue.zoom >= 40 && canvas.clientWidth > 0) {
+    const rho = rhoMax(rayon(), Math.hypot(canvas.clientWidth, canvas.clientHeight) / 2); // angle visible
+    for (const cle of carresVisibles(vue.lon, vue.lat, rho)) if (!localites.has(cle)) void chargerCarre(cle); // carrés manquants
+  }
 }
 
 // Code à 2 lettres du pays au centre quand on est sur les frontières actuelles (sinon '').
@@ -236,10 +241,16 @@ function dessiner(): void {
     }
   }
   // Grandes villes (de près, frontières actuelles seulement).
-  if (!carteHistorique && villes.length > 0) {
-    const seuil = seuilPopulation(vue.zoom); // population minimale à ce zoom
+  const dernier = vue.zoom >= 40; // dernier niveau : on utilise les localités détaillées
+  if (!carteHistorique && (dernier || villes.length > 0)) {
+    const seuil = dernier ? seuilLocalites(vue.zoom) : seuilPopulation(vue.zoom); // population minimale à ce zoom
     const candidates: { x: number; y: number; nom: string; pop: number; capitale: boolean }[] = []; // villes à placer
-    for (const v of villes) {
+    let liste: Ville[] = villes; // grandes villes par défaut
+    if (dernier) {
+      liste = []; // localités des carrés visibles seulement
+      for (const cle of carresVisibles(vue.lon, vue.lat, rhoMax(rayon(), Math.hypot(w, h) / 2))) liste = liste.concat(localites.get(cle) ?? []); // carrés chargés
+    }
+    for (const v of liste) {
       if (v[3] < seuil && !(v[4] && vue.zoom >= 6)) continue; // trop petite (les capitales passent dès le zoom pays)
       if (angleDuCentre({ lon: v[0], lat: v[1] }) >= 90) continue; // face cachée
       const pt = proj([v[0], v[1]]); // position à l'écran
@@ -675,6 +686,18 @@ async function appliquerDate(): Promise<void> {
   dernierCalcul = 0; // recalcule le pays central
   paysCentre = null;
   demander(); // redessine
+}
+
+// Charge les localités d'un carré de 5° (fichier de quelques dizaines de Ko), une seule fois.
+async function chargerCarre(cle: string): Promise<void> {
+  localites.set(cle, []); // marque « en cours » (liste vide en attendant)
+  try {
+    const brut = (await (await fetch(`${import.meta.env.BASE_URL}localites/${cle}.json`)).json()) as [number, number, string, number, number][]; // lon, lat, nom, habitants, capitale
+    localites.set(cle, brut.map((v) => [v[0], v[1], v[2], v[3] / 1000, v[4]] as Ville)); // population en milliers
+  } catch {
+    /* carré vide ou réseau absent : il reste vide */
+  }
+  demander(); // redessine avec les localités
 }
 
 // Charge la liste des grandes villes (petit fichier, une seule fois) quand le zoom le demande.

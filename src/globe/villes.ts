@@ -58,3 +58,28 @@ export function echelle(rayonPx: number, largeurVoulue = 100): { km: number; px:
   const texte = km >= 1 ? `${km} km` : `${Math.round(km * 1000)} m`; // texte lisible
   return { km, px: km / kmParPixel, texte };
 }
+
+// Population minimale (en milliers) des localités montrées au dernier niveau : de plus en plus de petites localités en zoomant.
+export function seuilLocalites(zoom: number): number {
+  if (zoom < 40) return Infinity; // pas encore : on utilise la liste des grandes villes
+  if (zoom < 80) return 5; // 5 000 habitants et plus
+  return 1; // 1 000 habitants et plus : tout le fichier
+}
+
+// Noms des carrés de 5° (« ix_iy ») qui couvrent la vue : centre en degrés, rayon angulaire visible en radians. Au plus 16 carrés.
+export function carresVisibles(lonDeg: number, latDeg: number, rhoRad: number): string[] {
+  const dLat = (rhoRad * 180) / Math.PI; // demi-hauteur en degrés
+  const dLon = Math.min(180, dLat / Math.max(0.05, Math.cos((latDeg * Math.PI) / 180))); // demi-largeur en degrés (plus large près des pôles)
+  const iy0 = Math.max(0, Math.floor((latDeg - dLat + 90) / 5)); // première ligne de carrés
+  const iy1 = Math.min(35, Math.floor((latDeg + dLat + 90) / 5)); // dernière ligne
+  const ix0 = Math.floor((lonDeg - dLon + 180) / 5); // première colonne (peut être négative : on boucle)
+  const ix1 = Math.floor((lonDeg + dLon + 180) / 5); // dernière colonne
+  const noms: string[] = []; // résultat
+  for (let iy = iy0; iy <= iy1; iy++) {
+    for (let ix = ix0; ix <= ix1 && ix - ix0 < 72; ix++) {
+      noms.push(`${((ix % 72) + 72) % 72}_${iy}`); // colonne ramenée entre 0 et 71
+      if (noms.length >= 16) return noms; // limite
+    }
+  }
+  return noms;
+}
