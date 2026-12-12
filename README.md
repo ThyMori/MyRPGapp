@@ -52,6 +52,7 @@ Fixe l'adresse AVANT d'installer l'app sur des téléphones.
 | 0.27.2 | Globe : pendant le geste, une vraie sphère 3D texturée tourne sur la carte graphique (fluide) ; le dessin net des frontières revient au repos. |
 | 0.27.3 | Le glissement vers la droite qui ouvre le menu latéral ne marche plus que depuis le bord gauche de l'écran (plus d'ouverture involontaire en naviguant sur la carte). |
 | 0.27.4 | Plus de zoom de la page (pincement, double-toucher) ni de rechargement en tirant vers le bas ; bouton ⇄ en haut du menu latéral pour forcer un rechargement. |
+| 0.38.0 | Globe : sol redessiné d'après OpenStreetMap (routes et cours d'eau à leur vraie place) et objets 3D fabriqués en code (arbres, maisons, vigne, rochers, meules) à la place des pictogrammes. |
 | 0.37.2 | Globe : correction, le plafond interne de zoom (2 000×) bloquait à environ 7 km ; il est relevé pour que 3 cases tiennent bien dans la largeur de l'écran. |
 | 0.37.1 | Globe : zoom maximum porté à 3 km de large (3 cases sur la largeur de l'écran). |
 | 0.37.0 | Globe : chaque hexagone résume en pictogrammes (moyenne des couleurs de la tuile OpenStreetMap lue, jamais affichée) ; le fond de rues de 0.36.0 est retiré, le satellite reste. |
@@ -186,7 +187,7 @@ Le dossier `archive/` contient les règles additionnelles, objets, oracles et r�
 - Nouvelle version non visible : menu ⚙ → recharger, ou fermer et rouvrir l'app.
 
 ## Carte : globe terrestre (0.27.0)
-**Pictogrammes des cases (0.37.0)** : sous 25 km de large, chaque case résume la carte OpenStreetMap en pictogrammes. Le programme lit (sans jamais les afficher) les tuiles `tile.openstreetmap.org` de niveau 13 (au plus 120 par vue, 4 à la fois, pas de préchargement), classe chaque pixel d'après les couleurs de fond de la carte standard (`src/globe/terrainHexa.ts` : eau, forêt, prairie, champs, vigne, bâti, lande, sable, roche), compte par case, et dessine le sol dominant (jusqu'à 3 signes) et un deuxième s'il pèse 15 % ou plus (`src/screens/globePictos.ts`). Résumés gardés sur l'appareil (`localStorage globe.hexa`, 20 000 cases au plus) : réutilisables sans réseau. Attribution © contributeurs d'OpenStreetMap sous la carte. Limites : les routes, noms et contours sont ignorés ; une case au bord d'une tuile non encore lue peut être provisoire.
+**Sol redessiné et objets 3D (0.38.0)** : sous 25 km de large, le sol est redessiné d'après les tuiles `tile.openstreetmap.org` (niveau 10 à 16 selon le zoom ; jamais affichées telles quelles) : chaque pixel est classé d'après les couleurs de la carte standard, texte et contours sont effacés par les voisins, routes et cours d'eau restent à leur place (`src/globe/sol.ts`, `terrainHexa.ts`). Les objets 3D (arbres, maisons, pieds de vigne, buissons, rochers, meules) sont placés d'après les types de sol des tuiles de niveau 13 (`src/globe/props.ts`, placement déterministe) et fabriqués en code (`src/globe/propsMesh.ts` : aucune ressource externe, aucune licence). Rendu 3D instancié, vue de dessus avec hauteur inclinée. Visibles quand une case fait au moins 12 px de rayon. Le satellite revient si OpenStreetMap ne répond pas. Les pictogrammes 2D de 0.37.0 sont retirés.
 
 **Mesure (0.35.0)** : bouton Mesure sous la barre du globe ; voir la version 0.35.0 ci-dessus.
 

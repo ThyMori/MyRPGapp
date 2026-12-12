@@ -89,3 +89,6 @@ export const SOURCE_DONNEES: SourceTuiles = {
   url: (z, x, y) => `https://tile.openstreetmap.org/${z}/${x}/${y}.png`, // niveau/colonne/ligne
 };
 export const NIVEAU_DONNEES = 13; // niveau des tuiles lues (environ 18 m par pixel : une case de 1 km fait environ 55 pixels)
+
+// Tuiles OpenStreetMap lues pour redessiner le sol (jamais affichées telles quelles) : niveau 16 au plus.
+export const SOURCE_SOL: SourceTuiles = { ...SOURCE_DONNEES, niveauMax: 16 };

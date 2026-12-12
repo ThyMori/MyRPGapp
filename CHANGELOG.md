@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.38.0 — 2026-12-12
+- Globe : sol redessiné d'après OpenStreetMap (routes et cours d'eau à leur place) et objets 3D (arbres, maisons, rochers) à la place des pictogrammes
+
 ## 0.37.2 — 2026-12-12
 - Globe : le plafond de zoom empêchait d'atteindre 3 cases par écran
 

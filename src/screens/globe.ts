@@ -11,12 +11,13 @@ import { byId } from '../ui/dom'; // éléments
 import { onScreenShown } from '../ui/nav'; // navigation
 import { centrerSur, lireVue, montrerRegions, nommerPays, tourner, zoomer, zoomMaxPour, type VueGlobe } from '../globe/vue'; // logique pure
 import { carresVisibles, echelle, placerEtiquettes, seuilLocalites, seuilPopulation, type Ville } from '../globe/villes'; // villes du globe
-import { LARGEUR_HEXAS_KM, centreHexa, hexasVisibles, sommetsHexa } from '../globe/hexa'; // cases à 1 km de centre à centre
-import { dessinerResume } from './globePictos'; // pictogrammes des cases
-import { ajouterTuile, cle as cleHexa, coder, decoder, resumer, type Comptes, type Resume } from '../globe/terrainHexa'; // résumé des cases
+import { LARGEUR_HEXAS_KM, hexasVisibles, sommetsHexa } from '../globe/hexa'; // cases à 1 km de centre à centre
+import { genererProps, type Prop } from '../globe/props'; // objets posés sur le sol
+import { creerObjets } from '../globe/propsMesh'; // modèles 3D des objets
+import { styliser } from '../globe/sol'; // sol redessiné
 import { distanceKm, longueurKm, texteDistance, type Point } from '../globe/mesure'; // outil de mesure
 import { construireMaillage, pointEcran, rhoMax } from '../globe/maillage'; // maillage du globe vu de face
-import { FENETRE, TAILLE_TUILE, colonne, ligne, fenetre as fenetreTuiles, niveauTuiles, SOURCES, SOURCE_DONNEES, NIVEAU_DONNEES, type Fenetre } from '../globe/tuiles'; // tuiles satellite
+import { FENETRE, TAILLE_TUILE, colonne, ligne, fenetre as fenetreTuiles, niveauTuiles, SOURCES, SOURCE_DONNEES, SOURCE_SOL, NIVEAU_DONNEES, type Fenetre } from '../globe/tuiles'; // tuiles satellite
 import { choisirCarte, comparer, corriger, decalerMois, enTexte, grilleMois, maintenant, type Instant } from '../globe/date'; // date du monde
 import { openDialog, closeTopDialog } from '../ui/dialogs'; // fenêtres
 
@@ -41,7 +42,14 @@ const mosaique = { canvas: document.createElement('canvas'), tex: null as unknow
 const ancienne = { canvas: document.createElement('canvas'), tex: null as unknown as THREE.CanvasTexture, plein: false }; // fenêtre précédente, gardée à l'écran le temps que la nouvelle arrive
 const imagesTuiles = new Map<string, HTMLImageElement>(); // tuiles déjà demandées (clé z/x/y)
 let fenetreCourante: Fenetre | null = null; // fenêtre de tuiles montrée
-let source = 0; // numéro de la source de tuiles utilisée (SOURCES)
+let source = 0; // numéro de la source de tuiles satellite utilisée (SOURCES)
+let modeSol = false; // de près, le sol est redessiné d'après OpenStreetMap (sinon image satellite)
+let modeSolEchec = false; // OpenStreetMap injoignable : on reste sur le satellite
+
+// Source de tuiles en cours.
+function sourceActive() {
+  return modeSol ? SOURCE_SOL : SOURCES[source]; // sol redessiné ou satellite
+}
 let tuilesEchec = 0; // tuiles qui ont échoué dans la fenêtre courante
 let repli = false; // le shader a échoué : on utilise une matière simple (photo seule)
 let tuilesPosees = 0; // nombre de tuiles posées dans la fenêtre courante
@@ -57,13 +65,11 @@ let dernierCalcul = 0; // date du dernier calcul du pays central
 let dessinPrevu = false; // un dessin est-il déjà demandé ?
 let canvas: HTMLCanvasElement; // zone de dessin nette (2D), visible au repos
 let glCanvas: HTMLCanvasElement; // zone 3D, visible pendant le geste
-let gl: { rend: THREE.WebGLRenderer; scene: THREE.Scene; cam: THREE.OrthographicCamera; maille: THREE.Mesh; points: THREE.Group; matiere: THREE.ShaderMaterial } | null = null; // scène 3D (null = indisponible)
-const comptesHexa: Comptes = new Map(); // pixels comptés par case pendant cette session
-const resumes = new Map<string, Resume>(); // résumé de chaque case connue (aussi gardé sur l'appareil)
+let gl: { rend: THREE.WebGLRenderer; scene: THREE.Scene; cam: THREE.OrthographicCamera; maille: THREE.Mesh; points: THREE.Group; matiere: THREE.ShaderMaterial; objets: ReturnType<typeof creerObjets> } | null = null; // scène 3D (null = indisponible)
+const propsTuiles = new Map<string, Prop[]>(); // objets de chaque tuile de données lue (clé « x/y »)
 const tuilesLues = new Set<string>(); // tuiles de données déjà lues (ou en cours)
 const fileDonnees: { x: number; y: number }[] = []; // tuiles de données à télécharger
 let actifsDonnees = 0; // téléchargements de données en cours
-let minuteurSauve: number | undefined; // minuteur de sauvegarde des résumés
 let donneesBloquees = false; // la lecture des pixels est refusée (tuile non lisible)
 let mesureActive = false; // l'outil de mesure est-il actif ?
 let mesurePoints: Point[] = []; // points posés par l'outil de mesure
@@ -322,10 +328,10 @@ function dessiner(): void {
   }
   // Cases hexagonales (1 km de centre à centre), quand l'écran fait 25 km de large ou moins ; chacune résume la carte OpenStreetMap en pictogrammes.
   const largeurKm = (w * 6371) / rayon(); // largeur de l'écran en km
-  byId('globe-attrib').textContent = !carteHistorique && largeurKm <= LARGEUR_HEXAS_KM ? ' · Pictogrammes : © contributeurs d’OpenStreetMap.' : ''; // attribution
+  byId('globe-attrib').textContent = !carteHistorique && largeurKm <= LARGEUR_HEXAS_KM ? ' · Carte : © contributeurs d’OpenStreetMap.' : ''; // attribution
   if (!carteHistorique && largeurKm <= LARGEUR_HEXAS_KM) {
     const hauteurKm = (h * 6371) / rayon(); // hauteur de l'écran en km
-    if (!enGeste) demanderDonnees(largeurKm, hauteurKm); // tuiles de données de la zone visible
+    if (!enGeste && (rayon() * 0.5774) / 6371 >= 12) demanderDonnees(largeurKm, hauteurKm); // tuiles de données de la zone visible (seulement si les cases sont assez grandes)
     const cases = hexasVisibles(vue.lon, vue.lat, largeurKm / 2, hauteurKm / 2); // cases visibles
     g.lineWidth = 1; // trait fin
     g.strokeStyle = 'rgba(255,255,255,0.55)'; // blanc translucide
@@ -337,16 +343,6 @@ function dessiner(): void {
       g.closePath();
     }
     g.stroke(); // tout d'un coup
-    // Pictogrammes : le sol dominant de chaque case (moyenne des couleurs de la carte OpenStreetMap).
-    for (const hx of cases) {
-      const r = resumes.get(cleHexa(hx)); // résumé de la case
-      if (!r || r.principal === 'terre') continue; // rien à montrer
-      const c = centreHexa(hx); // centre de la case
-      const pc = proj([c.lon, c.lat]); // à l'écran
-      const pv = proj(sommetsHexa(hx)[0]); // un sommet, pour avoir le rayon en pixels
-      if (!pc || !pv) continue; // hors du globe
-      dessinerResume(g, r, pc[0], pc[1], Math.hypot(pv[0] - pc[0], pv[1] - pc[1])); // les signes
-    }
   }
   // Outil de mesure : ligne (grand cercle) entre les points posés, distance de chaque segment et total.
   if (mesurePoints.length > 0) {
@@ -511,8 +507,8 @@ function creerGL(): void {
     const rend = new THREE.WebGLRenderer({ canvas: glCanvas, antialias: true, alpha: true }); // moteur
     rend.debug.onShaderError = (g, _p, _vs, fs) => replier(g.getShaderInfoLog(fs) ?? 'shader'); // si la carte graphique refuse le shader : repli
     const scene = new THREE.Scene(); // scène
-    const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 100); // caméra sans perspective
-    cam.position.z = 10; // recule un peu
+    const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 4000); // caméra sans perspective
+    cam.position.z = 2000; // recule assez pour voir les objets en hauteur
     const matiere = faireMatiere(); // photo du globe + tuiles satellite de près
     const maille = new THREE.Mesh(new THREE.BufferGeometry(), matiere); // le globe vu de face
     maille.frustumCulled = false; // la géométrie change à chaque image
@@ -524,8 +520,9 @@ function creerGL(): void {
     points.position.z = 1; // devant le globe
     points.visible = false; // caché tant qu'on ne connaît pas la position
     maille.renderOrder = 0;
-    scene.add(maille, points);
-    gl = { rend, scene, cam, maille, points, matiere };
+    const objets = creerObjets(6000); // arbres, maisons… en 3D
+    scene.add(maille, points, objets.groupe);
+    gl = { rend, scene, cam, maille, points, matiere, objets };
     chargerPhoto(); // texture du globe
   } catch {
     gl = null; // pas de WebGL : on garde le dessin 2D léger
@@ -559,10 +556,27 @@ function chargerPhoto(): void {
 function poserTuile(img: HTMLImageElement, z: number, x: number, y: number): void {
   const f = fenetreCourante; // fenêtre montrée
   if (!f || f.z !== z || x < f.x0 || x >= f.x0 + f.n || y < f.y0 || y >= f.y0 + f.n) return; // tuile périmée
-  mosaique.canvas.getContext('2d')!.drawImage(img, (x - f.x0) * TAILLE_TUILE, (y - f.y0) * TAILLE_TUILE, TAILLE_TUILE, TAILLE_TUILE); // à sa place
+  const mctx = mosaique.canvas.getContext('2d')!; // dessin de la mosaïque
+  if (modeSol) {
+    // Sol redessiné : couleurs unies, routes et cours d'eau à leur place.
+    const c = document.createElement('canvas'); // lecture de la tuile
+    c.width = TAILLE_TUILE; c.height = TAILLE_TUILE;
+    const cx = c.getContext('2d', { willReadFrequently: true })!;
+    cx.drawImage(img, 0, 0, TAILLE_TUILE, TAILLE_TUILE);
+    try {
+      const px = styliser(cx.getImageData(0, 0, TAILLE_TUILE, TAILLE_TUILE).data); // pixels redessinés
+      mctx.putImageData(new ImageData(px as Uint8ClampedArray<ArrayBuffer>, TAILLE_TUILE, TAILLE_TUILE), (x - f.x0) * TAILLE_TUILE, (y - f.y0) * TAILLE_TUILE); // à sa place
+    } catch {
+      modeSolEchec = true; // lecture refusée : retour au satellite
+      demander();
+      return;
+    }
+  } else {
+    mctx.drawImage(img, (x - f.x0) * TAILLE_TUILE, (y - f.y0) * TAILLE_TUILE, TAILLE_TUILE, TAILLE_TUILE); // à sa place
+  }
   mosaique.tex.needsUpdate = true; // la carte graphique reprend la mosaïque
   tuilesPosees++; // une de plus
-  if (tuilesPosees === 1) info.textContent = `Image satellite : ${SOURCES[source].nom}.`; // source affichée
+  if (tuilesPosees === 1) info.textContent = modeSol ? 'Sol redessiné d’après OpenStreetMap.' : `Image satellite : ${SOURCES[source].nom}.`; // source affichée
   if (tuilesPosees >= f.tuiles.length && gl) gl.matiere.uniforms.uActifVieux.value = 0; // fenêtre complète : on lâche l'ancienne
 }
 
@@ -581,7 +595,12 @@ function echecTuile(f: Fenetre): void {
   if (fenetreCourante !== f) return; // fenêtre périmée
   tuilesEchec++; // une de plus
   if (tuilesEchec >= 3 && tuilesPosees === 0) {
-    if (source + 1 < SOURCES.length) {
+    if (modeSol) {
+      modeSolEchec = true; // OpenStreetMap ne répond pas : retour au satellite
+      info.textContent = 'OpenStreetMap indisponible : image satellite à la place.'; // dit ce qui se passe
+      fenetreCourante = null; // on recommence la fenêtre
+      demander(); // relance
+    } else if (source + 1 < SOURCES.length) {
       source++; // source suivante
       info.textContent = `Tuiles indisponibles, essai avec ${SOURCES[source].nom}…`; // dit ce qui se passe
       fenetreCourante = null; // on recommence la fenêtre
@@ -592,26 +611,7 @@ function echecTuile(f: Fenetre): void {
   }
 }
 
-// Charge les résumés gardés sur l'appareil (cases déjà vues, utilisables sans réseau).
-function lireResumes(): void {
-  try {
-    const brut = JSON.parse(localStorage.getItem('globe.hexa') ?? '{}') as Record<string, string>; // clé → texte codé
-    for (const [k, v] of Object.entries(brut)) { const r = decoder(v); if (r) resumes.set(k, r); } // relit chaque case
-  } catch { /* données illisibles : on repart de zéro */ }
-}
-
-// Garde les résumés sur l'appareil (au plus 20 000 cases, les plus récentes).
-function sauverResumes(): void {
-  window.clearTimeout(minuteurSauve);
-  minuteurSauve = window.setTimeout(() => {
-    while (resumes.size > 20000) resumes.delete(resumes.keys().next().value as string); // oublie les plus anciennes
-    const sortie: Record<string, string> = {}; // clé → texte codé
-    for (const [k, r] of resumes) sortie[k] = coder(r); // écrit chaque case
-    try { localStorage.setItem('globe.hexa', JSON.stringify(sortie)); } catch { /* stockage plein : tant pis */ }
-  }, 1500);
-}
-
-// Lit une tuile OpenStreetMap arrivée : les couleurs comptées case par case, puis résumées.
+// Lit une tuile OpenStreetMap arrivée : ses couleurs donnent les arbres, maisons… à poser (jamais la carte elle-même).
 function lireTuileDonnees(img: HTMLImageElement, x: number, y: number): void {
   const c = document.createElement('canvas'); // canevas de lecture
   c.width = 256; c.height = 256;
@@ -619,13 +619,9 @@ function lireTuileDonnees(img: HTMLImageElement, x: number, y: number): void {
   ctx.drawImage(img, 0, 0, 256, 256); // la tuile
   let pixels: Uint8ClampedArray;
   try { pixels = ctx.getImageData(0, 0, 256, 256).data; } catch { donneesBloquees = true; return; } // lecture refusée (tuile non autorisée)
-  for (const h of ajouterTuile(comptesHexa, pixels, NIVEAU_DONNEES, x, y)) {
-    const k = cleHexa(h); // clé de la case
-    const r = resumer(comptesHexa.get(k)!); // moyenne de la case
-    if (r) { resumes.delete(k); resumes.set(k, r); } // garde (au bout de la liste = récente)
-  }
-  sauverResumes(); // mémorise
-  demander(); // redessine avec les nouveaux pictogrammes
+  propsTuiles.set(`${x}/${y}`, genererProps(pixels, NIVEAU_DONNEES, x, y)); // objets de la tuile
+  if (propsTuiles.size > 150) propsTuiles.delete(propsTuiles.keys().next().value as string); // garde au plus 150 tuiles
+  demander(); // redessine avec les nouveaux objets
 }
 
 // Lance les téléchargements en attente (quelques-uns à la fois, par politesse envers le serveur).
@@ -673,9 +669,12 @@ function majTuiles(): void {
     fenetreCourante = null;
     return;
   }
-  const z = niveauTuiles(rayon(), vue.lat, SOURCES[source].niveauMax); // niveau voulu
+  const sol = !modeSolEchec && !carteHistorique && (canvas.clientWidth * 6371) / rayon() <= LARGEUR_HEXAS_KM; // assez près : sol redessiné
+  const change = sol !== modeSol; // changement de source ?
+  modeSol = sol; // adopte
+  const z = niveauTuiles(rayon(), vue.lat, sourceActive().niveauMax); // niveau voulu
   const cur = fenetreCourante; // fenêtre en place
-  if (cur && cur.z === z && gardeFenetre(cur)) return; // le centre est encore bien à l'intérieur : on ne change rien
+  if (!change && cur && cur.z === z && gardeFenetre(cur)) return; // le centre est encore bien à l'intérieur : on ne change rien
   const f = fenetreTuiles(vue.lon, vue.lat, z); // nouvelle fenêtre
   if (cur && tuilesPosees > 0) {
     // L'ancienne mosaïque reste affichée sous la nouvelle, jusqu'à ce que celle-ci soit remplie.
@@ -693,7 +692,7 @@ function majTuiles(): void {
   (u.uBornes.value as THREE.Vector4).set(f.lonMin, f.lonMax, f.yMin, f.yMax); // limites pour le shader
   u.uActif.value = 1; // active
   for (const { x, y } of f.tuiles) {
-    const cle = `${source}/${f.z}/${x}/${y}`; // identifiant de la tuile (source comprise)
+    const cle = `${modeSol ? 'sol' : source}/${f.z}/${x}/${y}`; // identifiant de la tuile (source comprise)
     const connue = imagesTuiles.get(cle); // déjà demandée ?
     if (connue) {
       if (connue.complete && connue.naturalWidth > 0) poserTuile(connue, f.z, x, y); // déjà là : on la pose
@@ -705,7 +704,7 @@ function majTuiles(): void {
     img.onerror = () => { imagesTuiles.delete(cle); echecTuile(f); }; // échec (réseau, adresse refusée) : on le note
     imagesTuiles.set(cle, img); // note la demande
     if (imagesTuiles.size > 150) imagesTuiles.delete(imagesTuiles.keys().next().value as string); // garde au plus 150 tuiles en mémoire
-    img.src = SOURCES[source].url(f.z, x, y); // télécharge
+    img.src = sourceActive().url(f.z, x, y); // télécharge
   }
 }
 
@@ -721,6 +720,37 @@ function verifierRendu(w: number, h: number): void {
   byId('globe-diag').textContent = ` · 3D ${repli ? 'simple' : 'shader'} pixel ${px[0]},${px[1]},${px[2]},${px[3]} · tuiles ${tuilesPosees}/${fenetreCourante?.tuiles.length ?? 0}${tuilesEchec ? ` (échecs ${tuilesEchec})` : ''} · ${carte}`; // diagnostic
   const vide = px[0] + px[1] + px[2] === 0 || px[3] === 0; // noir ou transparent
   if (vide && !repli) replier('rendu 3D vide (pixel du centre noir)'); // la 3D complète ne donne rien : photo simple
+}
+
+// Place les objets 3D (arbres, maisons…) des tuiles lues, seulement quand les cases sont assez grandes pour qu'on les distingue.
+function majObjets(w: number, h: number, R: number): void {
+  if (!gl) return;
+  const { groupe, meshes } = gl.objets; // objets 3D
+  const rayonHexa = (R * 0.5774) / 6371; // rayon d'une case en pixels
+  if (modeSol === false || rayonHexa < 12 || propsTuiles.size === 0) { groupe.visible = false; return; } // trop loin : rien
+  const echelle = rayonHexa * 0.3; // hauteur d'un arbre en pixels
+  const compte = meshes.map(() => 0); // objets posés par sorte
+  const m = new THREE.Matrix4(); // matrice d'un objet
+  const q = new THREE.Quaternion(); // rotation
+  const axe = new THREE.Vector3(0, 0, 1); // axe vertical
+  const pos = new THREE.Vector3(); // position
+  const sc = new THREE.Vector3(); // taille
+  for (const liste of propsTuiles.values()) {
+    for (const p of liste) {
+      const k = p.objet; // sorte d'objet
+      if (compte[k] >= 6000) continue; // plafond d'instances atteint
+      const pt = pointEcran(p.lon, p.lat, vue.lon, vue.lat, R); // position à l'écran (null si face cachée)
+      if (!pt || Math.abs(pt.x) > w / 2 + 40 || Math.abs(pt.y) > h / 2 + 40) continue; // hors de l'écran
+      q.setFromAxisAngle(axe, p.angle); // tourne l'objet
+      pos.set(pt.x, pt.y, 0); // sur le sol
+      const s = echelle * p.taille; // taille de cet objet
+      sc.set(s, s, s);
+      m.compose(pos, q, sc);
+      meshes[k].setMatrixAt(compte[k]++, m); // pose l'instance
+    }
+  }
+  meshes.forEach((mesh, k) => { mesh.count = compte[k]; mesh.instanceMatrix.needsUpdate = true; }); // met à jour
+  groupe.visible = compte.some((c) => c > 0); // montré s'il y a quelque chose
 }
 
 // Dessine la vue 3D (même cadrage que le dessin 2D).
@@ -745,6 +775,7 @@ function dessinerGL(): void {
   const pt = position ? pointEcran(position.lon, position.lat, vue.lon, vue.lat, R) : null; // point bleu à l'écran
   gl.points.visible = pt !== null; // caché s'il est derrière le globe
   if (pt) gl.points.position.set(pt.x, pt.y, 1); // place le point
+  majObjets(w, h, R); // arbres, maisons… posés sur le sol
   gl.rend.render(gl.scene, gl.cam); // dessine
   verifierRendu(w, h); // contrôle que quelque chose est bien dessiné
 }
@@ -1075,7 +1106,6 @@ export function initGlobe(): void {
   glCanvas = byId('globe-gl') as HTMLCanvasElement; // zone 3D
   creerGL(); // scène 3D
   info = byId('globe-info'); // ligne d'information
-  lireResumes(); // cases déjà résumées lors des visites précédentes
   brancherGestes(); // gestes
   brancherDate(); // date du monde
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') garderVue(); }); // app quittée : on garde la vue
