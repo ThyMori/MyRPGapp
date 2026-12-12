@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.30.6 — 2026-12-12
+- Globe : position et zoom gardés au relancement
+
 ## 0.30.5 — 2026-12-12
 - Globe : contrôle du rendu 3D et diagnostic affiché en bas de la carte
 

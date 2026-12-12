@@ -50,3 +50,15 @@ export function nommerPays(zoom: number): boolean {
 export function montrerRegions(zoom: number): boolean {
   return zoom >= ZOOM_REGION; // assez près pour distinguer les régions
 }
+
+// Relit une vue gardée (texte JSON) ; null si le texte est absent ou invalide. Les valeurs sont ramenées dans les bornes.
+export function lireVue(brut: string | null): VueGlobe | null {
+  if (!brut) return null; // rien de gardé
+  try {
+    const o = JSON.parse(brut) as Partial<VueGlobe>; // objet lu
+    if (![o.lon, o.lat, o.zoom].every((n) => typeof n === 'number' && Number.isFinite(n))) return null; // valeurs invalides
+    return { lon: normaliserLon(o.lon as number), lat: borner(o.lat as number, -85, 85), zoom: borner(o.zoom as number, ZOOM_MIN, ZOOM_MAX) }; // dans les bornes
+  } catch {
+    return null; // JSON illisible
+  }
+}

@@ -1,6 +1,6 @@
 // Tests de la logique pure du globe.
 import { describe, expect, it } from 'vitest'; // outils de test
-import { borner, centrerSur, montrerRegions, nommerPays, normaliserLon, tourner, zoomer, ZOOM_MAX, ZOOM_MIN } from './vue'; // code testé
+import { borner, centrerSur, lireVue, montrerRegions, nommerPays, normaliserLon, tourner, zoomer, ZOOM_MAX, ZOOM_MIN } from './vue'; // code testé
 
 const base = { lon: 0, lat: 0, zoom: 1 }; // vue de départ
 
@@ -40,5 +40,14 @@ describe('globe', () => {
   it('montre les régions seulement de très près', () => {
     expect(montrerRegions(5)).toBe(false); // zoom pays : pas de régions
     expect(montrerRegions(20)).toBe(true); // plus près : régions
+  });
+  it('relit une vue gardée', () => {
+    expect(lireVue('{"lon":2.3,"lat":48.8,"zoom":12}')).toEqual({ lon: 2.3, lat: 48.8, zoom: 12 }); // vue valide
+    expect(lireVue('{"lon":200,"lat":99,"zoom":999}')).toEqual({ lon: -160, lat: 85, zoom: ZOOM_MAX }); // ramenée dans les bornes
+  });
+  it('ignore une vue invalide', () => {
+    expect(lireVue(null)).toBeNull(); // rien
+    expect(lireVue('pas du json')).toBeNull(); // illisible
+    expect(lireVue('{"lon":1}')).toBeNull(); // incomplet
   });
 });

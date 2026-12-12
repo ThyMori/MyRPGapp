@@ -9,14 +9,15 @@ import type { Topology } from 'topojson-specification'; // type du fichier
 import { numericToAlpha2 } from 'i18n-iso-countries'; // code ONU → code à 2 lettres
 import { byId } from '../ui/dom'; // éléments
 import { onScreenShown } from '../ui/nav'; // navigation
-import { centrerSur, montrerRegions, nommerPays, tourner, zoomer, type VueGlobe } from '../globe/vue'; // logique pure
+import { centrerSur, lireVue, montrerRegions, nommerPays, tourner, zoomer, type VueGlobe } from '../globe/vue'; // logique pure
 import { FENETRE, TAILLE_TUILE, colonne, ligne, fenetre as fenetreTuiles, niveauTuiles, SOURCES, type Fenetre } from '../globe/tuiles'; // tuiles satellite
 import { choisirCarte, comparer, corriger, decalerMois, enTexte, grilleMois, maintenant, type Instant } from '../globe/date'; // date du monde
 import { openDialog, closeTopDialog } from '../ui/dialogs'; // fenêtres
 
 type Pays = Feature & { id?: string | number }; // un pays : forme + code numérique ONU
 
-let vue: VueGlobe = { lon: 10, lat: 30, zoom: 1 }; // vue courante
+const vueGardee = lireVue(localStorage.getItem('globe.vue')); // vue de la dernière fois (null au tout premier lancement)
+let vue: VueGlobe = vueGardee ?? { lon: 10, lat: 30, zoom: 1 }; // vue courante
 let pays: Pays[] = []; // pays détaillés (50 m), au repos
 let frontieres: MultiLineString | null = null; // frontières détaillées
 let paysLeger: Pays[] = []; // pays simplifiés (110 m), pendant le geste
@@ -490,6 +491,7 @@ function geste(): void {
   window.clearTimeout(minuteurRepos); // repousse le retour au net
   minuteurRepos = window.setTimeout(() => {
     enGeste = false; // retour au détail
+    garderVue(); // la vue est stable : on la garde
     dernierCalcul = 0; // force le calcul du pays
     demander(); // dessin net
   }, 150);
@@ -520,6 +522,15 @@ function demander(): void {
   });
 }
 
+// Garde la vue (position et zoom) sur l'appareil, pour la retrouver au prochain lancement.
+function garderVue(): void {
+  try {
+    localStorage.setItem('globe.vue', JSON.stringify(vue)); // écrit
+  } catch {
+    /* stockage plein ou interdit : on ne garde rien */
+  }
+}
+
 // Demande la position réelle de l'utilisateur ; la recentre si demandé.
 function localiser(recentrer: boolean): void {
   if (!navigator.geolocation) {
@@ -529,7 +540,10 @@ function localiser(recentrer: boolean): void {
   navigator.geolocation.getCurrentPosition(
     (p) => {
       position = { lon: p.coords.longitude, lat: p.coords.latitude }; // mémorise (en mémoire seulement)
-      if (recentrer) vue = centrerSur(vue, position.lon, position.lat); // amène le globe sur toi
+      if (recentrer) {
+        vue = centrerSur(vue, position.lon, position.lat); // amène le globe sur toi
+        garderVue(); // et le garde
+      }
       info.textContent = 'Le point bleu est ta position réelle.'; // explication
       demander(); // redessine
     },
@@ -751,16 +765,19 @@ export function initGlobe(): void {
   info = byId('globe-info'); // ligne d'information
   brancherGestes(); // gestes
   brancherDate(); // date du monde
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') garderVue(); }); // app quittée : on garde la vue
+  window.addEventListener('pagehide', garderVue); // idem à la fermeture
   byId('globe-position').addEventListener('click', () => localiser(true)); // bouton « Ma position »
   byId('globe-monde').addEventListener('click', () => {
     vue = { ...vue, zoom: 1 }; // globe entier
+    garderVue(); // le garde
     demander(); // redessine
   });
   new ResizeObserver(demander).observe(canvas); // redessine si la taille change
   onScreenShown('carte', () => {
     majTextes(); // l'heure du moment avance : on rafraîchit le texte
     void charger(); // charge les pays au premier affichage
-    if (!position) localiser(true); // première fois : va chercher la position
+    if (!position) localiser(vueGardee === null); // va chercher la position ; ne recentre que si aucune vue n'était gardée
     demander(); // dessine
   });
 }
