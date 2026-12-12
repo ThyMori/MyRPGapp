@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.34.1 — 2026-12-12
+- Globe : hexagones à 1 km de centre à centre (et non 1 km de rayon)
+
 ## 0.34.0 — 2026-12-12
 - Globe : grille d'hexagones de 1 km de rayon dès 50 km de large, zoom maximum 8 km de large
 

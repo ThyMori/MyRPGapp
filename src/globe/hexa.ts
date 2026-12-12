@@ -1,6 +1,7 @@
-// Logique pure de la grille d'hexagones du globe (sans DOM ni réseau) : cases de 1 km de rayon, pointe en haut.
+// Logique pure de la grille d'hexagones du globe (sans DOM ni réseau) : cases dont les centres voisins sont à 1 km, pointe en haut.
 
-export const RAYON_HEXA_KM = 1; // rayon d'une case (du centre à un sommet)
+export const ENTRE_CENTRES_KM = 1; // distance du centre d'une case au centre de sa voisine
+export const RAYON_HEXA_KM = ENTRE_CENTRES_KM / Math.sqrt(3); // rayon d'une case (du centre à un sommet), environ 577 m
 export const LARGEUR_HEXAS_KM = 50; // les cases apparaissent quand l'écran fait au plus cette largeur
 const KM_PAR_DEGRE = 111.195; // longueur d'un degré de latitude (Terre de 6371 km)
 
