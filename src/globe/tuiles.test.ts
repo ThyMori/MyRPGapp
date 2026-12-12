@@ -1,6 +1,6 @@
 // Tests de la logique pure des tuiles.
 import { describe, expect, it } from 'vitest'; // outils de test
-import { SOURCES, colonne, fenetre, ligne, niveauTuiles } from './tuiles'; // code testé
+import { SOURCES, SOURCE_CARTE, colonne, fenetre, ligne, niveauTuiles, utiliserCarte } from './tuiles'; // code testé
 
 describe('tuiles', () => {
   it('choisit un niveau plus fin quand on zoome', () => {
@@ -33,5 +33,15 @@ describe('tuiles', () => {
   it("écrit l'adresse niveau/ligne/colonne pour chaque source", () => {
     for (const s of SOURCES) expect(s.url(6, 30, 20)).toMatch(/\/6\/20\/30\.jpe?g$/); // ordre z/y/x
     expect(SOURCES[0].niveauMax).toBeGreaterThan(SOURCES[1].niveauMax); // la première est la plus fine
+  });
+});
+
+describe('carte de rues', () => {
+  it('prend le relais au-delà du niveau 12 du satellite', () => {
+    expect(utiliserCarte(12, 12)).toBe(false);
+    expect(utiliserCarte(13, 12)).toBe(true);
+  });
+  it('adresse des tuiles OpenStreetMap (niveau/colonne/ligne)', () => {
+    expect(SOURCE_CARTE.url(13, 4000, 2900)).toBe('https://tile.openstreetmap.org/13/4000/2900.png');
   });
 });

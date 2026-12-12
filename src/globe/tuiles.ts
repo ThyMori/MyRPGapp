@@ -81,3 +81,15 @@ export const SOURCES: SourceTuiles[] = [
     url: (z, x, y) => `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/BlueMarble_NextGeneration/default/GoogleMapsCompatible_Level8/${z}/${y}/${x}.jpeg`, // niveau/ligne/colonne
   },
 ];
+
+// Carte de rues OpenStreetMap : prend le relais du satellite quand celui-ci n'est plus assez fin (très près).
+export const SOURCE_CARTE: SourceTuiles = {
+  nom: 'OpenStreetMap', // carte libre, © les contributeurs d'OpenStreetMap (ODbL)
+  niveauMax: 19,
+  url: (z, x, y) => `https://tile.openstreetmap.org/${z}/${x}/${y}.png`, // niveau/colonne/ligne
+};
+
+// Faut-il la carte de rues ? Oui si le niveau voulu dépasse le plus fin du satellite.
+export function utiliserCarte(niveauVoulu: number, niveauMaxSatellite: number): boolean {
+  return niveauVoulu > niveauMaxSatellite; // plus fin que le satellite
+}

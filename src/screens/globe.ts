@@ -14,7 +14,7 @@ import { carresVisibles, echelle, placerEtiquettes, seuilLocalites, seuilPopulat
 import { LARGEUR_HEXAS_KM, hexasVisibles, sommetsHexa } from '../globe/hexa'; // cases à 1 km de centre à centre
 import { distanceKm, longueurKm, texteDistance, type Point } from '../globe/mesure'; // outil de mesure
 import { construireMaillage, pointEcran, rhoMax } from '../globe/maillage'; // maillage du globe vu de face
-import { FENETRE, TAILLE_TUILE, colonne, ligne, fenetre as fenetreTuiles, niveauTuiles, SOURCES, type Fenetre } from '../globe/tuiles'; // tuiles satellite
+import { FENETRE, TAILLE_TUILE, colonne, ligne, fenetre as fenetreTuiles, niveauTuiles, SOURCES, SOURCE_CARTE, utiliserCarte, type Fenetre } from '../globe/tuiles'; // tuiles satellite
 import { choisirCarte, comparer, corriger, decalerMois, enTexte, grilleMois, maintenant, type Instant } from '../globe/date'; // date du monde
 import { openDialog, closeTopDialog } from '../ui/dialogs'; // fenêtres
 
@@ -39,7 +39,14 @@ const mosaique = { canvas: document.createElement('canvas'), tex: null as unknow
 const ancienne = { canvas: document.createElement('canvas'), tex: null as unknown as THREE.CanvasTexture, plein: false }; // fenêtre précédente, gardée à l'écran le temps que la nouvelle arrive
 const imagesTuiles = new Map<string, HTMLImageElement>(); // tuiles déjà demandées (clé z/x/y)
 let fenetreCourante: Fenetre | null = null; // fenêtre de tuiles montrée
-let source = 0; // numéro de la source de tuiles utilisée (SOURCES)
+let source = 0; // numéro de la source de tuiles satellite utilisée (SOURCES)
+let carteRues = false; // la carte de rues OpenStreetMap remplace-t-elle le satellite (très près) ?
+let carteRuesEchec = false; // OpenStreetMap injoignable : on reste sur le satellite
+
+// Source de tuiles en cours : carte de rues de très près, sinon satellite.
+function sourceActive() {
+  return carteRues ? SOURCE_CARTE : SOURCES[source]; // selon le niveau de zoom
+}
 let tuilesEchec = 0; // tuiles qui ont échoué dans la fenêtre courante
 let repli = false; // le shader a échoué : on utilise une matière simple (photo seule)
 let tuilesPosees = 0; // nombre de tuiles posées dans la fenêtre courante
@@ -539,7 +546,7 @@ function poserTuile(img: HTMLImageElement, z: number, x: number, y: number): voi
   mosaique.canvas.getContext('2d')!.drawImage(img, (x - f.x0) * TAILLE_TUILE, (y - f.y0) * TAILLE_TUILE, TAILLE_TUILE, TAILLE_TUILE); // à sa place
   mosaique.tex.needsUpdate = true; // la carte graphique reprend la mosaïque
   tuilesPosees++; // une de plus
-  if (tuilesPosees === 1) info.textContent = `Image satellite : ${SOURCES[source].nom}.`; // source affichée
+  if (tuilesPosees === 1) info.textContent = carteRues ? 'Carte : © contributeurs d’OpenStreetMap.' : `Image satellite : ${SOURCES[source].nom}.`; // source affichée
   if (tuilesPosees >= f.tuiles.length && gl) gl.matiere.uniforms.uActifVieux.value = 0; // fenêtre complète : on lâche l'ancienne
 }
 
@@ -558,7 +565,12 @@ function echecTuile(f: Fenetre): void {
   if (fenetreCourante !== f) return; // fenêtre périmée
   tuilesEchec++; // une de plus
   if (tuilesEchec >= 3 && tuilesPosees === 0) {
-    if (source + 1 < SOURCES.length) {
+    if (carteRues) {
+      carteRuesEchec = true; // OpenStreetMap ne répond pas : retour au satellite
+      info.textContent = 'Carte OpenStreetMap indisponible : image satellite à la place.'; // dit ce qui se passe
+      fenetreCourante = null; // on recommence la fenêtre
+      demander(); // relance
+    } else if (source + 1 < SOURCES.length) {
       source++; // source suivante
       info.textContent = `Tuiles indisponibles, essai avec ${SOURCES[source].nom}…`; // dit ce qui se passe
       fenetreCourante = null; // on recommence la fenêtre
@@ -579,9 +591,13 @@ function majTuiles(): void {
     fenetreCourante = null;
     return;
   }
-  const z = niveauTuiles(rayon(), vue.lat, SOURCES[source].niveauMax); // niveau voulu
+  const zVoulu = niveauTuiles(rayon(), vue.lat, SOURCE_CARTE.niveauMax); // niveau voulu sans limite de satellite
+  const rues = !carteRuesEchec && utiliserCarte(zVoulu, SOURCES[source].niveauMax); // très près : carte de rues
+  const change = rues !== carteRues; // changement de source ?
+  carteRues = rues; // adopte la source
+  const z = niveauTuiles(rayon(), vue.lat, sourceActive().niveauMax); // niveau voulu
   const cur = fenetreCourante; // fenêtre en place
-  if (cur && cur.z === z && gardeFenetre(cur)) return; // le centre est encore bien à l'intérieur : on ne change rien
+  if (!change && cur && cur.z === z && gardeFenetre(cur)) return; // le centre est encore bien à l'intérieur : on ne change rien
   const f = fenetreTuiles(vue.lon, vue.lat, z); // nouvelle fenêtre
   if (cur && tuilesPosees > 0) {
     // L'ancienne mosaïque reste affichée sous la nouvelle, jusqu'à ce que celle-ci soit remplie.
@@ -599,7 +615,7 @@ function majTuiles(): void {
   (u.uBornes.value as THREE.Vector4).set(f.lonMin, f.lonMax, f.yMin, f.yMax); // limites pour le shader
   u.uActif.value = 1; // active
   for (const { x, y } of f.tuiles) {
-    const cle = `${source}/${f.z}/${x}/${y}`; // identifiant de la tuile (source comprise)
+    const cle = `${carteRues ? 'osm' : source}/${f.z}/${x}/${y}`; // identifiant de la tuile (source comprise)
     const connue = imagesTuiles.get(cle); // déjà demandée ?
     if (connue) {
       if (connue.complete && connue.naturalWidth > 0) poserTuile(connue, f.z, x, y); // déjà là : on la pose
@@ -611,7 +627,7 @@ function majTuiles(): void {
     img.onerror = () => { imagesTuiles.delete(cle); echecTuile(f); }; // échec (réseau, adresse refusée) : on le note
     imagesTuiles.set(cle, img); // note la demande
     if (imagesTuiles.size > 150) imagesTuiles.delete(imagesTuiles.keys().next().value as string); // garde au plus 150 tuiles en mémoire
-    img.src = SOURCES[source].url(f.z, x, y); // télécharge
+    img.src = sourceActive().url(f.z, x, y); // télécharge
   }
 }
 
