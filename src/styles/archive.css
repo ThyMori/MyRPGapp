@@ -350,3 +350,9 @@ textarea.brp-txt {
   font-size: 0.85rem;
   color: var(--text-dim);
 }
+
+/* Bouton Mesure enfoncé (outil actif) */
+.globe-bar .btn.actif {
+  background: var(--accent, #ffd24a); /* couleur d'accent du jeu */
+  color: #1a1a1a;
+}

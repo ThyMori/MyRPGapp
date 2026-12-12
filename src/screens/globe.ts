@@ -12,6 +12,7 @@ import { onScreenShown } from '../ui/nav'; // navigation
 import { centrerSur, lireVue, montrerRegions, nommerPays, tourner, zoomer, zoomMaxPour, type VueGlobe } from '../globe/vue'; // logique pure
 import { carresVisibles, echelle, placerEtiquettes, seuilLocalites, seuilPopulation, type Ville } from '../globe/villes'; // villes du globe
 import { LARGEUR_HEXAS_KM, hexasVisibles, sommetsHexa } from '../globe/hexa'; // cases à 1 km de centre à centre
+import { distanceKm, longueurKm, texteDistance, type Point } from '../globe/mesure'; // outil de mesure
 import { construireMaillage, pointEcran, rhoMax } from '../globe/maillage'; // maillage du globe vu de face
 import { FENETRE, TAILLE_TUILE, colonne, ligne, fenetre as fenetreTuiles, niveauTuiles, SOURCES, type Fenetre } from '../globe/tuiles'; // tuiles satellite
 import { choisirCarte, comparer, corriger, decalerMois, enTexte, grilleMois, maintenant, type Instant } from '../globe/date'; // date du monde
@@ -55,6 +56,8 @@ let dessinPrevu = false; // un dessin est-il déjà demandé ?
 let canvas: HTMLCanvasElement; // zone de dessin nette (2D), visible au repos
 let glCanvas: HTMLCanvasElement; // zone 3D, visible pendant le geste
 let gl: { rend: THREE.WebGLRenderer; scene: THREE.Scene; cam: THREE.OrthographicCamera; maille: THREE.Mesh; points: THREE.Group; matiere: THREE.ShaderMaterial } | null = null; // scène 3D (null = indisponible)
+let mesureActive = false; // l'outil de mesure est-il actif ?
+let mesurePoints: Point[] = []; // points posés par l'outil de mesure
 let info: HTMLElement; // ligne d'information
 const noms = new Intl.DisplayNames(['fr'], { type: 'region' }); // noms de pays en français
 
@@ -321,6 +324,54 @@ function dessiner(): void {
       g.closePath();
     }
     g.stroke(); // tout d'un coup
+  }
+  // Outil de mesure : ligne (grand cercle) entre les points posés, distance de chaque segment et total.
+  if (mesurePoints.length > 0) {
+    g.lineWidth = 2.5; // trait
+    g.strokeStyle = '#ffd24a'; // jaune bien visible
+    g.setLineDash([8, 5]); // pointillés
+    for (let i = 1; i < mesurePoints.length; i++) {
+      g.beginPath();
+      chemin({ type: 'LineString', coordinates: [[mesurePoints[i - 1].lon, mesurePoints[i - 1].lat], [mesurePoints[i].lon, mesurePoints[i].lat]] }); // segment
+      g.stroke();
+    }
+    g.setLineDash([]); // trait plein pour les points
+    g.font = '600 13px system-ui, sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'bottom';
+    mesurePoints.forEach((p, i) => {
+      if (angleDuCentre(p) >= 90) return; // face cachée
+      const s = proj([p.lon, p.lat]); // position à l'écran
+      if (!s) return;
+      g.beginPath();
+      g.arc(s[0], s[1], 5, 0, Math.PI * 2); // le point
+      g.fillStyle = '#ffd24a';
+      g.fill();
+      g.lineWidth = 2;
+      g.strokeStyle = 'rgba(0,0,0,0.8)';
+      g.stroke();
+      if (i > 0) {
+        const m = proj([(p.lon + mesurePoints[i - 1].lon) / 2, (p.lat + mesurePoints[i - 1].lat) / 2]); // milieu approximatif du segment
+        if (m) {
+          const txt = texteDistance(distanceKm(mesurePoints[i - 1], p)); // distance du segment
+          g.lineWidth = 4;
+          g.strokeStyle = 'rgba(0,0,0,0.8)';
+          g.strokeText(txt, m[0], m[1] - 6);
+          g.fillStyle = '#ffd24a';
+          g.fillText(txt, m[0], m[1] - 6);
+        }
+      }
+    });
+    if (mesurePoints.length > 1) {
+      const total = `Total : ${texteDistance(longueurKm(mesurePoints))}`; // longueur totale
+      g.font = '700 15px system-ui, sans-serif';
+      g.lineWidth = 4;
+      g.strokeStyle = 'rgba(0,0,0,0.8)';
+      g.strokeText(total, w / 2, h - 36);
+      g.fillStyle = '#ffd24a';
+      g.fillText(total, w / 2, h - 36);
+    }
+    g.textBaseline = 'alphabetic'; // remet la valeur par défaut
   }
   // Échelle (en bas à gauche), dès le niveau pays.
   if (nommerPays(vue.zoom)) {
@@ -851,12 +902,33 @@ function brancherDate(): void {
   majTextes(); // textes de départ
 }
 
+// Pose un point de mesure là où l'on a touché (coordonnées de l'écran).
+function poserPointMesure(cx: number, cy: number): void {
+  const r = canvas.getBoundingClientRect(); // position du canevas
+  const ll = projection().invert?.([cx - r.left, cy - r.top]); // longitude, latitude touchées
+  if (!ll || !isFinite(ll[0]) || !isFinite(ll[1])) return; // en dehors du globe
+  mesurePoints.push({ lon: ll[0], lat: ll[1] }); // nouveau point
+  majMesure(); // textes et boutons
+  demander(); // redessine
+}
+
+// Met à jour le bouton Mesure, le bouton Effacer et le message.
+function majMesure(): void {
+  byId('globe-mesure').classList.toggle('actif', mesureActive); // bouton enfoncé
+  byId('globe-mesure').textContent = mesureActive ? 'Fin mesure' : 'Mesure'; // texte du bouton
+  byId('globe-mesure-effacer').hidden = mesurePoints.length === 0; // visible s'il y a des points
+  if (mesureActive) info.textContent = mesurePoints.length === 0 ? 'Mesure : touche la carte pour poser le premier point.' : `Mesure : ${mesurePoints.length} point(s), total ${texteDistance(longueurKm(mesurePoints))}. Touche pour en ajouter.`; // consigne
+  else majTextes(); // retour au texte habituel
+}
+
 // Branche les gestes : un pointeur tourne, deux pointeurs zooment, la molette zoome.
 function brancherGestes(): void {
   const zone = canvas.parentElement!; // les gestes sont reçus par la zone (les deux calques s'effacent à tour de rôle)
   const pointeurs = new Map<number, { x: number; y: number }>(); // pointeurs actifs
   let ecart = 0; // distance entre deux doigts
+  let departTap: { x: number; y: number; t: number; seul: boolean } | null = null; // début d'un éventuel toucher simple
   zone.addEventListener('pointerdown', (e) => {
+    departTap = { x: e.clientX, y: e.clientY, t: Date.now(), seul: pointeurs.size === 0 }; // un seul doigt au départ ?
     zone.setPointerCapture(e.pointerId); // suit le doigt hors du canevas
     pointeurs.set(e.pointerId, { x: e.clientX, y: e.clientY }); // note le pointeur
     if (pointeurs.size === 2) {
@@ -882,6 +954,8 @@ function brancherGestes(): void {
     demander(); // redessine
   });
   const fin = (e: PointerEvent) => {
+    if (e.type === 'pointerup' && mesureActive && departTap && departTap.seul && pointeurs.size === 1 && Math.hypot(e.clientX - departTap.x, e.clientY - departTap.y) < 8 && Date.now() - departTap.t < 600) poserPointMesure(e.clientX, e.clientY); // toucher bref : un point de mesure
+    if (pointeurs.size > 1) departTap = null; // pince : pas un toucher
     pointeurs.delete(e.pointerId); // retire le pointeur
     ecart = 0; // plus de pince
     dernierCalcul = 0; // force le calcul du pays
@@ -912,6 +986,17 @@ export function initGlobe(): void {
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') garderVue(); }); // app quittée : on garde la vue
   window.addEventListener('pagehide', garderVue); // idem à la fermeture
   byId('globe-position').addEventListener('click', () => localiser(true)); // bouton « Ma position »
+  byId('globe-mesure').addEventListener('click', () => {
+    mesureActive = !mesureActive; // active ou coupe l'outil
+    if (!mesureActive) mesurePoints = []; // en quittant, on efface
+    majMesure(); // met à jour l'affichage
+    demander(); // redessine
+  });
+  byId('globe-mesure-effacer').addEventListener('click', () => {
+    mesurePoints = []; // efface les points
+    majMesure(); // met à jour l'affichage
+    demander(); // redessine
+  });
   byId('globe-monde').addEventListener('click', () => {
     vue = { ...vue, zoom: 1 }; // globe entier
     garderVue(); // le garde

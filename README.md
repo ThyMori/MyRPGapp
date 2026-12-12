@@ -52,6 +52,7 @@ Fixe l'adresse AVANT d'installer l'app sur des téléphones.
 | 0.27.2 | Globe : pendant le geste, une vraie sphère 3D texturée tourne sur la carte graphique (fluide) ; le dessin net des frontières revient au repos. |
 | 0.27.3 | Le glissement vers la droite qui ouvre le menu latéral ne marche plus que depuis le bord gauche de l'écran (plus d'ouverture involontaire en naviguant sur la carte). |
 | 0.27.4 | Plus de zoom de la page (pincement, double-toucher) ni de rechargement en tirant vers le bas ; bouton ⇄ en haut du menu latéral pour forcer un rechargement. |
+| 0.35.0 | Globe : outil de mesure. Bouton Mesure : on touche la carte pour poser des points, la distance de chaque segment et le total s'affichent (grand cercle, `src/globe/mesure.ts`) ; Effacer, Fin mesure. |
 | 0.34.2 | Globe : la grille d'hexagones apparaît dès 25 km de large (au lieu de 50). |
 | 0.34.1 | Globe : correction d'échelle, les centres d'hexagones voisins sont à 1 km (rayon de case 577 m). |
 | 0.34.0 | Globe : zooms supplémentaires jusqu'à 8 km de large avec une grille d'hexagones dont les centres voisins sont à 1 km (rayon 577 m, pointe en haut, `src/globe/hexa.ts`) visible dès 25 km de large ; contours seulement pour l'instant. |
@@ -181,6 +182,8 @@ Le dossier `archive/` contient les règles additionnelles, objets, oracles et r�
 - Nouvelle version non visible : menu ⚙ → recharger, ou fermer et rouvrir l'app.
 
 ## Carte : globe terrestre (0.27.0)
+**Mesure (0.35.0)** : bouton Mesure sous la barre du globe ; voir la version 0.35.0 ci-dessus.
+
 Première étape de la carte repensée : un globe en 3D apparente (projection orthographique, d3-geo) qu'on tourne au doigt ou à la souris, avec le point bleu de ta position réelle (géolocalisation, non enregistrée). Photo de la Terre en basse définition (NASA Blue Marble, domaine public, `public/globe/terre-2048.jpg`, 2048×1024) ; frontières Natural Earth via world-atlas ; noms de pays en français. Zoom maximal : un pays, avec son nom et sa frontière. Hors ligne : les données sont dans l'app. L'ancienne carte (0.25.0) reste sur la branche `archive-carte-0.25.0`. **Localités (0.33.0)** : à partir de 40×, les localités viennent de GeoNames (https://www.geonames.org, CC BY 4.0, via le paquet npm all-the-cities, MIT) : 135 233 localités d'au moins 1 000 habitants, en 841 petits fichiers par carré de 5° (`public/localites/ix_iy.json`, 4,7 Mo en tout, chargés à la demande) faits par `scripts/localites-convertir.mjs` ; 2 000 habitants et plus de 40× à 80× (0.33.1), 1 000 et plus au-delà.
 
 **Dernier niveau (0.32.0)** : zoom jusqu’à 8 km de largeur d’écran (0.34.0) ; grille d’hexagones (1 km de centre à centre) dès 25 km de large (`src/globe/hexa.ts`, lignes espacées de 866 m, cases de 1 km de large corrigées par cos(latitude)) = dernier niveau du globe avant la future carte hexagonale (cases de 1 km de rayon, pas encore faite) ; de 40× à 160×, toutes les localités du fichier Natural Earth (7 342) ; échelle en km (`echelle` dans `src/globe/villes.ts`).

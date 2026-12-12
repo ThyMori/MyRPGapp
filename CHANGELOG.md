@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.35.0 — 2026-12-12
+- Globe : outil de mesure (bouton Mesure, distances à vol d'oiseau)
+
 ## 0.34.2 — 2026-12-12
 - Globe : la grille d'hexagones apparaît dès 25 km de large
 
