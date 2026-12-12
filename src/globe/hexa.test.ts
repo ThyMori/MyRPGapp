@@ -27,7 +27,7 @@ describe('hexa', () => {
   });
   it('couvre un rectangle avec un nombre de cases plausible', () => {
     const n = hexasVisibles(2, 48, 5, 5).length; // 10 km × 10 km (+ marge)
-    expect(n).toBeGreaterThan(30); // au moins la surface
-    expect(n).toBeLessThan(200); // pas absurde
+    expect(n).toBeGreaterThan(115); // au moins la surface (100 km² / 0,87 km² par case)
+    expect(n).toBeLessThan(500); // pas absurde
   });
 });
