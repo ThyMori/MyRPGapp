@@ -15,8 +15,8 @@ describe('villes', () => {
     const r = placerEtiquettes([
       { x: 100, y: 100, nom: 'Petite', pop: 200, capitale: false },
       { x: 105, y: 102, nom: 'Grande', pop: 900, capitale: false },
-    ], largeur, 400, 400);
-    expect(r.map((e) => e.nom)).toEqual(['Grande']); // la plus peuplée gagne
+    ], largeur, 400, 400, [], { cotes: ['droite'] });
+    expect(r.map((e) => e.nom)).toEqual(['Grande']); // la plus peuplée gagne (un seul côté permis)
   });
   it('garde deux villes éloignées', () => {
     const r = placerEtiquettes([
@@ -29,15 +29,20 @@ describe('villes', () => {
     const r = placerEtiquettes([
       { x: 100, y: 100, nom: 'Grosse', pop: 5000, capitale: false },
       { x: 102, y: 100, nom: 'Capitale', pop: 300, capitale: true },
-    ], largeur, 400, 400);
+    ], largeur, 400, 400, [], { cotes: ['droite'] });
     expect(r[0].nom).toBe('Capitale');
   });
   it('ignore les villes hors écran ou dont le nom sortirait', () => {
     const r = placerEtiquettes([
       { x: -5, y: 50, nom: 'Dehors', pop: 500, capitale: false },
       { x: 395, y: 50, nom: 'TropADroite', pop: 500, capitale: false },
-    ], largeur, 400, 400);
+    ], largeur, 400, 400, [], { cotes: ['droite'] });
     expect(r).toHaveLength(0);
+  });
+  it('essaie un autre côté quand le premier est pris', () => {
+    const r = placerEtiquettes([{ x: 200, y: 200, nom: 'Ville', pop: 900, capitale: false }], largeur, 400, 400, [{ x0: 205, y0: 150, x1: 260, y1: 250 }]); // la droite du point est réservée
+    expect(r).toHaveLength(1); // le nom tient quand même
+    expect(r[0].cote).toBe('gauche'); // à gauche du point
   });
   it('évite les zones réservées', () => {
     const r = placerEtiquettes([{ x: 200, y: 30, nom: 'Sous le titre', pop: 900, capitale: false }], largeur, 400, 400, [{ x0: 120, y0: 10, x1: 280, y1: 70 }]);
@@ -57,7 +62,7 @@ describe('villes', () => {
   });
   it('montre de plus en plus de localités au dernier niveau', () => {
     expect(seuilLocalites(20)).toBe(Infinity); // pas encore
-    expect(seuilLocalites(50)).toBe(5); // 5 000 habitants
+    expect(seuilLocalites(50)).toBe(2); // 2 000 habitants
     expect(seuilLocalites(120)).toBe(1); // 1 000 habitants
   });
   it('trouve les carrés de 5° de la vue', () => {
@@ -66,5 +71,21 @@ describe('villes', () => {
     expect(c.length).toBeGreaterThanOrEqual(1);
     expect(c.length).toBeLessThanOrEqual(16);
     expect(carresVisibles(179.9, 0, 0.05).some((n) => n.startsWith('0_'))).toBe(true); // boucle de l'autre côté de l'antiméridien
+  });
+  it("ne recouvre pas le point d'une autre localité", () => {
+    const r = placerEtiquettes([
+      { x: 200, y: 200, nom: 'Gradignan', pop: 24, capitale: false },
+      { x: 160, y: 204, nom: 'Canéjan', pop: 5, capitale: false },
+    ], largeur, 400, 400, [], { cotes: ['gauche', 'droite'] });
+    // Gradignan ne peut pas s'écrire à gauche (il recouvrirait le point de Canéjan) : il va à droite ; Canéjan tient à gauche.
+    expect(r.find((e) => e.nom === 'Gradignan')?.cote).toBe('droite');
+    expect(r.map((e) => e.nom).sort()).toEqual(['Canéjan', 'Gradignan']);
+  });
+  it('nomme en premier la localité prioritaire (celle du joueur)', () => {
+    const r = placerEtiquettes([
+      { x: 200, y: 200, nom: 'Gros voisin', pop: 24, capitale: false },
+      { x: 204, y: 203, nom: 'Canéjan', pop: 5, capitale: false, prioritaire: true },
+    ], largeur, 400, 400, [], { cotes: ['droite'] });
+    expect(r.map((e) => e.nom)).toEqual(['Canéjan']); // la localité du joueur passe avant
   });
 });

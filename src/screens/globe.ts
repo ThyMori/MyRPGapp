@@ -244,7 +244,7 @@ function dessiner(): void {
   const dernier = vue.zoom >= 40; // dernier niveau : on utilise les localités détaillées
   if (!carteHistorique && (dernier || villes.length > 0)) {
     const seuil = dernier ? seuilLocalites(vue.zoom) : seuilPopulation(vue.zoom); // population minimale à ce zoom
-    const candidates: { x: number; y: number; nom: string; pop: number; capitale: boolean }[] = []; // villes à placer
+    const candidates: { x: number; y: number; nom: string; pop: number; capitale: boolean; prioritaire?: boolean }[] = []; // villes à placer
     let liste: Ville[] = villes; // grandes villes par défaut
     if (dernier) {
       liste = []; // localités des carrés visibles seulement
@@ -256,10 +256,26 @@ function dessiner(): void {
       const pt = proj([v[0], v[1]]); // position à l'écran
       if (pt) candidates.push({ x: pt[0], y: pt[1], nom: v[2], pop: v[3], capitale: v[4] === 1 }); // candidate
     }
+    if (dernier && position) {
+      // Les localités les plus proches de la position du joueur (à moins de 30 pixels, au plus 4) sont nommées en priorité.
+      const moi = proj([position.lon, position.lat]); // position du joueur à l'écran
+      if (moi) {
+        candidates
+          .map((c) => ({ c, d: Math.hypot(c.x - moi[0], c.y - moi[1]) })) // distance au joueur
+          .filter((o) => o.d < 30)
+          .sort((p, q) => p.d - q.d)
+          .slice(0, 4)
+          .forEach((o) => { o.c.prioritaire = true; }); // à nommer en premier
+      }
+    }
     g.font = '500 12px system-ui, sans-serif'; // police des noms
     g.textAlign = 'left';
     g.textBaseline = 'middle';
-    for (const e of placerEtiquettes(candidates, (nom) => g.measureText(nom).width, w, h, [{ x0: w / 2 - 110, y0: 8, x1: w / 2 + 110, y1: 72 }])) {
+    const petit = vue.zoom >= 80; // très près : noms un peu plus petits pour en loger davantage
+    g.font = `500 ${petit ? 11 : 12}px system-ui, sans-serif`; // police des noms
+    const posees = placerEtiquettes(candidates, (nom) => g.measureText(nom).width, w, h, [{ x0: w / 2 - 110, y0: 8, x1: w / 2 + 110, y1: 72 }], { hauteur: petit ? 12 : 14, marge: petit ? 2 : 4 }); // noms placés sans collision
+    // Tous les points sont dessinés, même sans nom, pour que chaque localité reste visible.
+    for (const e of candidates) {
       const rayonPoint = e.capitale ? 4.5 : e.pop >= 1000 ? 4 : 3; // plus gros pour les grandes villes
       g.beginPath();
       g.arc(e.x, e.y, rayonPoint, 0, Math.PI * 2); // le point de la ville
@@ -268,10 +284,20 @@ function dessiner(): void {
       g.lineWidth = 1.5;
       g.strokeStyle = 'rgba(0,0,0,0.75)';
       g.stroke();
+    }
+    // Puis les noms qui ont trouvé une place.
+    for (const e of posees) {
+      const dy = (petit ? 6 : 7) + 3; // décalage vertical pour les noms au-dessus ou en dessous
+      const alignement: Record<string, CanvasTextAlign> = { droite: 'left', gauche: 'right', haut: 'center', bas: 'center', hautDroite: 'left', basDroite: 'left', hautGauche: 'right', basGauche: 'right' }; // alignement du texte selon le côté
+      const decX: Record<string, number> = { droite: 8, gauche: -8, haut: 0, bas: 0, hautDroite: 2, basDroite: 2, hautGauche: -2, basGauche: -2 }; // décalage horizontal
+      const decY: Record<string, number> = { droite: 0, gauche: 0, haut: -(dy + 1), bas: dy + 1, hautDroite: -dy, hautGauche: -dy, basDroite: dy, basGauche: dy }; // décalage vertical
+      g.textAlign = alignement[e.cote]; // alignement
+      const tx = e.x + decX[e.cote]; // position du texte
+      const ty = e.y + decY[e.cote];
       g.lineWidth = 3; // contour sombre du nom
-      g.strokeText(e.nom, e.x + 8, e.y);
+      g.strokeText(e.nom, tx, ty);
       g.fillStyle = texte;
-      g.fillText(e.nom, e.x + 8, e.y); // le nom
+      g.fillText(e.nom, tx, ty); // le nom
     }
     g.textBaseline = 'alphabetic'; // remet la valeur par défaut
   }

@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.33.1 — 2026-12-12
+- Dernier zoom : tous les points de localités sont dessinés (même sans nom), noms sur 8 côtés, seuil 2000 habitants à 40–80×
+
 ## 0.33.0 — 2026-12-12
 - Globe : beaucoup plus de localités au dernier niveau (GeoNames)
 
