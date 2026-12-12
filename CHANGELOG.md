@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.40.1 — 2026-12-12
+- Globe : flèche clignotante sur les cases non chargées, chargement des tuiles corrigé (tuiles oubliées, nouveaux essais, fenêtre 7×7)
+
 ## 0.40.0 — 2026-12-12
 - Globe : textures de sol riches (forêt, herbe, parcelles, vigne, eau, toits…), relief à l'échelle réelle
 

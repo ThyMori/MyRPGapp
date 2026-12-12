@@ -19,7 +19,7 @@ describe('tuiles', () => {
   });
   it('fabrique une fenêtre qui contient le centre', () => {
     const f = fenetre(-0.63, 44.77, 6); // Canéjan, niveau 6
-    expect(f.tuiles).toHaveLength(25); // 5 × 5
+    expect(f.tuiles).toHaveLength(49); // 7 × 7
     expect(f.lonMin).toBeLessThan((-0.63 * Math.PI) / 180); // le centre est à l'est du bord ouest
     expect(f.lonMax).toBeGreaterThan((-0.63 * Math.PI) / 180); // et à l'ouest du bord est
     expect(f.yMax).toBeGreaterThan(f.yMin); // nord au-dessus du sud

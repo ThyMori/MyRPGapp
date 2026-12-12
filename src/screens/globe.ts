@@ -11,7 +11,7 @@ import { byId } from '../ui/dom'; // éléments
 import { onScreenShown } from '../ui/nav'; // navigation
 import { centrerSur, lireVue, montrerRegions, nommerPays, tourner, zoomer, zoomMaxPour, type VueGlobe } from '../globe/vue'; // logique pure
 import { carresVisibles, echelle, placerEtiquettes, seuilLocalites, seuilPopulation, type Ville } from '../globe/villes'; // villes du globe
-import { LARGEUR_HEXAS_KM, hexasVisibles, sommetsHexa } from '../globe/hexa'; // cases à 1 km de centre à centre
+import { LARGEUR_HEXAS_KM, centreHexa, hexasVisibles, sommetsHexa } from '../globe/hexa'; // cases à 1 km de centre à centre
 import { genererProps, type Prop } from '../globe/props'; // objets posés sur le sol
 import { creerObjets } from '../globe/propsMesh'; // modèles 3D des objets
 import { VueInclinee } from '../globe/inclinee'; // vue inclinée en perspective
@@ -42,6 +42,8 @@ let regionsPays: Pays[] = []; // régions du pays au centre (vide si pas encore 
 let regionCentre: Pays | null = null; // région au centre de l'écran
 const mosaique = { canvas: document.createElement('canvas'), tex: null as unknown as THREE.CanvasTexture }; // tuiles satellite assemblées (fenêtre courante)
 const ancienne = { canvas: document.createElement('canvas'), tex: null as unknown as THREE.CanvasTexture, plein: false }; // fenêtre précédente, gardée à l'écran le temps que la nouvelle arrive
+const solsRendus = new Map<string, ImageData>(); // tuiles de sol déjà redessinées (clé z/x/y)
+const tuilesLoties = new Set<string>(); // tuiles de la fenêtre courante déjà posées (clé x/y)
 const imagesTuiles = new Map<string, HTMLImageElement>(); // tuiles déjà demandées (clé z/x/y)
 let fenetreCourante: Fenetre | null = null; // fenêtre de tuiles montrée
 let source = 0; // numéro de la source de tuiles satellite utilisée (SOURCES)
@@ -175,6 +177,31 @@ async function chargerRegions(code: string): Promise<void> {
   regionsDemandees = ''; // terminé
   dernierCalcul = 0; // recalcule
   demander(); // redessine
+}
+
+// Flèches circulaires clignotantes sur les cases dont les tuiles ne sont pas encore chargées (une couche HTML, animée par le style).
+let coucheAttente: HTMLDivElement | null = null; // couche posée sur le globe
+const iconesAttente: HTMLSpanElement[] = []; // flèches réutilisées
+
+// Montre une flèche à chaque point donné (pixels CSS) ; taille en pixels. Liste vide : tout cacher.
+function montrerAttente(points: { x: number; y: number }[], taille: number): void {
+  if (!coucheAttente) {
+    coucheAttente = document.createElement('div'); // première utilisation
+    coucheAttente.className = 'globe-attente';
+    coucheAttente.setAttribute('aria-hidden', 'true');
+    canvas.parentElement!.appendChild(coucheAttente);
+  }
+  while (iconesAttente.length < points.length) {
+    const s = document.createElement('span'); // nouvelle flèche
+    s.textContent = '↻'; // double flèche circulaire
+    coucheAttente.appendChild(s);
+    iconesAttente.push(s);
+  }
+  iconesAttente.forEach((s, i) => {
+    const p = points[i]; // point de cette flèche
+    s.style.display = p ? 'block' : 'none'; // cachée s'il n'y a plus de case en attente
+    if (p) { s.style.left = `${p.x}px`; s.style.top = `${p.y}px`; s.style.fontSize = `${taille}px`; s.style.marginLeft = `${-taille / 2}px`; s.style.marginTop = `${-taille / 2}px`; s.style.width = `${taille}px`; s.style.height = `${taille}px`; s.style.lineHeight = `${taille}px`; } // place
+  });
 }
 
 // Redessine le globe.
@@ -352,6 +379,25 @@ function dessiner(): void {
       g.closePath();
     }
     g.stroke(); // tout d'un coup
+    // Cases dont le sol ou les objets ne sont pas encore chargés : flèche circulaire clignotante.
+    const attente: { x: number; y: number }[] = []; // positions des flèches
+    if (inclineeActive && vueInc && fenetreCourante && !enGeste) {
+      const f = fenetreCourante; // fenêtre de tuiles du sol
+      const donneesVoulues = (rayon() * 0.5774) / 6371 >= 12 && !donneesBloquees; // les objets sont-ils demandés à ce zoom ?
+      for (const hx of cases) {
+        const c = centreHexa(hx); // centre de la case
+        if (!vueInc.contient(c.lon, c.lat)) continue; // hors du sol dessiné
+        const pc = proj([c.lon, c.lat]); // à l'écran
+        if (!pc || pc[0] < 0 || pc[0] > w || pc[1] < 0 || pc[1] > h) continue; // hors de l'écran
+        const solOk = tuilesLoties.has(`${Math.floor(colonne(c.lon, f.z))}/${Math.floor(ligne(c.lat, f.z))}`); // tuile du sol posée ?
+        const objetsOk = !donneesVoulues || propsTuiles.has(`${Math.floor(colonne(c.lon, NIVEAU_DONNEES))}/${Math.floor(ligne(c.lat, NIVEAU_DONNEES))}`); // tuile des objets lue ?
+        if (!solOk || !objetsOk) attente.push({ x: pc[0], y: pc[1] }); // case en attente
+      }
+    }
+    if (coucheAttente) coucheAttente.style.display = ''; // visible au repos
+    montrerAttente(attente, Math.max(14, Math.min(40, (rayon() * 0.5774) / 6371 * 0.7))); // flèches (ou rien)
+  } else {
+    montrerAttente([], 20); // pas de cases : rien à signaler
   }
   // Outil de mesure : ligne (grand cercle) entre les points posés, distance de chaque segment et total.
   if (mesurePoints.length > 0) {
@@ -580,13 +626,20 @@ function poserTuile(img: HTMLImageElement, z: number, x: number, y: number): voi
   const mctx = mosaique.canvas.getContext('2d')!; // dessin de la mosaïque
   if (modeSol) {
     // Sol redessiné : couleurs unies, routes et cours d'eau à leur place.
-    const c = document.createElement('canvas'); // lecture de la tuile
-    c.width = TAILLE_TUILE; c.height = TAILLE_TUILE;
-    const cx = c.getContext('2d', { willReadFrequently: true })!;
-    cx.drawImage(img, 0, 0, TAILLE_TUILE, TAILLE_TUILE);
+    const cleSol = `${z}/${x}/${y}`; // identifiant de la tuile redessinée
     try {
-      const px = styliser(cx.getImageData(0, 0, TAILLE_TUILE, TAILLE_TUILE).data, z, x, y); // pixels redessinés (avec leurs textures)
-      mctx.putImageData(new ImageData(px as Uint8ClampedArray<ArrayBuffer>, TAILLE_TUILE, TAILLE_TUILE), (x - f.x0) * TAILLE_TUILE, (y - f.y0) * TAILLE_TUILE); // à sa place
+      let rendu = solsRendus.get(cleSol); // déjà redessinée ? (le calcul coûte cher)
+      if (!rendu) {
+        const c = document.createElement('canvas'); // lecture de la tuile
+        c.width = TAILLE_TUILE; c.height = TAILLE_TUILE;
+        const cx = c.getContext('2d', { willReadFrequently: true })!;
+        cx.drawImage(img, 0, 0, TAILLE_TUILE, TAILLE_TUILE);
+        const px = styliser(cx.getImageData(0, 0, TAILLE_TUILE, TAILLE_TUILE).data, z, x, y); // pixels redessinés (avec leurs textures)
+        rendu = new ImageData(px as Uint8ClampedArray<ArrayBuffer>, TAILLE_TUILE, TAILLE_TUILE);
+        solsRendus.set(cleSol, rendu); // on la garde
+        if (solsRendus.size > 120) solsRendus.delete(solsRendus.keys().next().value as string); // au plus 120 tuiles (environ 30 Mo)
+      }
+      mctx.putImageData(rendu, (x - f.x0) * TAILLE_TUILE, (y - f.y0) * TAILLE_TUILE); // à sa place
     } catch {
       modeSolEchec = true; // lecture refusée : retour au satellite
       demander();
@@ -597,6 +650,7 @@ function poserTuile(img: HTMLImageElement, z: number, x: number, y: number): voi
   }
   mosaique.tex.needsUpdate = true; // la carte graphique reprend la mosaïque
   tuilesPosees++; // une de plus
+  tuilesLoties.add(`${x}/${y}`); // pour les cases en attente
   if (tuilesPosees === 1) info.textContent = modeSol ? 'Sol redessiné d’après OpenStreetMap.' : `Image satellite : ${SOURCES[source].nom}.`; // source affichée
   if (tuilesPosees >= f.tuiles.length && gl) gl.matiere.uniforms.uActifVieux.value = 0; // fenêtre complète : on lâche l'ancienne
 }
@@ -649,11 +703,13 @@ function lireTuileDonnees(img: HTMLImageElement, x: number, y: number): void {
 function pomperDonnees(): void {
   while (actifsDonnees < 4 && fileDonnees.length > 0 && !donneesBloquees) {
     const { x, y } = fileDonnees.shift()!; // prochaine tuile
+    if (tuilesLues.has(`${x}/${y}`)) continue; // déjà en cours ou lue
+    tuilesLues.add(`${x}/${y}`); // le téléchargement démarre
     actifsDonnees++;
     const img = new Image(); // tuile
     img.crossOrigin = 'anonymous'; // pour lire les pixels
     img.onload = () => { actifsDonnees--; lireTuileDonnees(img, x, y); pomperDonnees(); };
-    img.onerror = () => { actifsDonnees--; tuilesLues.delete(`${x}/${y}`); pomperDonnees(); }; // échec : réessaiera plus tard
+    img.onerror = () => { actifsDonnees--; tuilesLues.delete(`${x}/${y}`); pomperDonnees(); window.setTimeout(demander, 4000); }; // échec : on réessaiera au prochain dessin (dans 4 s)
     img.src = SOURCE_DONNEES.url(NIVEAU_DONNEES, x, y); // télécharge
   }
 }
@@ -676,7 +732,7 @@ function demanderDonnees(largeurKm: number, hauteurKm: number): void {
   }
   neuves.sort((p, q) => p.d - q.d); // les plus proches d'abord
   fileDonnees.length = 0; // la file ne garde que ce qui est utile à cette vue
-  for (const n of neuves) { tuilesLues.add(`${n.x}/${n.y}`); fileDonnees.push({ x: n.x, y: n.y }); } // à la file
+  for (const n of neuves) fileDonnees.push({ x: n.x, y: n.y }); // à la file (marquées « lues » seulement quand leur téléchargement démarre)
   pomperDonnees(); // démarre
 }
 
@@ -738,6 +794,7 @@ function majTuiles(): void {
   }
   fenetreCourante = f; // adopte la fenêtre
   tuilesPosees = 0; // aucune tuile posée dans la nouvelle
+  tuilesLoties.clear();
   tuilesEchec = 0; // aucun échec
   const mc = mosaique.canvas.getContext('2d')!; // mosaïque neuve
   mc.clearRect(0, 0, mosaique.canvas.width, mosaique.canvas.height);
@@ -745,21 +802,30 @@ function majTuiles(): void {
   mosaique.tex.needsUpdate = true; // la carte graphique reprend la mosaïque
   (u.uBornes.value as THREE.Vector4).set(f.lonMin, f.lonMax, f.yMin, f.yMax); // limites pour le shader
   u.uActif.value = 1; // active
-  for (const { x, y } of f.tuiles) {
-    const cle = `${modeSol ? 'sol' : source}/${f.z}/${x}/${y}`; // identifiant de la tuile (source comprise)
-    const connue = imagesTuiles.get(cle); // déjà demandée ?
-    if (connue) {
-      if (connue.complete && connue.naturalWidth > 0) poserTuile(connue, f.z, x, y); // déjà là : on la pose
-      continue; // sinon elle arrive
-    }
-    const img = new Image(); // nouvelle tuile
-    img.crossOrigin = 'anonymous'; // le shader a besoin de lire les pixels
-    img.onload = () => { poserTuile(img, f.z, x, y); demander(); }; // arrivée : pose et redessine
-    img.onerror = () => { imagesTuiles.delete(cle); echecTuile(f); }; // échec (réseau, adresse refusée) : on le note
-    imagesTuiles.set(cle, img); // note la demande
-    if (imagesTuiles.size > 150) imagesTuiles.delete(imagesTuiles.keys().next().value as string); // garde au plus 150 tuiles en mémoire
-    img.src = sourceActive().url(f.z, x, y); // télécharge
+  const cx0 = colonne(vue.lon, f.z); const cy0 = ligne(vue.lat, f.z); // centre en tuiles
+  const ordre = [...f.tuiles].sort((p, q) => Math.hypot(p.x + 0.5 - cx0, p.y + 0.5 - cy0) - Math.hypot(q.x + 0.5 - cx0, q.y + 0.5 - cy0)); // le centre d'abord
+  for (const { x, y } of ordre) chargerTuile(f, x, y, 0);
+}
+
+// Demande une tuile de la fenêtre ; en cas d'échec, réessaie jusqu'à trois fois (après 1,5 s puis 4 s puis 9 s).
+function chargerTuile(f: Fenetre, x: number, y: number, tentative: number): void {
+  const cle = `${modeSol ? 'sol' : source}/${f.z}/${x}/${y}`; // identifiant de la tuile (source comprise)
+  const connue = imagesTuiles.get(cle); // déjà demandée ?
+  if (connue) {
+    if (connue.complete && connue.naturalWidth > 0) poserTuile(connue, f.z, x, y); // déjà là : on la pose
+    return; // sinon elle arrive
   }
+  const img = new Image(); // nouvelle tuile
+  img.crossOrigin = 'anonymous'; // le shader a besoin de lire les pixels
+  img.onload = () => { poserTuile(img, f.z, x, y); demander(); }; // arrivée : pose et redessine
+  img.onerror = () => {
+    imagesTuiles.delete(cle); // on pourra la redemander
+    echecTuile(f); // on le note (bascule de source si tout échoue)
+    if (tentative < 3) window.setTimeout(() => { if (fenetreCourante === f) chargerTuile(f, x, y, tentative + 1); }, [1500, 4000, 9000][tentative]); // nouvel essai
+  };
+  imagesTuiles.set(cle, img); // note la demande
+  if (imagesTuiles.size > 200) imagesTuiles.delete(imagesTuiles.keys().next().value as string); // garde au plus 200 tuiles en mémoire
+  img.src = sourceActive().url(f.z, x, y); // télécharge
 }
 
 // Lit le pixel du centre juste après le rendu : s'il est noir, la 3D ne donne rien et on se replie sur la photo simple.
@@ -850,6 +916,7 @@ function dessinerGL(): void {
 // Signale un geste en cours : dessin léger, puis dessin net 150 ms après le dernier mouvement.
 function geste(): void {
   enGeste = true; // dessin léger
+  if (coucheAttente) coucheAttente.style.display = 'none'; // les flèches reviendront au repos
   window.clearTimeout(minuteurRepos); // repousse le retour au net
   minuteurRepos = window.setTimeout(() => {
     enGeste = false; // retour au détail

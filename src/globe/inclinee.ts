@@ -138,6 +138,12 @@ export class VueInclinee {
     this.grille.geometry = g;
   }
 
+  // Le point est-il sur le sol dessiné (à l'intérieur du maillage) ?
+  contient(lon: number, lat: number): boolean {
+    const p = this.local(lon, lat); // position locale
+    return Math.abs(p.x) < this.demi * 0.95 && Math.abs(p.y) < this.demi * 0.95; // dans le carré du maillage
+  }
+
   // Position à l'écran (pixels CSS) d'un point du sol ; null s'il est derrière la caméra.
   projeter(lon: number, lat: number, decalageZ = 0): [number, number] | null {
     const p = this.local(lon, lat); // position locale

@@ -2,7 +2,7 @@
 
 export const TAILLE_TUILE = 256; // pixels d'une tuile
 export const NIVEAU_MIN = 2; // en dessous, la photo du globe entier suffit
-export const FENETRE = 5; // la fenêtre fait FENETRE × FENETRE tuiles
+export const FENETRE = 7; // la fenêtre fait FENETRE × FENETRE tuiles
 const RAYON_TERRE_M = 6371000; // rayon de la Terre en mètres
 const METRES_PAR_PIXEL_NIVEAU_0 = 156543.03; // mètres par pixel au niveau 0 à l'équateur
 
