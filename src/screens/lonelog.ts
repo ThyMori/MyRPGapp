@@ -12,7 +12,7 @@ import { loadCarnets, saveCarnets } from '../state/lonelog'; // stockage
 import { loadJson, saveJson } from '../state/storage'; // dernier carnet ouvert
 import { byId } from '../ui/dom'; // éléments
 import { openDialog } from '../ui/dialogs'; // fenêtres
-import { onScreenShown } from '../ui/nav'; // navigation
+import { onScreenShown, showScreen } from '../ui/nav'; // navigation
 import { showToast } from '../ui/toast'; // messages
 
 let carnets: Carnet[] = []; // tous les carnets
@@ -85,6 +85,7 @@ function ajouterEtOuvrir(c: Carnet): void {
 function ouvrir(c: Carnet): void {
   ouvert = c; // carnet courant
   saveJson('lonelog.open', c.id); // le retrouvera au prochain lancement
+  saveJson('lonelog.last', c.id); // dernier carnet utilisé (pour y ranger les jets des fiches)
   afficher(); // redessine
 }
 
@@ -449,6 +450,8 @@ function dessinerEditeur(): void {
 function afficher(): void {
   byId('ll-list-view').hidden = ouvert !== null; // liste visible si rien d'ouvert
   byId('ll-editor').hidden = ouvert === null; // éditeur visible si un carnet est ouvert
+  byId('btn-ll-fiche').hidden = ouvert === null; // actions du menu ⋮ : seulement avec un carnet ouvert
+  byId('btn-ll-export').hidden = ouvert === null;
   if (ouvert) { dessinerEditeur(); byId('ll-page').scrollTop = 0; } else dessinerListe(); // le bon des deux
 }
 
@@ -543,6 +546,46 @@ async function importer(fichier: File): Promise<void> {
   showToast(`${c.lignes.length} lignes importées.`, 'ok'); // prévient
 }
 
+// ───────────── Jets venus des fiches de personnage ─────────────
+
+let jetEnAttente: string | null = null; // texte du jet proposé
+let minuteurCapture: number | undefined; // compte à rebours de la proposition
+
+// Cache la proposition.
+function masquerCapture(): void {
+  window.clearTimeout(minuteurCapture); // plus de compte à rebours
+  jetEnAttente = null; // plus rien à proposer
+  byId('ll-capture').hidden = true; // cache
+}
+
+// Propose d'ajouter un jet (fait depuis une fiche de personnage) au carnet.
+export function proposerCapture(texte: string): void {
+  jetEnAttente = texte; // retient
+  byId('ll-capture-texte').textContent = `Jet : ${texte}`; // texte (textContent : jamais de HTML)
+  byId('ll-capture').hidden = false; // montre
+  window.clearTimeout(minuteurCapture); // repart de zéro
+  minuteurCapture = window.setTimeout(masquerCapture, 20000); // disparaît seule après 20 secondes
+}
+
+// Range le jet proposé dans le carnet ouvert, sinon le dernier utilisé, sinon un carnet neuf.
+function ajouterJet(): void {
+  const texte = jetEnAttente; // jet proposé
+  if (!texte) return; // rien à ajouter
+  const dernier = loadJson('lonelog.last'); // dernier carnet utilisé
+  let c = ouvert ?? carnets.find((x) => x.id === dernier) ?? [...carnets].sort((a, b) => b.modifieLe - a.modifieLe)[0]; // où le ranger
+  if (!c) { c = carnetNeuf(); carnets.unshift(c); } // aucun carnet : on en crée un
+  if (c.lignes.length >= MAX_LIGNES) { showToast('Ce carnet a atteint sa taille maximale.', 'error'); return; } // plafond
+  const fin = c.lignes[c.lignes.length - 1]; // dernière ligne
+  if (fin && fin.type === 'action' && !fin.texte.trim()) c.lignes.pop(); // une action vide en attente : le jet prend sa place
+  c.lignes.push(nouvelleLigne('jet', texte)); // le jet
+  c.modifieLe = Date.now(); // modifié
+  saveJson('lonelog.last', c.id); // dernier carnet utilisé
+  enAttente = true; // à écrire
+  enregistrerMaintenant(); // écrit
+  masquerCapture(); // fermé
+  showToast(`Jet ajouté au carnet « ${c.titre.trim() || 'Sans titre'} ».`, 'ok'); // prévient
+}
+
 // ───────────── Démarrage ─────────────
 
 // Branche l'écran.
@@ -554,6 +597,9 @@ export function initLonelog(): void {
   byId('btn-ll-new').addEventListener('click', nouveau); // bouton du bas
   byId('btn-ll-new-empty').addEventListener('click', nouveau); // bouton de l'état vide
   byId('btn-ll-back').addEventListener('click', closeLonelog); // retour à la liste
+  byId('btn-ll-perso').addEventListener('click', () => showScreen('perso', 'lonelog')); // accès rapide à la fiche de personnage
+  byId('btn-ll-capture-ok').addEventListener('click', ajouterJet); // ajoute le jet
+  byId('btn-ll-capture-non').addEventListener('click', masquerCapture); // ignore
   byId('btn-ll-fiche').addEventListener('click', ouvrirFiche); // fiche
   byId('btn-ll-export').addEventListener('click', ouvrirExport); // export
   byId('btn-ll-import').addEventListener('click', () => byId<HTMLInputElement>('ll-file').click()); // choix du fichier

@@ -31,6 +31,11 @@ export function currentScreen(): ScreenId {
   return courant; // état courant
 }
 
+// Écran où « Retour » ramène (null si on est arrivé par le menu).
+export function returnScreen(): ScreenId | null {
+  return retourVers; // état courant
+}
+
 let retourVers: ScreenId | null = null; // écran où « Retour » ramène (ex. la fiche après un lancer depuis une compétence)
 
 // Affiche un écran, met à jour le titre, le menu actif et les actions de l'en-tête, et mémorise le choix.

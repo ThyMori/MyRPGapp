@@ -11,6 +11,9 @@ import { HISTORY_MAX, sanitizeHistory, sanitizeRollInput, type HistoryEntry } fr
 import { loadJson, saveJson } from '../state/storage'; // mémoire locale
 import { all, byId } from '../ui/dom'; // recherche d'éléments
 import { tauShown, tauTier } from '../omen3d/tier'; // niveau de la fête des runes de réussite
+import { jetTor } from '../lonelog/capture'; // texte Lonelog d'un jet
+import { proposerCapture } from './lonelog'; // propose d'ajouter le jet au carnet
+import { returnScreen } from '../ui/nav'; // écran d'origine
 import { closeOmen, dureeTotaleMs, playOmens, type Scene } from '../ui/omens'; // scènes de présage
 import { planHold } from '../ui/verdictPlan'; // calendrier de l'annonce Réussite / Échec
 import { initPrefs, soundEnabled, verdictEnabled } from '../ui/prefs'; // couleur des dés et son
@@ -194,6 +197,13 @@ function newId(): string {
   return `${Date.now().toString(36)}-${Math.floor(Math.random() * 1e6).toString(36)}`; // date + nombre aléatoire
 }
 
+let sourceJet: string | null = null; // nom de la compétence quand le lancer est préparé depuis une fiche
+
+// Retient d'où vient le prochain lancer (fiche de personnage) pour proposer de le noter dans un carnet Lonelog.
+export function setRollSource(nom: string | null): void {
+  sourceJet = nom; // nom de la compétence
+}
+
 // Lance les dés. Si un lancer est en cours, un toucher le termine tout de suite.
 function doRoll(): void {
   closeOmen(); // un nouveau lancer ferme le présage en cours
@@ -215,6 +225,7 @@ function doRoll(): void {
     history = [{ id: newId(), ts: Date.now(), input: reglages, outcome }, ...history].slice(0, HISTORY_MAX); // ajoute à l'historique
     if (!saveJson('history', history)) showToast("Impossible de sauvegarder l'historique sur cet appareil.", 'error'); // prévient si le stockage est bloqué
     renderHistory(); // redessine
+    if (sourceJet && returnScreen() === 'characters') proposerCapture(jetTor(sourceJet, outcome, VOCAB.levels[outcome.level])); // lancer depuis une fiche : propose le carnet
     const reduit = matchMedia('(prefers-reduced-motion: reduce)').matches; // animations réduites ?
     const scenes: Scene[] = []; // scènes à jouer, dans l'ordre
     if (verdictEnabled()) scenes.push({ kind: 'verdict', win: outcome.success, sous: outcome.success ? (outcome.level === 'extraordinaire' ? 'EXTRAORDINAIRE' : outcome.level === 'grande' ? 'GRANDE RÉUSSITE' : '') : '' }); // l'annonce arrive dès que les dés sont immobiles et reste SOUS les présages (ils passent par-dessus) et dure un peu plus longtemps

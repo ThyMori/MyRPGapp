@@ -210,3 +210,16 @@ describe('carnet neuf', () => {
     expect(c.lignes[1].etiq).toBe('S1');
   });
 });
+
+describe('capture d’un jet de fiche', () => {
+  it('écrit un jet BRP', async () => {
+    const { jetBrp } = await import('./capture');
+    expect(jetBrp('Persuasion', 34, 55, 'réussite')).toBe('Persuasion d100=34 vs 55 -> réussite');
+    expect(jetBrp(' ', 99, 10, 'maladresse')).toBe('Jet d100=99 vs 10 -> maladresse'); // nom vide
+  });
+  it('écrit un jet de L’Anneau Unique', async () => {
+    const { jetTor } = await import('./capture');
+    const o = { featFaces: [8], keptIndex: 0, keptFace: 8, featValue: 8, successDice: [{ face: 4, rune: false, ignored: false }, { face: 1, rune: false, ignored: true }], total: 12, runes: 0, targetNumber: 14, eye: false, gandalf: false, autoFail: false, success: false, level: 'fail' } as never;
+    expect(jetTor('Épée', o, 'Échec')).toBe('Épée Destin=8 Maîtrise=4 = 12 vs SR 14 -> Échec');
+  });
+});

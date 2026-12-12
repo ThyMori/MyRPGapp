@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.44.0 — 2026-12-12
+- Lonelog : Fiche et Exporter dans le menu ⋮, écran Fiche personnage (accès rapide, jets), jets des fiches proposés au carnet
+
 ## 0.43.0 — 2026-12-12
 - Lonelog : carnets d'histoires (boîte de texte ligne par ligne, type de ligne choisi dans la marge, export Markdown et carnet papier, import)
 

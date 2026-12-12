@@ -22,6 +22,7 @@ import { initArchive } from './screens/archive'; // écran de l'archive
 import { initBrp } from './screens/brp'; // écran des fiches BRP
 import { initGlobe } from './screens/globe'; // écran de la carte (globe)
 import { initLonelog } from './screens/lonelog'; // écran des carnets Lonelog
+import { initPerso } from './screens/perso'; // écran « Fiche personnage »
 import { initCharacters } from './screens/characters'; // écran des personnages
 import { initRoller } from './screens/roller'; // écran du lanceur
 import { initDialogs, openDialog } from './ui/dialogs'; // fenêtres
@@ -61,6 +62,7 @@ try {
   initBrp(); // écran des fiches BRP
   initGlobe(); // écran de la carte (globe)
   initLonelog(); // écran des carnets Lonelog
+  initPerso(); // écran « Fiche personnage »
   initNav(); // navigation (ouvre le dernier écran, pose la garde du bouton Retour)
   initInstall(); // installation
   void registerServiceWorker(); // mode hors ligne

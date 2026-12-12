@@ -80,6 +80,7 @@
           <button class="nav-game" type="button" data-game="lonelog" style="--pastille: hsl(152 42% 58%)">Lonelog</button>
           <ul class="nav-list" data-game-list="lonelog">
             <li><button class="nav-item" type="button" data-screen="lonelog">Carnets</button></li>
+            <li><button class="nav-item" type="button" data-screen="perso">Fiche personnage</button></li>
           </ul>
         </nav>
         <!-- Pied du tiroir : toujours visible -->
@@ -117,6 +118,12 @@
             <div class="head-tools" id="head-tools" role="menu">
               <button class="icon-btn" id="btn-clear" type="button" role="menuitem" aria-label="Effacer l'historique" data-screens="roller">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6" /></svg>
+              </button>
+              <button class="icon-btn" id="btn-ll-fiche" type="button" role="menuitem" aria-label="Fiche du carnet" data-screens="lonelog" hidden>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l3 3v15H6zM14 3v4h4M9 12h6M9 16h6" /></svg>
+              </button>
+              <button class="icon-btn" id="btn-ll-export" type="button" role="menuitem" aria-label="Exporter le carnet" data-screens="lonelog" hidden>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14" /></svg>
               </button>
               <button class="icon-btn" id="btn-help" type="button" role="menuitem" aria-label="Aide">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 11v6" /><circle cx="12" cy="7.6" r="0.7" /></svg>
@@ -298,12 +305,21 @@
             <div class="arch-reader" id="ll-editor" hidden>
               <div class="arch-bar ll-bar">
                 <button class="btn" type="button" id="btn-ll-back">← Liste</button>
-                <button class="btn" type="button" id="btn-ll-fiche">Fiche</button>
-                <button class="btn" type="button" id="btn-ll-export">Exporter</button>
+                <button class="btn" type="button" id="btn-ll-perso">Personnage</button>
                 <span class="char-saved ll-saved" id="ll-saved">Enregistré sur l'appareil</span>
               </div>
               <div class="arch-scroll ll-scroll" id="ll-page"></div>
             </div>
+          </section>
+
+          <!-- ÉCRAN : Fiche personnage (accès rapide, jets, retour au carnet) -->
+          <section class="screen" id="screen-perso" data-screen="perso" aria-label="Fiche personnage" hidden>
+            <div class="arch-bar ll-bar">
+              <button class="btn" type="button" id="btn-perso-carnet">← Carnet</button>
+              <select class="arch-search" id="perso-select" aria-label="Personnage"></select>
+              <button class="btn" type="button" id="btn-perso-complete">Fiche complète</button>
+            </div>
+            <div class="arch-scroll" id="perso-corps"></div>
           </section>
 
           <!-- ÉCRAN : Oracles (à venir) -->
@@ -323,6 +339,14 @@
 
     <!-- Message unique en bas de l'écran -->
     <div class="omen" id="omen" hidden aria-hidden="true"></div>
+    <!-- Proposition d'ajouter un jet de fiche au carnet Lonelog -->
+    <div class="ll-capture" id="ll-capture" role="status" hidden>
+      <p class="ll-capture-texte" id="ll-capture-texte"></p>
+      <div class="ll-capture-actions">
+        <button class="btn btn-primary" type="button" id="btn-ll-capture-ok">Ajouter au carnet</button>
+        <button class="btn" type="button" id="btn-ll-capture-non" aria-label="Ignorer">✕</button>
+      </div>
+    </div>
     <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
     <!-- Fenêtre : Aide (bouton « i ») -->
@@ -361,7 +385,9 @@
         <p>Le troisième jeu du menu, <strong>Lonelog</strong>, sert à <strong>écrire tes histoires</strong> de jeu de rôle solo avec la notation Lonelog (une façon standard de noter une partie : ce qui est tenté, ce que répond le hasard ou l'oracle, ce qui en découle). Chaque <strong>carnet</strong> est une histoire, gardée sur cet appareil et enregistrée toute seule.</p>
         <p>Le texte s'écrit <strong>ligne par ligne</strong>. Dans la <strong>marge</strong> de chaque ligne, une liste déroulante choisit son type : <strong>Session</strong>, <strong>Scène</strong> (numérotée toute seule : S1, S2 ; flashback S2a ; montage S2.1 ; fil parallèle T1-S1), les cinq symboles de base <strong>@ Action</strong>, <strong>? Question</strong>, <strong>d: Jet</strong>, <strong>-&gt; Résultat</strong>, <strong>=&gt; Conséquence</strong>, les balises de suivi (<strong>[N:] PNJ</strong>, <strong>[L:] Lieu</strong>, <strong>[E:] Événement</strong>, <strong>[Fil:]</strong>, <strong>[PJ:]</strong>, rappel <strong>[#]</strong>), la progression (<strong>Horloge</strong>, <strong>Piste</strong>, <strong>Compteur</strong>), le hasard (<strong>tbl:</strong> table, <strong>gen:</strong> générateur), le récit (narration, dialogue, bloc narratif) et la note méta entre parenthèses. Le symbole et les crochets s'affichent devant ton texte : tu n'écris que le contenu.</p>
         <p><strong>Entrée</strong> crée la ligne suivante, avec le type qui suit naturellement (@ puis d: puis -&gt; puis =&gt;) ; <strong>Maj + Entrée</strong> fait un saut de ligne dans la ligne (pour les tables, générateurs et blocs, c'est Entrée qui saute et <strong>Ctrl + Entrée</strong> qui crée la ligne). Retour arrière sur une ligne vide la supprime ; les flèches haut et bas passent d'une ligne à l'autre. Taper <strong>@ </strong>, <strong>? </strong>, <strong>d: </strong>, <strong>-&gt; </strong>, <strong>=&gt; </strong>, <strong>tbl: </strong> ou <strong>gen: </strong> au début d'une ligne en change le type. Quand tu es dans une ligne, des boutons ▲ ▼ (déplacer), ↵ (saut de ligne), ＋ (ligne dessous) et ✕ (supprimer) apparaissent ; les pastilles sous le texte ajoutent une scène, une action, une question… à la fin. Coller un texte de plusieurs lignes le lit comme du Lonelog.</p>
-        <p>Le bouton <strong>Fiche</strong> remplit l'en-tête de campagne (règles, genre, joueur, personnages, thèmes, ton…). <strong>Exporter</strong> donne le texte en <strong>Markdown</strong> (en-tête YAML, titres, notation dans des blocs de code) ou en <strong>carnet papier</strong> (texte nu à recopier à la main), à copier ou à télécharger. <strong>Importer un fichier</strong> (dans la liste) lit un journal Lonelog existant, dans l'un ou l'autre format. Notation Lonelog © Roberto Bisceglie, licence CC BY-SA 4.0 ; traduction française d'Eilir Mistwind.</p>
+        <p>Dans le menu ⋮ (ou les icônes en haut sur grand écran), <strong>Fiche du carnet</strong> remplit l'en-tête de campagne (règles, genre, joueur, personnages, thèmes, ton…). <strong>Exporter le carnet</strong> donne le texte en <strong>Markdown</strong> (en-tête YAML, titres, notation dans des blocs de code) ou en <strong>carnet papier</strong> (texte nu à recopier à la main), à copier ou à télécharger. <strong>Importer un fichier</strong> (dans la liste) lit un journal Lonelog existant, dans l'un ou l'autre format. </p>
+        <p>L'écran <strong>Lonelog → Fiche personnage</strong> (et le bouton <strong>Personnage</strong> de l'éditeur) donne un accès rapide à un personnage de GodHorizon : points de vie et de pouvoir modifiables, compétences à lancer d'un toucher, bouton <strong>← Carnet</strong> pour revenir, <strong>Fiche complète</strong> pour l'éditeur entier. Quand tu lances un jet depuis une fiche (BRP, ou compétence de L'Anneau Unique), une proposition apparaît en bas : <strong>Ajouter au carnet</strong> écrit le jet en ligne <strong>d:</strong> dans le carnet ouvert (sinon le dernier utilisé, sinon un carnet neuf).</p>
+        <p>Notation Lonelog © Roberto Bisceglie, licence CC BY-SA 4.0 ; traduction française d'Eilir Mistwind.</p>
       </div>
       <div class="dialog-foot"><button class="btn btn-primary" type="button" data-close>Fermer</button></div>
     </dialog>

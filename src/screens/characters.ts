@@ -13,7 +13,7 @@ import type { Categorie } from '../characters/details'; // catégories des bouto
 import { onScreenShown, showScreen } from '../ui/nav'; // navigation
 import { areaField, calcule, checkField, choixField, counter, dots, h, pickField, scale, section, selectField, textField, vivant, type Groupe } from '../ui/sheetFields'; // champs
 import { showToast } from '../ui/toast'; // messages
-import { setRollInput } from './roller'; // règle le lanceur
+import { setRollInput, setRollSource } from './roller'; // règle le lanceur
 
 const LABELS_INFO: Record<InfoKey, string> = {
   culture: 'Culture héroïque',
@@ -123,6 +123,7 @@ function lancer(c: Character, id: string): void {
   const zone = byId('character-sheet'); // zone de la fiche
   etatFiche = { ouvertes: [...zone.querySelectorAll('details')].map((d) => d.open), haut: zone.scrollTop }; // retient sections ouvertes et position
   setRollInput(s.input); // règle le lanceur
+  setRollSource(`${s.label}${c.nom ? ` (${c.nom})` : ''}`); // pour proposer le jet au carnet Lonelog
   showScreen('roller', 'characters'); // y va ; « Retour » ramène à la fiche
   const etat = s.input.weary || s.input.miserable ? ` (${[s.input.weary ? 'Épuisé' : '', s.input.miserable ? 'Mélancolique' : ''].filter(Boolean).join(', ')})` : ''; // états repris
   showToast(`${s.label}${c.nom ? ` de ${c.nom}` : ''} : ${s.input.pool} dé${s.input.pool > 1 ? 's' : ''} de Maîtrise, SR ${s.input.targetNumber}${s.input.mode === 'favoured' ? ', Favorisé' : ''}${etat}. Touche Lancer.`); // dit ce qui a été réglé

@@ -299,3 +299,66 @@
   font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
   font-size: 0.85rem;
 }
+
+/* Proposition d'ajouter un jet de fiche au carnet. */
+.ll-capture {
+  position: fixed;
+  left: 50%;
+  bottom: calc(86px + var(--safe-bottom));
+  transform: translateX(-50%);
+  z-index: 61;
+  width: max-content;
+  max-width: min(94vw, 32rem);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: var(--radius);
+  background: var(--bg-raised);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--ll-structure);
+  box-shadow: 0 10px 30px var(--shade);
+}
+.ll-capture-texte {
+  margin: 0;
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+.ll-capture-actions {
+  display: flex;
+  gap: 8px;
+}
+.ll-capture-actions .btn:first-child {
+  flex: 1;
+}
+
+/* Écran « Fiche personnage » : compétences en boutons. */
+.perso-comps {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr));
+  gap: 6px;
+}
+.perso-comp {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  min-height: var(--tap);
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg-raised);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+.perso-comp:hover,
+.perso-comp:active {
+  background: var(--bg-hover);
+}
+.perso-comp.coche {
+  border-color: var(--ok);
+}
+.perso-comp strong {
+  color: var(--accent-strong);
+}

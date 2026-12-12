@@ -8,11 +8,30 @@ import { loadJson, saveJson } from '../state/storage'; // dernière fiche ouvert
 import { byId } from '../ui/dom'; // éléments
 import { onScreenShown } from '../ui/nav'; // navigation
 import { showToast } from '../ui/toast'; // messages
+import { jetBrp } from '../lonelog/capture'; // texte Lonelog d'un jet
+import { proposerCapture } from './lonelog'; // propose d'ajouter le jet au carnet
 import { rollPercentile } from './roller'; // dés 3D du d100
 
 let liste: BrpChar[] = []; // toutes les fiches
 let ouvert: BrpChar | null = null; // fiche en cours d'édition (null = la liste)
 let dernierJet = ''; // phrase du dernier jet, gardée pendant l'édition
+
+// Les fiches en mémoire (partagées avec l'écran « Fiche personnage » du Lonelog : une seule copie, jamais de version périmée).
+export function brpListe(): BrpChar[] {
+  return liste; // la liste vivante
+}
+
+// Enregistre les fiches (appelé par l'écran « Fiche personnage » après une modification).
+export function brpEnregistrer(): void {
+  enregistrer(); // écrit
+}
+
+// Ouvre une fiche dans l'éditeur complet (l'écran doit ensuite être affiché par l'appelant).
+export function brpOuvrir(c: BrpChar): void {
+  ouvert = c; // fiche courante
+  saveJson('brp.open', c.id); // mémorise
+  dernierJet = ''; // pas de jet affiché
+}
 
 // Une fiche est-elle ouverte ? (utilisé par le bouton Retour)
 export function isBrpOpen(): boolean {
@@ -73,7 +92,7 @@ function modifier(fn: (c: BrpChar) => void): void {
 
 // Lance un d100 contre une compétence ; une réussite coche la compétence pour la progression.
 // Le dé est tiré ici (hasard cryptographique) ; les deux d10 en 3D ne font que l'animer, et le résultat s'affiche à leur arrivée.
-function lancer(c: BrpChar, id: string, nom: string, total: number, perso: boolean): void {
+export function lancer(c: BrpChar, id: string, nom: string, total: number, perso: boolean, apres?: () => void): void {
   const de = d100(cryptoRng); // dé tiré par l'appareil
   const i = issue(de, total); // issue
   rollPercentile(de, () => {
@@ -84,6 +103,9 @@ function lancer(c: BrpChar, id: string, nom: string, total: number, perso: boole
       else c.comps[id] = { ajout: c.comps[id]?.ajout ?? 0, coche: true }; // coche une compétence de la liste
     }
     if (ouvert === c) modifier(() => undefined); // enregistre et redessine (si la fiche est encore ouverte)
+    else enregistrer(); // sinon : enregistre seulement
+    apres?.(); // prévient l'appelant (écran rapide : il se redessine)
+    proposerCapture(jetBrp(nom, de, total, LIBELLES[i])); // propose d'ajouter le jet au carnet Lonelog
   });
 }
 
