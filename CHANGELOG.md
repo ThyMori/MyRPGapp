@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.34.2 — 2026-12-12
+- Globe : la grille d'hexagones apparaît dès 25 km de large
+
 ## 0.34.1 — 2026-12-12
 - Globe : hexagones à 1 km de centre à centre (et non 1 km de rayon)
 
