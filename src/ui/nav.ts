@@ -12,7 +12,6 @@ import { showToast } from './toast'; // messages
 import { closeCharacter, isCharacterOpen } from '../screens/characters'; // fiche ouverte
 import { closeArchive, isArchiveOpen } from '../screens/archive'; // fichier d'archive ouvert
 import { closeBrp, isBrpOpen } from '../screens/brp'; // fiche BRP ouverte
-import { closeParchemin, isParcheminOpen } from '../screens/carte'; // carte manuscrite ouverte
 
 const grandEcran = window.matchMedia('(min-width: 900px)'); // true quand le tiroir est une colonne fixe
 let courant: ScreenId = HOME_SCREEN; // écran affiché
@@ -97,7 +96,6 @@ function surRetour(): void {
     drawerOpen: isDrawerOpen(), // tiroir ouvert ?
     characterOpen: isCharacterOpen(), // fiche ouverte ?
     archiveOpen: isArchiveOpen(), // fichier d'archive ouvert ?
-    parcheminOpen: isParcheminOpen(), // carte manuscrite ouverte ?
     brpOpen: isBrpOpen(), // fiche BRP ouverte ?
     returnTo: retourVers, // écran d'origine ?
     screen: courant, // écran affiché
@@ -127,10 +125,6 @@ function surRetour(): void {
       break;
     case 'close-brp':
       closeBrp(); // retour à la liste des fiches BRP
-      regarder(); // reprend la garde
-      break;
-    case 'close-parchemin':
-      closeParchemin(); // retour à la carte
       regarder(); // reprend la garde
       break;
     case 'close-archive':

@@ -154,8 +154,8 @@ Le dossier `archive/` contient les règles additionnelles, objets, oracles et r�
 - Pas de son : vérifie « Son des dés » dans le menu ⚙ (et le volume « média » du téléphone, pas la sonnerie).
 - Nouvelle version non visible : menu ⚙ → recharger, ou fermer et rouvrir l'app.
 
-## Carte du monde (proposition)
-Projet de carte du monde chargée autour du personnage, en hexagones H3, utilisable hors ligne : voir [docs/carte-du-monde.md](docs/carte-du-monde.md).
+## Carte (en reconception)
+L'écran Carte de GodHorizon est vide depuis 0.26.0 : la carte est repensée de zéro. L'ancienne version (0.25.0) est gardée sur la branche `archive-carte-0.25.0`. Le document [docs/carte-du-monde.md](docs/carte-du-monde.md) reste comme point de départ historique.
 
 ## Feuille de route
 

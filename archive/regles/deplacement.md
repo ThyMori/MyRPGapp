@@ -49,4 +49,4 @@ Un d100 par étape. Chance = la meilleure de **CON × 5** (endurance) et **Orien
 
 ## À faire valoir à la table
 - Un échec peut aussi coûter de la fatigue ou déclencher une rencontre : le conteur décide, ou tire sur l'oracle de la région.
-- Les valeurs sont à régler en jouant : on les change ici et dans `src/carte/voyage.ts`.
+- Les valeurs sont à régler en jouant : on les change ici (le code de l'ancienne carte est sur la branche `archive-carte-0.25.0`, dans `src/carte/voyage.ts`).

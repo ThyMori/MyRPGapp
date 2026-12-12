@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.26.0 — 2026-12-12
+- GodHorizon : l'ancienne carte est retirée (gardée sur la branche archive-carte-0.25.0), l'écran Carte est vide en attendant sa reconception ; h3-js retiré
+
 ## 0.25.0 — 2026-12-11
 - GodHorizon : carte manuscrite dessinée à l'encre sur parchemin (par ville ou région), avec titre en rouge
 

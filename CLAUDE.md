@@ -3,7 +3,10 @@
 App de jeu de rôle (PWA) : dés 3D, fiches, oracles. Cercle privé, données sur l'appareil. Dépôt public : pas de texte de règles copié.
 
 ## Pile
-TypeScript + Vite + Vitest, Three.js pour les dés, h3-js pour la grille hexagonale mondiale de la carte GodHorizon (cases H3 de résolution 8, `src/monde/grille.ts`), polices @fontsource auto-hébergées. Hébergement : GitHub Pages en mode « GitHub Actions » (`.github/workflows/pages.yml` = contrôle de version + tests + build), domaine myrpgapp.thierry-morin.com par CNAME vers thymori.github.io chez Squarespace (`public/CNAME`). Netlify en pause (crédits trop vite consommés ; `netlify.toml` annule les builds), Cloudflare écarté (domaine à déplacer chez eux). Détails dans le README. Pas de base de données.
+TypeScript + Vite + Vitest, Three.js pour les dés, polices @fontsource auto-hébergées. Hébergement : GitHub Pages en mode « GitHub Actions » (`.github/workflows/pages.yml` = contrôle de version + tests + build), domaine myrpgapp.thierry-morin.com par CNAME vers thymori.github.io chez Squarespace (`public/CNAME`). Netlify en pause (crédits trop vite consommés ; `netlify.toml` annule les builds), Cloudflare écarté (domaine à déplacer chez eux). Détails dans le README. Pas de base de données.
+
+## Carte GodHorizon
+En reconception (0.26.0) : l'écran Carte est vide. L'ancienne version est sur la branche `archive-carte-0.25.0`. Pas de code de carte avant d'avoir redéfini avec Thierry le besoin, la vue et le style.
 
 ## Conventions
 - Textes en français, tutoiement. Chaque ligne de code commentée en français.

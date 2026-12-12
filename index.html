@@ -239,38 +239,10 @@
 
           <!-- ÉCRAN : Carte hexagonale (GodHorizon) -->
           <section class="screen" id="screen-carte" data-screen="carte" aria-label="Carte" hidden>
-            <div class="arch-bar carte-bar">
-              <span class="carte-temps" id="carte-temps"></span>
-              <button class="btn" type="button" id="btn-carte-6h">+6 h</button>
-              <button class="btn" type="button" id="btn-carte-1j">+1 jour</button>
-              <button class="btn" type="button" id="btn-carte-centre">Centrer</button>
-              <button class="btn" type="button" id="btn-carte-lieu" aria-expanded="false">Lieu</button>
-              <button class="btn" type="button" id="btn-carte-parchemin" hidden>Cartes manuscrites</button>
+            <div class="carte-reconception">
+              <h2>Carte</h2>
+              <p>La carte est en cours de reconception. Rien à voir ici pour l'instant : la fiche, les dés et l'archive des règles fonctionnent comme avant.</p>
             </div>
-            <div class="carte-lieu" id="carte-lieu" hidden>
-              <label class="brp-champ"><span>Latitude</span><input class="brp-txt" id="carte-lat" inputmode="decimal" /></label>
-              <label class="brp-champ"><span>Longitude</span><input class="brp-txt" id="carte-lon" inputmode="decimal" /></label>
-              <button class="btn" type="button" id="btn-carte-pos">Ma position</button>
-              <label class="brp-champ"><span>Carte manuscrite : nom (ville ou région)</span><input class="brp-txt" id="carte-nom-manuscrite" maxlength="60" placeholder="Canéjan et ses environs" /></label>
-              <label class="brp-champ"><span>Carte manuscrite : rayon (cases)</span><input class="brp-txt" id="carte-rayon" inputmode="numeric" value="6" /></label>
-              <button class="btn" type="button" id="btn-carte-manuscrite">Obtenir une carte manuscrite d'ici</button>
-              <button class="btn" type="button" id="btn-carte-effacer-cartes">Perdre les cartes manuscrites</button>
-              <button class="btn btn-primary" type="button" id="btn-carte-nouvelle">Nouvelle carte ici</button>
-            </div>
-            <div class="arch-bar carte-bar">
-              <button class="btn btn-primary" type="button" id="btn-carte-partir" disabled>Partir</button>
-              <button class="btn" type="button" id="btn-carte-annuler" disabled>Effacer le tracé</button>
-            </div>
-            <p class="carte-info" id="carte-trajet"></p>
-            <div class="carte-zone" id="carte-zone"><canvas id="carte-canvas" aria-label="Carte hexagonale : un doigt déplace, deux doigts zooment, toucher des cases voisines trace un trajet"></canvas><div class="carte-parchemin" id="carte-parchemin" hidden>
-                <canvas id="parchemin-canvas" aria-label="Carte manuscrite dessinée à l'encre"></canvas>
-                <div class="parchemin-bar">
-                  <button class="btn" type="button" id="btn-parchemin-suiv">Autre carte</button>
-                  <button class="btn btn-primary" type="button" id="btn-parchemin-fermer">Fermer</button>
-                </div>
-              </div>
-            </div>
-            <p class="carte-info" id="carte-info"></p>
           </section>
 
           <!-- ÉCRAN : Archive (règles, oracles, objets de GodHorizon) -->
@@ -337,7 +309,7 @@
         <p>Le menu ☰ range l'app en <strong>deux jeux</strong> : L'Anneau Unique (lanceur, personnages, oracles) et <strong>GodHorizon</strong>, un jeu de rôle générique au thème gris neutre. Touche le titre d'un jeu pour l'ouvrir ; seul le jeu en cours déplie ses écrans.</p>
         <p>L'écran <strong>Archive</strong> de GodHorizon rassemble les règles, oracles, objets et réglages d'aventure de GodHorizon, écrits au fil des parties. Touche un titre pour le lire ; la zone de recherche cherche dans les titres, les sources et le texte. <strong>Retour</strong> ramène à la liste. Les fichiers viennent du dossier <code>archive/</code> du dépôt : ils arrivent avec la mise à jour de l'app.</p>
         <p>Dans <strong>GodHorizon → Personnages</strong>, la fiche suit les règles BRP : sept caractéristiques, points de vie et de pouvoir, compétences en pourcentage (touche un nom pour lancer le d100, avec deux dés 3D, dizaines et unités ; une réussite coche la compétence), et la <strong>Veillée</strong> fait progresser les compétences cochées. Tu peux ajouter tes propres compétences. Les valeurs de base viennent de ma mémoire du livre : corrige-les sur la fiche en cas de doute (le livre fait foi).</p>
-        <p>L'écran <strong>Carte</strong> de GodHorizon est une grille mondiale d'hexagones (H3) d'environ 0,9 km de centre à centre, posée sur la vraie Terre : on peut aller n'importe où (Canéjan au départ ; « Lieu » permet de changer, ou d'utiliser ta position). Un doigt déplace la carte, deux doigts zooment. Les cases jamais vues sont noires, sauf celles dessinées sur une <strong>carte manuscrite</strong> (un objet qu'on achète ou qu'on trouve : zone au parchemin, sans détail, approximative ; on peut y tracer un trajet). Le bouton <strong>Cartes manuscrites</strong> ouvre la carte dessinée à l'encre sur parchemin, avec son titre en rouge ; Retour la referme. <strong>Trace ton trajet</strong> en touchant les cases une à une (en pointillés ; tu ne peux pas planifier au-delà d'une case noire), puis <strong>Partir</strong> : le trajet est découpé en étapes de même difficulté (selon le dénivelé), avec un d100 par étape ; le temps passe selon le terrain et le résultat, et une maladresse t'égare. Détail dans l'Archive, « Voyage et déplacement ». <strong>+6 h</strong> et <strong>+1 jour</strong> font passer le temps : les lieux que tu as quittés <strong>s'assombrissent</strong>, car ce qui s'y trouvait a pu changer. La couleur d'une case vient de son <strong>sol</strong> lu dans OpenStreetMap (eau, marais, forêt, champs, prairie, bâti, friche ; un chemin allège la marche), sinon du relief réel. Ces lectures demandent du réseau et peuvent échouer : la carte reste alors à la couleur du relief.</p>
+        <p>L'écran <strong>Carte</strong> de GodHorizon est en cours de reconception : il n'affiche rien pour l'instant. L'ancienne version est gardée à part, sur la branche <code>archive-carte-0.25.0</code> du dépôt.</p>
         <h3>7. Se déplacer</h3>
         <p>Le bouton ☰ ouvre le menu, comme un glissement du doigt vers la droite. Le bouton <strong>Retour</strong> du téléphone ferme d'abord ce qui est ouvert, puis revient au lanceur ; il faut appuyer deux fois pour quitter l'app.</p>
         <h3>8. Installer et dépanner</h3>
