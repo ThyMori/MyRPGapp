@@ -52,6 +52,7 @@ Fixe l'adresse AVANT d'installer l'app sur des téléphones.
 | 0.27.2 | Globe : pendant le geste, une vraie sphère 3D texturée tourne sur la carte graphique (fluide) ; le dessin net des frontières revient au repos. |
 | 0.27.3 | Le glissement vers la droite qui ouvre le menu latéral ne marche plus que depuis le bord gauche de l'écran (plus d'ouverture involontaire en naviguant sur la carte). |
 | 0.27.4 | Plus de zoom de la page (pincement, double-toucher) ni de rechargement en tirant vers le bas ; bouton ⇄ en haut du menu latéral pour forcer un rechargement. |
+| 0.30.2 | Globe : les tuiles satellite ne disparaissent plus quand la fenêtre ou le niveau de détail change (l'ancienne mosaïque reste affichée sous la nouvelle jusqu'à son arrivée) ; la fenêtre ne se recentre que si on s'approche de son bord. |
 | 0.30.1 | Globe : texture affinée de près avec des tuiles satellite NASA (Blue Marble, jusqu'à ~500 m par pixel) pour la zone visée. |
 | 0.30.0 | Globe : zoom plus poussé (jusqu'à 40×) ; de très près, frontières et nom des régions du seul pays au centre (départements en France, États, provinces…). |
 | 0.29.1 | Date du monde : vrai calendrier (grille du mois, flèches, année et heure), bouton Maintenant sur le calendrier. |

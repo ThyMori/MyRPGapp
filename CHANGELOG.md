@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.30.2 — 2026-12-12
+- Globe : les tuiles satellite restent affichées pendant le changement de fenêtre ou de niveau
+
 ## 0.30.1 — 2026-12-12
 - Globe : tuiles satellite NASA pour affiner la texture de près
 

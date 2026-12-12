@@ -10,7 +10,7 @@ import { numericToAlpha2 } from 'i18n-iso-countries'; // code ONU → code à 2 
 import { byId } from '../ui/dom'; // éléments
 import { onScreenShown } from '../ui/nav'; // navigation
 import { centrerSur, montrerRegions, nommerPays, tourner, zoomer, type VueGlobe } from '../globe/vue'; // logique pure
-import { FENETRE, TAILLE_TUILE, fenetre as fenetreTuiles, niveauTuiles, urlTuile, type Fenetre } from '../globe/tuiles'; // tuiles satellite
+import { FENETRE, TAILLE_TUILE, colonne, ligne, fenetre as fenetreTuiles, niveauTuiles, urlTuile, type Fenetre } from '../globe/tuiles'; // tuiles satellite
 import { choisirCarte, comparer, corriger, decalerMois, enTexte, grilleMois, maintenant, type Instant } from '../globe/date'; // date du monde
 import { openDialog, closeTopDialog } from '../ui/dialogs'; // fenêtres
 
@@ -30,9 +30,11 @@ const regionsCache = new Map<string, Pays[]>(); // régions déjà chargées, pa
 let regionsDemandees = ''; // code du pays dont on charge les régions
 let regionsPays: Pays[] = []; // régions du pays au centre (vide si pas encore chargées)
 let regionCentre: Pays | null = null; // région au centre de l'écran
-const mosaique = { canvas: document.createElement('canvas'), tex: null as unknown as THREE.CanvasTexture }; // tuiles satellite assemblées
+const mosaique = { canvas: document.createElement('canvas'), tex: null as unknown as THREE.CanvasTexture }; // tuiles satellite assemblées (fenêtre courante)
+const ancienne = { canvas: document.createElement('canvas'), tex: null as unknown as THREE.CanvasTexture, plein: false }; // fenêtre précédente, gardée à l'écran le temps que la nouvelle arrive
 const imagesTuiles = new Map<string, HTMLImageElement>(); // tuiles déjà demandées (clé z/x/y)
 let fenetreCourante: Fenetre | null = null; // fenêtre de tuiles montrée
+let tuilesPosees = 0; // nombre de tuiles posées dans la fenêtre courante
 let enGeste = false; // un geste est-il en cours ? (dessin léger)
 let minuteurRepos: number | undefined; // minuteur du dessin net
 let position: { lon: number; lat: number } | null = null; // position réelle de l'utilisateur
@@ -259,8 +261,14 @@ function faireMatiere(): THREE.ShaderMaterial {
   mosaique.tex.colorSpace = THREE.SRGBColorSpace; // couleurs correctes
   mosaique.tex.generateMipmaps = false; // pas de mipmaps : la fenêtre change souvent
   mosaique.tex.minFilter = THREE.LinearFilter; // lissage simple
+  ancienne.canvas.width = FENETRE * TAILLE_TUILE; // même taille pour l'ancienne mosaïque
+  ancienne.canvas.height = FENETRE * TAILLE_TUILE;
+  ancienne.tex = new THREE.CanvasTexture(ancienne.canvas); // texture de l'ancienne mosaïque
+  ancienne.tex.colorSpace = THREE.SRGBColorSpace;
+  ancienne.tex.generateMipmaps = false;
+  ancienne.tex.minFilter = THREE.LinearFilter;
   return new THREE.ShaderMaterial({
-    uniforms: { base: { value: sombre }, detail: { value: mosaique.tex }, bornes: { value: new THREE.Vector4(0, 1, 0, 1) }, actif: { value: 0 } }, // textures, limites de la mosaïque, interrupteur
+    uniforms: { base: { value: sombre }, detail: { value: mosaique.tex }, bornes: { value: new THREE.Vector4(0, 1, 0, 1) }, actif: { value: 0 }, vieux: { value: ancienne.tex }, bornesVieux: { value: new THREE.Vector4(0, 1, 0, 1) }, actifVieux: { value: 0 } }, // textures, limites, interrupteurs (nouvelle et ancienne mosaïque)
     vertexShader: `
       varying vec2 vUv; // coordonnées de la photo du monde
       varying vec3 vDir; // direction du point sur la sphère
@@ -274,15 +282,25 @@ function faireMatiere(): THREE.ShaderMaterial {
       uniform sampler2D detail; // mosaïque de tuiles
       uniform vec4 bornes; // ouest, est, sud, nord (radians, Mercator)
       uniform float actif; // 1 si la mosaïque est utilisée
+      uniform sampler2D vieux; // ancienne mosaïque
+      uniform vec4 bornesVieux; // ses limites
+      uniform float actifVieux; // 1 si on la garde encore
       varying vec2 vUv;
       varying vec3 vDir;
       void main() {
         vec4 c = texture2D(base, vUv); // photo du monde
+        vec3 d = normalize(vDir); // direction
+        float lon = atan(-d.z, d.x); // longitude (même convention que le point bleu)
+        float lat = asin(clamp(d.y, -1.0, 1.0)); // latitude
+        float y = log(tan(0.78539816 + lat * 0.5)); // ordonnée de Mercator
+        if (actifVieux > 0.5) {
+          vec2 qv = vec2((lon - bornesVieux.x) / (bornesVieux.y - bornesVieux.x), (y - bornesVieux.z) / (bornesVieux.w - bornesVieux.z)); // position dans l'ancienne mosaïque
+          if (qv.x >= 0.0 && qv.x <= 1.0 && qv.y >= 0.0 && qv.y <= 1.0) {
+            vec4 tv = texture2D(vieux, qv); // pixel de l'ancienne mosaïque
+            c.rgb = mix(c.rgb, tv.rgb, tv.a); // sous la nouvelle
+          }
+        }
         if (actif > 0.5) {
-          vec3 d = normalize(vDir); // direction
-          float lon = atan(-d.z, d.x); // longitude (même convention que le point bleu)
-          float lat = asin(clamp(d.y, -1.0, 1.0)); // latitude
-          float y = log(tan(0.78539816 + lat * 0.5)); // ordonnée de Mercator
           vec2 q = vec2((lon - bornes.x) / (bornes.y - bornes.x), (y - bornes.z) / (bornes.w - bornes.z)); // position dans la mosaïque
           if (q.x >= 0.0 && q.x <= 1.0 && q.y >= 0.0 && q.y <= 1.0) {
             vec4 t = texture2D(detail, q); // pixel de la mosaïque
@@ -335,6 +353,18 @@ function poserTuile(img: HTMLImageElement, z: number, x: number, y: number): voi
   if (!f || f.z !== z || x < f.x0 || x >= f.x0 + f.n || y < f.y0 || y >= f.y0 + f.n) return; // tuile périmée
   mosaique.canvas.getContext('2d')!.drawImage(img, (x - f.x0) * TAILLE_TUILE, (y - f.y0) * TAILLE_TUILE, TAILLE_TUILE, TAILLE_TUILE); // à sa place
   mosaique.tex.needsUpdate = true; // la carte graphique reprend la mosaïque
+  tuilesPosees++; // une de plus
+  if (tuilesPosees >= f.tuiles.length && gl) gl.matiere.uniforms.actifVieux.value = 0; // fenêtre complète : on lâche l'ancienne
+}
+
+// Le centre de la vue est-il encore bien à l'intérieur de la fenêtre (au moins une tuile de marge) ?
+function gardeFenetre(f: Fenetre): boolean {
+  const total = 2 ** f.z; // tuiles par côté
+  const cx = colonne(vue.lon, f.z); // colonne du centre
+  const cy = ligne(vue.lat, f.z); // ligne du centre
+  const margeX = f.x0 === 0 || f.x0 + f.n >= total ? 0 : 1; // pas de marge contre le bord du monde
+  const margeY = f.y0 === 0 || f.y0 + f.n >= total ? 0 : 1;
+  return cx >= f.x0 + margeX && cx < f.x0 + f.n - margeX && cy >= f.y0 + margeY && cy < f.y0 + f.n - margeY; // dans la zone sûre
 }
 
 // Choisit les tuiles satellite de la zone visée (au repos, de près) et les charge.
@@ -343,13 +373,26 @@ function majTuiles(): void {
   const u = gl.matiere.uniforms; // réglages du shader
   if (vue.zoom < 2.5) {
     u.actif.value = 0; // globe entier : la photo suffit
+    u.actifVieux.value = 0; // plus d'ancienne mosaïque
     fenetreCourante = null;
     return;
   }
-  const f = fenetreTuiles(vue.lon, vue.lat, niveauTuiles(rayon(), vue.lat)); // fenêtre voulue
-  if (fenetreCourante && fenetreCourante.z === f.z && fenetreCourante.x0 === f.x0 && fenetreCourante.y0 === f.y0) return; // déjà en place
+  const z = niveauTuiles(rayon(), vue.lat); // niveau voulu
+  const cur = fenetreCourante; // fenêtre en place
+  if (cur && cur.z === z && gardeFenetre(cur)) return; // le centre est encore bien à l'intérieur : on ne change rien
+  const f = fenetreTuiles(vue.lon, vue.lat, z); // nouvelle fenêtre
+  if (cur && tuilesPosees > 0) {
+    // L'ancienne mosaïque reste affichée sous la nouvelle, jusqu'à ce que celle-ci soit remplie.
+    const ctx = ancienne.canvas.getContext('2d')!; // dessin de l'ancienne
+    ctx.clearRect(0, 0, ancienne.canvas.width, ancienne.canvas.height);
+    ctx.drawImage(mosaique.canvas, 0, 0); // copie la mosaïque en place
+    ancienne.tex.needsUpdate = true;
+    (u.bornesVieux.value as THREE.Vector4).copy(u.bornes.value as THREE.Vector4); // ses limites
+    u.actifVieux.value = 1; // on la garde
+  }
   fenetreCourante = f; // adopte la fenêtre
-  mosaique.canvas.getContext('2d')!.clearRect(0, 0, mosaique.canvas.width, mosaique.canvas.height); // repart d'une mosaïque vide
+  tuilesPosees = 0; // aucune tuile posée dans la nouvelle
+  mosaique.canvas.getContext('2d')!.clearRect(0, 0, mosaique.canvas.width, mosaique.canvas.height); // mosaïque neuve
   (u.bornes.value as THREE.Vector4).set(f.lonMin, f.lonMax, f.yMin, f.yMax); // limites pour le shader
   u.actif.value = 1; // active
   for (const { x, y } of f.tuiles) {
