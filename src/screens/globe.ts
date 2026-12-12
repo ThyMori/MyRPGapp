@@ -10,6 +10,7 @@ import { numericToAlpha2 } from 'i18n-iso-countries'; // code ONU → code à 2 
 import { byId } from '../ui/dom'; // éléments
 import { onScreenShown } from '../ui/nav'; // navigation
 import { centrerSur, lireVue, montrerRegions, nommerPays, tourner, zoomer, type VueGlobe } from '../globe/vue'; // logique pure
+import { placerEtiquettes, seuilPopulation, type Ville } from '../globe/villes'; // villes du globe
 import { construireMaillage, pointEcran, rhoMax } from '../globe/maillage'; // maillage du globe vu de face
 import { FENETRE, TAILLE_TUILE, colonne, ligne, fenetre as fenetreTuiles, niveauTuiles, SOURCES, type Fenetre } from '../globe/tuiles'; // tuiles satellite
 import { choisirCarte, comparer, corriger, decalerMois, enTexte, grilleMois, maintenant, type Instant } from '../globe/date'; // date du monde
@@ -40,6 +41,9 @@ let source = 0; // numéro de la source de tuiles utilisée (SOURCES)
 let tuilesEchec = 0; // tuiles qui ont échoué dans la fenêtre courante
 let repli = false; // le shader a échoué : on utilise une matière simple (photo seule)
 let tuilesPosees = 0; // nombre de tuiles posées dans la fenêtre courante
+let villes: Ville[] = []; // grandes villes (chargées au premier besoin)
+let villesDemandees = false; // chargement des villes lancé ?
+let carteHistorique = false; // la carte montrée est une carte historique (pas de villes modernes)
 let enGeste = false; // un geste est-il en cours ? (dessin léger)
 let minuteurRepos: number | undefined; // minuteur du dessin net
 let position: { lon: number; lat: number } | null = null; // position réelle de l'utilisateur
@@ -91,6 +95,7 @@ function chercherPaysCentre(): void {
   if (enGeste) return; // pas de calcul pendant le geste
   paysCentre = nommerPays(vue.zoom) ? (pays.find((p) => nomDe(p) !== '' && geoContains(p, [vue.lon, vue.lat])) ?? null) : null; // pays ou rien
   chercherRegions(); // régions du pays au centre
+  if (!villesDemandees && !carteHistorique && vue.zoom >= 3) void chargerVilles(); // de près : va chercher les villes
 }
 
 // Code à 2 lettres du pays au centre quand on est sur les frontières actuelles (sinon '').
@@ -229,6 +234,35 @@ function dessiner(): void {
       g.lineWidth = 2;
       g.stroke();
     }
+  }
+  // Grandes villes (de près, frontières actuelles seulement).
+  if (!carteHistorique && villes.length > 0) {
+    const seuil = seuilPopulation(vue.zoom); // population minimale à ce zoom
+    const candidates: { x: number; y: number; nom: string; pop: number; capitale: boolean }[] = []; // villes à placer
+    for (const v of villes) {
+      if (v[3] < seuil && !(v[4] && vue.zoom >= 6)) continue; // trop petite (les capitales passent dès le zoom pays)
+      if (angleDuCentre({ lon: v[0], lat: v[1] }) >= 90) continue; // face cachée
+      const pt = proj([v[0], v[1]]); // position à l'écran
+      if (pt) candidates.push({ x: pt[0], y: pt[1], nom: v[2], pop: v[3], capitale: v[4] === 1 }); // candidate
+    }
+    g.font = '500 12px system-ui, sans-serif'; // police des noms
+    g.textAlign = 'left';
+    g.textBaseline = 'middle';
+    for (const e of placerEtiquettes(candidates, (nom) => g.measureText(nom).width, w, h, [{ x0: w / 2 - 110, y0: 8, x1: w / 2 + 110, y1: 72 }])) {
+      const rayonPoint = e.capitale ? 4.5 : e.pop >= 1000 ? 4 : 3; // plus gros pour les grandes villes
+      g.beginPath();
+      g.arc(e.x, e.y, rayonPoint, 0, Math.PI * 2); // le point de la ville
+      g.fillStyle = e.capitale ? '#f2e6b8' : '#ffffff';
+      g.fill();
+      g.lineWidth = 1.5;
+      g.strokeStyle = 'rgba(0,0,0,0.75)';
+      g.stroke();
+      g.lineWidth = 3; // contour sombre du nom
+      g.strokeText(e.nom, e.x + 8, e.y);
+      g.fillStyle = texte;
+      g.fillText(e.nom, e.x + 8, e.y); // le nom
+    }
+    g.textBaseline = 'alphabetic'; // remet la valeur par défaut
   }
   // Nom du pays en haut.
   if (paysCentre && nomDe(paysCentre)) {
@@ -588,6 +622,7 @@ async function appliquerDate(): Promise<void> {
   const annee = dateEffective().annee; // année demandée
   try {
     if (annee > 2012) {
+      carteHistorique = false; // frontières actuelles : les villes ont un sens
       pays = actuel.pays; frontieres = actuel.front; paysLeger = actuel.leger; frontieresLeger = actuel.frontLeger; // frontières actuelles
       info.textContent = comparer(dateEffective(), maintenant()) > 0 ? 'Futur : on ne peut pas prédire les frontières, ce sont les actuelles.' : 'Frontières actuelles.'; // explication
     } else {
@@ -603,6 +638,7 @@ async function appliquerDate(): Promise<void> {
           histoire.set(choix.annee, h); // garde
         }
         if (moi !== jeton) return; // une demande plus récente a pris le relais
+        carteHistorique = true; // carte historique : on cache les villes modernes
         pays = h.pays; frontieres = h.front; paysLeger = h.pays; frontieresLeger = h.front; // carte historique
         const av = choix.annee < 0 ? `${-choix.annee} av. J.-C.` : String(choix.annee); // année de la carte
         info.textContent = `Frontières vers ${av} (la carte la plus proche avant la date).`; // explication
@@ -615,6 +651,17 @@ async function appliquerDate(): Promise<void> {
   dernierCalcul = 0; // recalcule le pays central
   paysCentre = null;
   demander(); // redessine
+}
+
+// Charge la liste des grandes villes (petit fichier, une seule fois) quand le zoom le demande.
+async function chargerVilles(): Promise<void> {
+  villesDemandees = true; // évite un double chargement
+  try {
+    villes = (await (await fetch(`${import.meta.env.BASE_URL}villes/villes.json`)).json()) as Ville[]; // liste triée par population
+  } catch {
+    villesDemandees = false; // on pourra réessayer
+  }
+  demander(); // redessine avec les villes
 }
 
 // Charge les pays actuels (fichier séparé, chargé à la première ouverture de l'écran).

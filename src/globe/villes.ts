@@ -1,0 +1,48 @@
+// Logique pure des villes du globe (sans DOM ni réseau) : quelles villes montrer selon le zoom, et où poser les noms.
+
+export type Ville = [lon: number, lat: number, nom: string, populationMilliers: number, capitale: number]; // une ligne du fichier
+
+// Population minimale (en milliers) des villes montrées à ce zoom : plus on zoome, plus on voit de petites villes.
+export function seuilPopulation(zoom: number): number {
+  if (zoom < 3) return Infinity; // globe entier : pas de villes
+  if (zoom < 6) return 3000; // niveau pays : les très grandes villes
+  if (zoom < 10) return 1000; // niveau région qui approche : plus d'un million
+  if (zoom < 20) return 200; // niveau région : les grandes villes
+  return 100; // très près : toutes les villes du fichier
+}
+
+export interface Candidate {
+  x: number; // position à l'écran (pixels)
+  y: number;
+  nom: string; // nom de la ville
+  pop: number; // population (milliers)
+  capitale: boolean; // capitale de pays ?
+}
+
+export interface Etiquette extends Candidate {
+  largeur: number; // largeur du nom (pixels)
+}
+
+// Choisit les noms à écrire : les plus peuplées d'abord (capitales en priorité), sans chevauchement entre noms ni avec le bord de l'écran.
+export interface Zone {
+  x0: number; // rectangle réservé (par exemple le titre du pays), où aucun nom de ville ne doit tomber
+  y0: number;
+  x1: number;
+  y1: number;
+}
+
+export function placerEtiquettes(candidates: Candidate[], largeurTexte: (nom: string) => number, w: number, h: number, reserves: Zone[] = [], hauteur = 14, marge = 4): Etiquette[] {
+  const ordre = [...candidates].sort((a, b) => Number(b.capitale) - Number(a.capitale) || b.pop - a.pop); // importantes d'abord
+  const posees: Etiquette[] = []; // résultat
+  for (const c of ordre) {
+    if (c.x < 0 || c.y < 0 || c.x > w || c.y > h) continue; // hors écran
+    const largeur = largeurTexte(c.nom); // largeur du nom
+    // Le nom s'écrit à droite du point : on compare les rectangles.
+    const g = { x0: c.x, x1: c.x + 8 + largeur, y0: c.y - hauteur / 2, y1: c.y + hauteur / 2 }; // rectangle du point et du nom
+    if (g.x1 > w) continue; // le nom sortirait de l'écran
+    if (reserves.some((z) => g.x0 < z.x1 && g.x1 > z.x0 && g.y0 < z.y1 && g.y1 > z.y0)) continue; // tombe sur une zone réservée
+    const gene = posees.some((p) => g.x0 < p.x + 8 + p.largeur + marge && g.x1 + marge > p.x && g.y0 < p.y + hauteur / 2 + marge && g.y1 + marge > p.y - hauteur / 2); // chevauche un nom déjà posé ?
+    if (!gene) posees.push({ ...c, largeur }); // on le garde
+  }
+  return posees;
+}

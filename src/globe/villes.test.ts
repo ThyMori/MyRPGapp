@@ -1,0 +1,46 @@
+// Tests des villes du globe.
+import { describe, expect, it } from 'vitest'; // outils de test
+import { placerEtiquettes, seuilPopulation } from './villes'; // code testé
+
+const largeur = (nom: string) => nom.length * 7; // largeur simulée du texte
+
+describe('villes', () => {
+  it('montre plus de villes quand on zoome', () => {
+    expect(seuilPopulation(1)).toBe(Infinity); // globe entier : aucune
+    expect(seuilPopulation(4)).toBeGreaterThan(seuilPopulation(12)); // plus petit seuil de près
+    expect(seuilPopulation(12)).toBeLessThanOrEqual(200); // Bordeaux (800 000) visible au niveau région
+    expect(seuilPopulation(30)).toBeLessThanOrEqual(seuilPopulation(12)); // et encore plus de près
+  });
+  it('garde la plus grande quand deux noms se chevauchent', () => {
+    const r = placerEtiquettes([
+      { x: 100, y: 100, nom: 'Petite', pop: 200, capitale: false },
+      { x: 105, y: 102, nom: 'Grande', pop: 900, capitale: false },
+    ], largeur, 400, 400);
+    expect(r.map((e) => e.nom)).toEqual(['Grande']); // la plus peuplée gagne
+  });
+  it('garde deux villes éloignées', () => {
+    const r = placerEtiquettes([
+      { x: 50, y: 50, nom: 'A', pop: 500, capitale: false },
+      { x: 300, y: 300, nom: 'B', pop: 400, capitale: false },
+    ], largeur, 400, 400);
+    expect(r).toHaveLength(2);
+  });
+  it('donne la priorité aux capitales', () => {
+    const r = placerEtiquettes([
+      { x: 100, y: 100, nom: 'Grosse', pop: 5000, capitale: false },
+      { x: 102, y: 100, nom: 'Capitale', pop: 300, capitale: true },
+    ], largeur, 400, 400);
+    expect(r[0].nom).toBe('Capitale');
+  });
+  it('ignore les villes hors écran ou dont le nom sortirait', () => {
+    const r = placerEtiquettes([
+      { x: -5, y: 50, nom: 'Dehors', pop: 500, capitale: false },
+      { x: 395, y: 50, nom: 'TropADroite', pop: 500, capitale: false },
+    ], largeur, 400, 400);
+    expect(r).toHaveLength(0);
+  });
+  it('évite les zones réservées', () => {
+    const r = placerEtiquettes([{ x: 200, y: 30, nom: 'Sous le titre', pop: 900, capitale: false }], largeur, 400, 400, [{ x0: 120, y0: 10, x1: 280, y1: 70 }]);
+    expect(r).toHaveLength(0); // le titre du pays est protégé
+  });
+});
