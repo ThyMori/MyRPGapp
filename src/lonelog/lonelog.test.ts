@@ -77,7 +77,7 @@ describe('numérotation', () => {
 describe('saisie', () => {
   it('propose la suite du cycle de jeu', () => {
     expect(typeSuivant('action')).toBe('jet');
-    expect(typeSuivant('jet')).toBe('resultat');
+    expect(typeSuivant('jet')).toBe('consequence'); // le jet contient déjà son résultat
     expect(typeSuivant('question')).toBe('resultat');
     expect(typeSuivant('resultat')).toBe('consequence');
     expect(typeSuivant('consequence')).toBe('action');

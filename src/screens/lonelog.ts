@@ -577,7 +577,7 @@ function ajouterJet(): void {
   if (c.lignes.length >= MAX_LIGNES) { showToast('Ce carnet a atteint sa taille maximale.', 'error'); return; } // plafond
   const fin = c.lignes[c.lignes.length - 1]; // dernière ligne
   if (fin && fin.type === 'action' && !fin.texte.trim()) c.lignes.pop(); // une action vide en attente : le jet prend sa place
-  c.lignes.push(nouvelleLigne('jet', texte)); // le jet
+  c.lignes.push(nouvelleLigne('jet', texte), nouvelleLigne('consequence')); // le jet, puis sa conséquence à écrire
   c.modifieLe = Date.now(); // modifié
   saveJson('lonelog.last', c.id); // dernier carnet utilisé
   enAttente = true; // à écrire

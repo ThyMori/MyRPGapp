@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.44.1 — 2026-12-12
+- Lonelog : après un jet (d:), la ligne suivante proposée est => Conséquence (aussi pour les jets ajoutés depuis une fiche)
+
 ## 0.44.0 — 2026-12-12
 - Lonelog : Fiche et Exporter dans le menu ⋮, écran Fiche personnage (accès rapide, jets), jets des fiches proposés au carnet
 

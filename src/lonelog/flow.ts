@@ -4,7 +4,7 @@ import type { LigneType } from './model'; // types
 // Le type de la ligne suivante, quand on appuie sur Entrée (le cycle naturel du jeu : @ → d: → -> → =>).
 const SUITE: Record<LigneType, LigneType> = {
   session: 'scene', scene: 'action', flashback: 'action', montage: 'action', parallele: 'action', // une structure est suivie d'une action
-  action: 'jet', question: 'resultat', jet: 'resultat', resultat: 'consequence', consequence: 'action', // les cinq symboles de base
+  action: 'jet', question: 'resultat', jet: 'consequence', resultat: 'consequence', consequence: 'action', // les cinq symboles de base
   pnj: 'action', lieu: 'action', evenement: 'action', intrigue: 'action', pj: 'action', reference: 'action', // un suivi est suivi d'une action
   horloge: 'action', piste: 'action', compteur: 'action', // une progression aussi
   table: 'consequence', generateur: 'consequence', // un tirage appelle sa conséquence
