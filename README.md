@@ -155,8 +155,8 @@ Le dossier `archive/` contient les règles additionnelles, objets, oracles et r�
 - Pas de son : vérifie « Son des dés » dans le menu ⚙ (et le volume « média » du téléphone, pas la sonnerie).
 - Nouvelle version non visible : menu ⚙ → recharger, ou fermer et rouvrir l'app.
 
-## Carte (en reconception)
-L'écran Carte de GodHorizon est vide depuis 0.26.0 : la carte est repensée de zéro. L'ancienne version (0.25.0) est gardée sur la branche `archive-carte-0.25.0`. Le document [docs/carte-du-monde.md](docs/carte-du-monde.md) reste comme point de départ historique.
+## Carte : globe terrestre (0.27.0)
+Première étape de la carte repensée : un globe en 3D apparente (projection orthographique, d3-geo) qu'on tourne au doigt ou à la souris, avec le point bleu de ta position réelle (géolocalisation, non enregistrée). Fond : Natural Earth via world-atlas (domaine public), noms de pays en français. Zoom maximal : un pays, avec son nom et sa frontière. Hors ligne : les données sont dans l'app. L'ancienne carte (0.25.0) reste sur la branche `archive-carte-0.25.0`. Document de départ : [docs/carte-du-monde.md](docs/carte-du-monde.md).
 
 ## Feuille de route
 

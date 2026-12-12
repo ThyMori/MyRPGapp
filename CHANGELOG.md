@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.27.0 — 2026-12-12
+- GodHorizon : la carte repart d'un globe terrestre tournable (point bleu de ta position, zoom max = un pays avec son nom et sa frontière)
+
 ## 0.26.0 — 2026-12-12
 - GodHorizon : l'ancienne carte est retirée (gardée sur la branche archive-carte-0.25.0), l'écran Carte est vide en attendant sa reconception ; h3-js retiré
 

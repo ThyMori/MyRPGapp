@@ -19,6 +19,7 @@ import { GAMES } from './games'; // liste des jeux
 import { registerServiceWorker, updateAndReload } from './pwa/register'; // mode hors ligne
 import { initArchive } from './screens/archive'; // écran de l'archive
 import { initBrp } from './screens/brp'; // écran des fiches BRP
+import { initGlobe } from './screens/globe'; // écran de la carte (globe)
 import { initCharacters } from './screens/characters'; // écran des personnages
 import { initRoller } from './screens/roller'; // écran du lanceur
 import { initDialogs, openDialog } from './ui/dialogs'; // fenêtres
@@ -54,6 +55,7 @@ try {
   initCharacters(); // écran des personnages
   initArchive(); // écran de l'archive
   initBrp(); // écran des fiches BRP
+  initGlobe(); // écran de la carte (globe)
   initNav(); // navigation (ouvre le dernier écran, pose la garde du bouton Retour)
   initInstall(); // installation
   void registerServiceWorker(); // mode hors ligne

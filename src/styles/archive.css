@@ -244,8 +244,31 @@ textarea.brp-txt {
   align-self: center;
 }
 
-/* Carte de GodHorizon : écran en reconception. */
-.carte-reconception {
-  padding: 24px 16px;
+/* Carte de GodHorizon : globe terrestre. */
+.globe-bar {
+  display: flex;
+  gap: 8px;
+  padding: 8px 16px;
+  flex-wrap: wrap;
+}
+.globe-zone {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+}
+.globe-zone canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  display: block;
+}
+.globe-info {
+  margin: 0;
+  padding: 6px 16px;
   color: var(--text-dim);
+  font-size: 0.8rem;
+  border-top: 1px solid var(--line);
+  background: var(--bg-raised);
 }

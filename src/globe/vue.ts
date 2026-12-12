@@ -1,0 +1,46 @@
+// Logique pure du globe (sans DOM ni réseau) : zoom, rotation par le geste, conversions.
+
+export const ZOOM_MIN = 1; // globe entier
+export const ZOOM_MAX = 14; // un pays remplit à peu près l'écran
+export const ZOOM_PAYS = 3; // à partir de là, on nomme le pays au centre
+
+export interface VueGlobe {
+  lon: number; // longitude du point au centre (degrés)
+  lat: number; // latitude du point au centre (degrés)
+  zoom: number; // facteur de zoom (1 = globe entier)
+}
+
+// Borne une valeur entre un minimum et un maximum.
+export function borner(v: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, v)); // reste dans l'intervalle
+}
+
+// Ramène une longitude dans [-180 ; 180[.
+export function normaliserLon(lon: number): number {
+  return ((((lon + 180) % 360) + 360) % 360) - 180; // modulo positif
+}
+
+// Applique un zoom multiplicatif en respectant les bornes.
+export function zoomer(vue: VueGlobe, facteur: number): VueGlobe {
+  return { ...vue, zoom: borner(vue.zoom * facteur, ZOOM_MIN, ZOOM_MAX) }; // nouveau zoom borné
+}
+
+// Tourne le globe quand le doigt se déplace de (dx, dy) pixels ; rayon = rayon du globe à l'écran (pixels, zoom compris).
+export function tourner(vue: VueGlobe, dx: number, dy: number, rayon: number): VueGlobe {
+  const degParPixel = 180 / Math.PI / rayon; // degrés d'arc par pixel au centre du globe
+  return {
+    ...vue,
+    lon: normaliserLon(vue.lon - dx * degParPixel), // glisser vers la droite fait défiler la Terre vers la droite
+    lat: borner(vue.lat + dy * degParPixel, -85, 85), // glisser vers le bas montre le nord
+  };
+}
+
+// Recentre la vue sur un point (position de l'utilisateur) sans changer le zoom.
+export function centrerSur(vue: VueGlobe, lon: number, lat: number): VueGlobe {
+  return { ...vue, lon: normaliserLon(lon), lat: borner(lat, -85, 85) }; // nouveau centre
+}
+
+// Le nom du pays doit-il être affiché à ce zoom ?
+export function nommerPays(zoom: number): boolean {
+  return zoom >= ZOOM_PAYS; // assez près pour parler d'un pays
+}

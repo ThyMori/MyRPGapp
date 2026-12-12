@@ -237,12 +237,14 @@
             </div>
           </section>
 
-          <!-- ÉCRAN : Carte hexagonale (GodHorizon) -->
+          <!-- ÉCRAN : Carte (globe terrestre, GodHorizon) -->
           <section class="screen" id="screen-carte" data-screen="carte" aria-label="Carte" hidden>
-            <div class="carte-reconception">
-              <h2>Carte</h2>
-              <p>La carte est en cours de reconception. Rien à voir ici pour l'instant : la fiche, les dés et l'archive des règles fonctionnent comme avant.</p>
+            <div class="globe-bar">
+              <button class="btn" type="button" id="globe-position">Ma position</button>
+              <button class="btn" type="button" id="globe-monde">Globe entier</button>
             </div>
+            <div class="globe-zone"><canvas id="globe-canvas" aria-label="Globe terrestre"></canvas></div>
+            <p class="globe-info" id="globe-info"></p>
           </section>
 
           <!-- ÉCRAN : Archive (règles, oracles, objets de GodHorizon) -->
@@ -309,7 +311,7 @@
         <p>Le menu ☰ range l'app en <strong>deux jeux</strong> : L'Anneau Unique (lanceur, personnages, oracles) et <strong>GodHorizon</strong>, un jeu de rôle générique au thème gris neutre. Touche le titre d'un jeu pour l'ouvrir ; seul le jeu en cours déplie ses écrans.</p>
         <p>L'écran <strong>Archive</strong> de GodHorizon rassemble les règles, oracles, objets et réglages d'aventure de GodHorizon, écrits au fil des parties. Touche un titre pour le lire ; la zone de recherche cherche dans les titres, les sources et le texte. <strong>Retour</strong> ramène à la liste. Les fichiers viennent du dossier <code>archive/</code> du dépôt : ils arrivent avec la mise à jour de l'app.</p>
         <p>Dans <strong>GodHorizon → Personnages</strong>, la fiche suit les règles BRP : sept caractéristiques, points de vie et de pouvoir, compétences en pourcentage (touche un nom pour lancer le d100, avec deux dés 3D, dizaines et unités ; une réussite coche la compétence), et la <strong>Veillée</strong> fait progresser les compétences cochées. Tu peux ajouter tes propres compétences. Les valeurs de base viennent de ma mémoire du livre : corrige-les sur la fiche en cas de doute (le livre fait foi).</p>
-        <p>L'écran <strong>Carte</strong> de GodHorizon est en cours de reconception : il n'affiche rien pour l'instant. L'ancienne version est gardée à part, sur la branche <code>archive-carte-0.25.0</code> du dépôt.</p>
+        <p>L'écran <strong>Carte</strong> de GodHorizon est un globe terrestre : un doigt (ou la souris) le fait tourner, deux doigts (ou la molette) zooment. Le point bleu est ta position réelle (l'app demande l'autorisation ; elle n'est pas enregistrée). <strong>Ma position</strong> recentre le globe sur toi, <strong>Globe entier</strong> dézoome. Au zoom maximal, on voit un pays : son nom s'affiche en haut et sa frontière est soulignée. C'est la première étape de la nouvelle carte ; le reste viendra ensuite.</p>
         <h3>7. Se déplacer</h3>
         <p>Le bouton ☰ ouvre le menu, comme un glissement du doigt vers la droite. Le bouton <strong>Retour</strong> du téléphone ferme d'abord ce qui est ouvert, puis revient au lanceur ; il faut appuyer deux fois pour quitter l'app.</p>
         <h3>8. Installer et dépanner</h3>
