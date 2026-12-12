@@ -1,8 +1,9 @@
 // Logique pure du globe (sans DOM ni réseau) : zoom, rotation par le geste, conversions.
 
 export const ZOOM_MIN = 1; // globe entier
-export const ZOOM_MAX = 14; // un pays remplit à peu près l'écran
+export const ZOOM_MAX = 40; // très près : une région remplit l'écran
 export const ZOOM_PAYS = 3; // à partir de là, on nomme le pays au centre
+export const ZOOM_REGION = 10; // à partir de là, on voit les régions du pays au centre
 
 export interface VueGlobe {
   lon: number; // longitude du point au centre (degrés)
@@ -43,4 +44,9 @@ export function centrerSur(vue: VueGlobe, lon: number, lat: number): VueGlobe {
 // Le nom du pays doit-il être affiché à ce zoom ?
 export function nommerPays(zoom: number): boolean {
   return zoom >= ZOOM_PAYS; // assez près pour parler d'un pays
+}
+
+// Les régions du pays au centre doivent-elles être affichées ?
+export function montrerRegions(zoom: number): boolean {
+  return zoom >= ZOOM_REGION; // assez près pour distinguer les régions
 }

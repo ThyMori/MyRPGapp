@@ -1,6 +1,6 @@
 // Tests de la logique pure du globe.
 import { describe, expect, it } from 'vitest'; // outils de test
-import { borner, centrerSur, nommerPays, normaliserLon, tourner, zoomer, ZOOM_MAX, ZOOM_MIN } from './vue'; // code testé
+import { borner, centrerSur, montrerRegions, nommerPays, normaliserLon, tourner, zoomer, ZOOM_MAX, ZOOM_MIN } from './vue'; // code testé
 
 const base = { lon: 0, lat: 0, zoom: 1 }; // vue de départ
 
@@ -36,5 +36,9 @@ describe('globe', () => {
   it('nomme le pays seulement de près', () => {
     expect(nommerPays(1)).toBe(false); // globe entier
     expect(nommerPays(5)).toBe(true); // près
+  });
+  it('montre les régions seulement de très près', () => {
+    expect(montrerRegions(5)).toBe(false); // zoom pays : pas de régions
+    expect(montrerRegions(20)).toBe(true); // plus près : régions
   });
 });

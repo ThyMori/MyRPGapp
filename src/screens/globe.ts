@@ -9,7 +9,7 @@ import type { Topology } from 'topojson-specification'; // type du fichier
 import { numericToAlpha2 } from 'i18n-iso-countries'; // code ONU → code à 2 lettres
 import { byId } from '../ui/dom'; // éléments
 import { onScreenShown } from '../ui/nav'; // navigation
-import { centrerSur, nommerPays, tourner, zoomer, type VueGlobe } from '../globe/vue'; // logique pure
+import { centrerSur, montrerRegions, nommerPays, tourner, zoomer, type VueGlobe } from '../globe/vue'; // logique pure
 import { choisirCarte, comparer, corriger, decalerMois, enTexte, grilleMois, maintenant, type Instant } from '../globe/date'; // date du monde
 import { openDialog, closeTopDialog } from '../ui/dialogs'; // fenêtres
 
@@ -25,6 +25,10 @@ let anneesHisto: number[] | null = null; // années des cartes historiques dispo
 const histoire = new Map<number, { pays: Pays[]; front: MultiLineString }>(); // cartes historiques déjà chargées
 let instant: Instant | null = readDate(); // date choisie (null = suivre l'heure du moment)
 let jeton = 0; // numéro de la dernière demande de carte (évite les mélanges)
+const regionsCache = new Map<string, Pays[]>(); // régions déjà chargées, par code de pays (2 lettres)
+let regionsDemandees = ''; // code du pays dont on charge les régions
+let regionsPays: Pays[] = []; // régions du pays au centre (vide si pas encore chargées)
+let regionCentre: Pays | null = null; // région au centre de l'écran
 let enGeste = false; // un geste est-il en cours ? (dessin léger)
 let minuteurRepos: number | undefined; // minuteur du dessin net
 let position: { lon: number; lat: number } | null = null; // position réelle de l'utilisateur
@@ -75,6 +79,50 @@ function chercherPaysCentre(): void {
   dernierCalcul = maintenant; // note le calcul
   if (enGeste) return; // pas de calcul pendant le geste
   paysCentre = nommerPays(vue.zoom) ? (pays.find((p) => nomDe(p) !== '' && geoContains(p, [vue.lon, vue.lat])) ?? null) : null; // pays ou rien
+  chercherRegions(); // régions du pays au centre
+}
+
+// Code à 2 lettres du pays au centre quand on est sur les frontières actuelles (sinon '').
+function codePaysCentre(): string {
+  if (!paysCentre || 'n' in (paysCentre.properties ?? {})) return ''; // cartes historiques : pas de régions
+  try {
+    return numericToAlpha2(String(paysCentre.id).padStart(3, '0')) ?? ''; // ex. 250 → FR
+  } catch {
+    return ''; // code inconnu
+  }
+}
+
+// Charge (une fois) les régions du pays au centre et trouve celle qui est au centre.
+function chercherRegions(): void {
+  const code = montrerRegions(vue.zoom) ? codePaysCentre() : ''; // pays dont on veut les régions
+  if (!code) {
+    regionsPays = []; // rien à montrer
+    regionCentre = null;
+    return;
+  }
+  const connues = regionsCache.get(code); // déjà chargées ?
+  if (connues) {
+    regionsPays = connues; // les utilise
+    regionCentre = connues.find((p) => geoContains(p, [vue.lon, vue.lat])) ?? null; // région au centre
+  } else if (regionsDemandees !== code) {
+    regionsDemandees = code; // évite un double chargement
+    regionsPays = []; // pas encore
+    regionCentre = null;
+    void chargerRegions(code); // va les chercher
+  }
+}
+
+// Télécharge les régions d'un pays (petit fichier, gardé pour le hors ligne par le service worker).
+async function chargerRegions(code: string): Promise<void> {
+  try {
+    const topo = (await (await fetch(`${import.meta.env.BASE_URL}regions/${code}.json`)).json()) as Topology; // fichier du pays
+    regionsCache.set(code, (feature(topo, topo.objects.regions) as unknown as FeatureCollection).features as Pays[]); // régions
+  } catch {
+    regionsCache.set(code, []); // pas de régions connues pour ce pays (ou réseau absent)
+  }
+  regionsDemandees = ''; // terminé
+  dernierCalcul = 0; // recalcule
+  demander(); // redessine
 }
 
 // Redessine le globe.
@@ -126,6 +174,23 @@ function dessiner(): void {
     g.lineWidth = 0.8;
     g.stroke();
   }
+  // Régions du pays au centre (de très près).
+  if (regionsPays.length > 0) {
+    g.beginPath();
+    for (const p of regionsPays) chemin(p as GeoPermissibleObjects);
+    g.strokeStyle = 'rgba(255,255,255,0.4)';
+    g.lineWidth = 0.8;
+    g.stroke();
+    if (regionCentre) {
+      g.beginPath();
+      chemin(regionCentre as GeoPermissibleObjects);
+      g.fillStyle = 'rgba(255,255,255,0.12)';
+      g.fill();
+      g.strokeStyle = '#ffffff';
+      g.lineWidth = 1.6;
+      g.stroke();
+    }
+  }
   // Pays au centre : frontière mise en valeur.
   if (paysCentre && nomDe(paysCentre)) {
     g.beginPath();
@@ -163,6 +228,13 @@ function dessiner(): void {
     g.strokeText(nomDe(paysCentre), w / 2, 34);
     g.fillStyle = texte;
     g.fillText(nomDe(paysCentre), w / 2, 34);
+    const nomRegion = regionCentre ? String(regionCentre.properties?.n ?? '') : ''; // nom de la région
+    if (nomRegion) {
+      g.font = '500 16px system-ui, sans-serif';
+      g.lineWidth = 3;
+      g.strokeText(nomRegion, w / 2, 58);
+      g.fillText(nomRegion, w / 2, 58);
+    }
   }
 }
 
@@ -181,7 +253,7 @@ function creerGL(): void {
     const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 20000); // caméra sans perspective
     cam.position.z = 10000; // recule
     const matiere = new THREE.MeshBasicMaterial({ color: 0x12202b }); // sans lumière
-    const sphere = new THREE.Mesh(new THREE.SphereGeometry(1, 96, 64), matiere); // globe de rayon 1
+    const sphere = new THREE.Mesh(new THREE.SphereGeometry(1, 192, 128), matiere); // globe de rayon 1
     const haut = new THREE.Group(); // groupe qui incline le globe (latitude)
     haut.add(sphere);
     const point = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), new THREE.MeshBasicMaterial({ color: 0x4285f4 })); // point bleu

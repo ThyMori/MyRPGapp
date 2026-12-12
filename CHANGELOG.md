@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.30.0 — 2026-12-12
+- Globe : zoom jusqu'à une région, régions et noms du seul pays au centre
+
 ## 0.29.1 — 2026-12-12
 - Date du monde : calendrier avec bouton Maintenant
 
