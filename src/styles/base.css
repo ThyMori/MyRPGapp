@@ -19,6 +19,10 @@ html {
   }
 }
 
+html {
+  overscroll-behavior: none; /* pas de rechargement en tirant vers le bas */
+}
+
 /* Page : fond sombre, texte clair, pas de rebond au bord de l'écran. */
 body {
   margin: 0;
@@ -27,7 +31,8 @@ body {
   color: var(--text);
   font-family: var(--font-body);
   line-height: 1.45;
-  overscroll-behavior: none;
+  overscroll-behavior: none; /* pas de rechargement en tirant vers le bas */
+  touch-action: pan-x pan-y; /* pas de zoom à deux doigts */
   -webkit-tap-highlight-color: transparent; /* pas de halo gris au toucher */
 }
 

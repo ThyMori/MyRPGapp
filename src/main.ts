@@ -49,6 +49,8 @@ try {
   initDialogs(); // fenêtres
   initMenus(); // menus
   byId('btn-help').addEventListener('click', () => openDialog('dialog-help')); // bouton « i »
+  byId('btn-reload').addEventListener('click', () => void updateAndReload()); // double flèche du tiroir : recharge
+  document.addEventListener('gesturestart', (e) => e.preventDefault()); // iPhone : pas de zoom par pincement
   byId('mi-update').addEventListener('click', () => void updateAndReload()); // « Chercher une mise à jour »
   byId('mi-reset').addEventListener('click', () => void window.__resetApp?.()); // « Réinitialiser et recharger »
   initRoller(); // écran du lanceur

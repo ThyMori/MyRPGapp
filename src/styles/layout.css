@@ -431,3 +431,16 @@ button.nav-game::before {
 button.nav-game[aria-current='true'] {
   background: var(--bg-hover);
 }
+
+/* Bouton de rechargement forcé, dans l'en-tête du tiroir. */
+.sidebar-head {
+  position: relative;
+}
+.sidebar-reload {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  min-width: 44px;
+  min-height: 44px;
+  font-size: 1.3rem;
+}

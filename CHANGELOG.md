@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.27.4 — 2026-12-12
+- Zoom de la page et rechargement par glissement vers le bas désactivés ; bouton ⇄ du menu pour recharger
+
 ## 0.27.3 — 2026-12-12
 - Le glissement qui ouvre le menu doit partir du bord gauche de l'écran
 
