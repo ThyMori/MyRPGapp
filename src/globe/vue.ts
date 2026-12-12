@@ -1,7 +1,16 @@
 // Logique pure du globe (sans DOM ni réseau) : zoom, rotation par le geste, conversions.
 
 export const ZOOM_MIN = 1; // globe entier
-export const ZOOM_MAX = 240; // dernier niveau du globe : environ 45 km de large à l'écran (ensuite viendra la carte hexagonale)
+export const ZOOM_MAX = 2000; // plafond absolu du zoom (le vrai dernier niveau dépend de l'écran : voir zoomMaxPour)
+export const LARGEUR_MIN_KM = 50; // dernier niveau : la largeur de l'écran représente 50 km (ensuite viendra la carte hexagonale)
+
+// Zoom maximal pour que la largeur de l'écran fasse LARGEUR_MIN_KM (logique pure, sans DOM).
+export function zoomMaxPour(largeur: number, hauteur: number, km = LARGEUR_MIN_KM): number {
+  const petit = Math.min(largeur, hauteur); // plus petit côté de la zone
+  if (petit <= 0 || largeur <= 0) return ZOOM_MAX; // zone pas encore mesurée
+  const z = (6371 * largeur) / (km * (petit / 2) * 0.92); // rayon voulu = 6371 km × largeur / km, divisé par le rayon au zoom 1
+  return borner(z, ZOOM_MIN, ZOOM_MAX); // dans les bornes
+}
 export const ZOOM_PAYS = 3; // à partir de là, on nomme le pays au centre
 export const ZOOM_VILLAGES = 40; // à partir de là, toutes les localités (petites villes comprises)
 export const ZOOM_REGION = 10; // à partir de là, on voit les régions du pays au centre
@@ -23,8 +32,8 @@ export function normaliserLon(lon: number): number {
 }
 
 // Applique un zoom multiplicatif en respectant les bornes.
-export function zoomer(vue: VueGlobe, facteur: number): VueGlobe {
-  return { ...vue, zoom: borner(vue.zoom * facteur, ZOOM_MIN, ZOOM_MAX) }; // nouveau zoom borné
+export function zoomer(vue: VueGlobe, facteur: number, max = ZOOM_MAX): VueGlobe {
+  return { ...vue, zoom: borner(vue.zoom * facteur, ZOOM_MIN, max) }; // nouveau zoom borné
 }
 
 // Tourne le globe quand le doigt se déplace de (dx, dy) pixels ; rayon = rayon du globe à l'écran (pixels, zoom compris).

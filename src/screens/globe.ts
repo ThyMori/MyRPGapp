@@ -9,7 +9,7 @@ import type { Topology } from 'topojson-specification'; // type du fichier
 import { numericToAlpha2 } from 'i18n-iso-countries'; // code ONU → code à 2 lettres
 import { byId } from '../ui/dom'; // éléments
 import { onScreenShown } from '../ui/nav'; // navigation
-import { centrerSur, lireVue, montrerRegions, nommerPays, tourner, zoomer, type VueGlobe } from '../globe/vue'; // logique pure
+import { centrerSur, lireVue, montrerRegions, nommerPays, tourner, zoomer, zoomMaxPour, type VueGlobe } from '../globe/vue'; // logique pure
 import { carresVisibles, echelle, placerEtiquettes, seuilLocalites, seuilPopulation, type Ville } from '../globe/villes'; // villes du globe
 import { construireMaillage, pointEcran, rhoMax } from '../globe/maillage'; // maillage du globe vu de face
 import { FENETRE, TAILLE_TUILE, colonne, ligne, fenetre as fenetreTuiles, niveauTuiles, SOURCES, type Fenetre } from '../globe/tuiles'; // tuiles satellite
@@ -63,7 +63,13 @@ function couleur(nom: string, secours: string): string {
 }
 
 // Rayon du globe à l'écran (pixels), zoom compris.
+// Zoom maximal de l'écran actuel (largeur = 50 km).
+function zoomMax(): number {
+  return zoomMaxPour(canvas.clientWidth, canvas.clientHeight); // selon la taille de la zone
+}
+
 function rayon(): number {
+  if (vue.zoom > zoomMax()) vue = { ...vue, zoom: zoomMax() }; // écran redimensionné : on reste dans la limite
   return (Math.min(canvas.clientWidth, canvas.clientHeight) / 2) * 0.92 * vue.zoom; // 92 % de la zone au zoom 1
 }
 
@@ -855,7 +861,7 @@ function brancherGestes(): void {
       const [a, b] = [...pointeurs.values()]; // les deux doigts
       const d = Math.hypot(a.x - b.x, a.y - b.y); // nouvelle distance
       geste(); // dessin léger
-      if (ecart > 0) vue = zoomer(vue, d / ecart); // pince
+      if (ecart > 0) vue = zoomer(vue, d / ecart, zoomMax()); // pince
       ecart = d; // mémorise
     }
     demander(); // redessine
@@ -873,7 +879,7 @@ function brancherGestes(): void {
     (e) => {
       e.preventDefault(); // la page ne défile pas
       geste(); // dessin léger
-      vue = zoomer(vue, Math.exp(-e.deltaY * 0.0015)); // zoom progressif
+      vue = zoomer(vue, Math.exp(-e.deltaY * 0.0015), zoomMax()); // zoom progressif
       demander(); // redessine
     },
     { passive: false },

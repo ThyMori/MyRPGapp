@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.33.3 — 2026-12-12
+- Globe : dernier zoom = largeur d'écran de 50 km (selon l'appareil)
+
 ## 0.33.2 — 2026-12-12
 - Globe : zoom maximum porté à 240× (environ 45 km de large)
 

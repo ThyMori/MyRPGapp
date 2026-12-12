@@ -1,6 +1,6 @@
 // Tests de la logique pure du globe.
 import { describe, expect, it } from 'vitest'; // outils de test
-import { borner, centrerSur, lireVue, montrerRegions, nommerPays, normaliserLon, tourner, zoomer, ZOOM_MAX, ZOOM_MIN } from './vue'; // code testé
+import { borner, centrerSur, lireVue, montrerRegions, nommerPays, normaliserLon, tourner, zoomer, ZOOM_MAX, ZOOM_MIN, zoomMaxPour } from './vue'; // code testé
 
 const base = { lon: 0, lat: 0, zoom: 1 }; // vue de départ
 
@@ -16,7 +16,8 @@ describe('globe', () => {
   });
   it('limite le zoom', () => {
     expect(zoomer(base, 0.1).zoom).toBe(ZOOM_MIN); // pas plus loin que le globe entier
-    expect(zoomer(base, 1000).zoom).toBe(ZOOM_MAX); // pas plus près qu'un pays
+    expect(zoomer(base, 100000).zoom).toBe(ZOOM_MAX); // pas plus près qu'un pays
+    expect(zoomer(base, 1000, 300).zoom).toBe(300); // limite propre à l'écran
   });
   it('tourne dans le bon sens et plus lentement quand on zoome', () => {
     const v = tourner(base, 100, 0, 200); // glisse vers la droite
@@ -46,7 +47,7 @@ describe('globe', () => {
     expect(v?.lon).toBeCloseTo(2.3); // longitude
     expect(v?.lat).toBe(48.8); // latitude
     expect(v?.zoom).toBe(12); // zoom
-    const b = lireVue('{"lon":200,"lat":99,"zoom":999}'); // hors bornes
+    const b = lireVue('{"lon":200,"lat":99,"zoom":99999}'); // hors bornes
     expect(b?.lon).toBeCloseTo(-160); // longitude ramenée
     expect(b?.lat).toBe(85); // latitude bornée
     expect(b?.zoom).toBe(ZOOM_MAX); // zoom borné
@@ -55,5 +56,19 @@ describe('globe', () => {
     expect(lireVue(null)).toBeNull(); // rien
     expect(lireVue('pas du json')).toBeNull(); // illisible
     expect(lireVue('{"lon":1}')).toBeNull(); // incomplet
+  });
+});
+
+describe('zoomMaxPour', () => {
+  it('donne une largeur d\'écran de 50 km', () => {
+    const z = zoomMaxPour(420, 575); // téléphone
+    const rayonPx = (420 / 2) * 0.92 * z; // rayon du globe à l'écran
+    expect((420 * 6371) / rayonPx).toBeCloseTo(50, 0); // 50 km de large
+  });
+  it('un écran large va plus loin qu\'un téléphone', () => {
+    expect(zoomMaxPour(1000, 600)).toBeGreaterThan(zoomMaxPour(420, 575));
+  });
+  it('zone non mesurée : plafond', () => {
+    expect(zoomMaxPour(0, 0)).toBe(ZOOM_MAX);
   });
 });
