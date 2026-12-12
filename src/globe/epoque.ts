@@ -3,6 +3,8 @@
 // ATTENTION : c'est un modèle simple de l'auteur (courbes approximatives), pas une donnée historique. Le futur est une hypothèse.
 import type { Instant } from './date'; // date du monde
 
+export type Biome = 'polaire' | 'taiga' | 'tempere' | 'mediterraneen' | 'subtropical' | 'tropical'; // climats reconnus (d'après la latitude seulement)
+
 export interface Epoque {
   annee: number; // année
   bati: number; // part du bâti actuel qui existe (0 à 1)
@@ -13,6 +15,11 @@ export interface Epoque {
   azimut: number; // direction du soleil, depuis le nord vers l'est (radians)
   feuillage: number; // 0 (hiver, nu) à 1 (été, plein)
   automne: number; // 0 à 1 : couleurs d'automne
+  biome: Biome; // climat du lieu
+  temperatureMer: number; // température moyenne au niveau de la mer à cette date et à cette latitude (°C)
+  neigeAlt: number; // altitude (m) au-dessus de laquelle il y a de la neige
+  saisonNom: string; // printemps, été, automne ou hiver
+  moment: string; // nuit, aube, matin, midi, après-midi, soir, crépuscule
   styleCle: string; // identifiant de ce qui change l'aspect du sol (pour savoir quand redessiner)
 }
 
@@ -57,6 +64,55 @@ function arrondir(v: number, pas: number): number {
   return Math.round(v / pas) * pas; // multiple du pas
 }
 
+// Climat d'après la latitude (approximation : sans la distance à la mer ni les pluies, donc pas de désert reconnu).
+export function biomeDe(latDeg: number): Biome {
+  const l = Math.abs(latDeg); // latitude absolue
+  if (l >= 66) return 'polaire';
+  if (l >= 56) return 'taiga';
+  if (l >= 43.5) return 'tempere';
+  if (l >= 30) return 'mediterraneen';
+  if (l >= 15) return 'subtropical';
+  return 'tropical';
+}
+
+// Température moyenne au niveau de la mer (°C) selon la latitude et la saison (chaleur de -1 à 1) : modèle très simple.
+export function temperatureMer(latDeg: number, chaleur: number): number {
+  const l = Math.abs(latDeg); // latitude absolue
+  const moyenne = 27 - 0.0074 * l * l; // 27 °C à l'équateur, 12 °C à 45°, -33 °C au pôle
+  return moyenne + 0.16 * l * chaleur; // l'écart entre l'été et l'hiver croît avec la latitude
+}
+
+// Altitude de la limite des neiges (m) : là où la température tombe à 0 °C (baisse de 6,5 °C par 1 000 m).
+export function limiteNeige(tMer: number): number {
+  return tMer <= 0 ? 0 : (tMer / 6.5) * 1000; // 0 = neige partout
+}
+
+// Nom de la saison (de l'hémisphère du lieu).
+export function nomSaison(jour: number, latDeg: number): string {
+  const j = latDeg >= 0 ? jour : (jour + 182) % 365; // au sud, les saisons sont décalées de six mois
+  if (j >= 80 && j < 172) return 'printemps';
+  if (j >= 172 && j < 266) return 'été';
+  if (j >= 266 && j < 355) return 'automne';
+  return 'hiver';
+}
+
+// Moment de la journée d'après l'heure et la hauteur du soleil.
+export function nomMoment(heure: number, elevation: number): string {
+  if (elevation < -0.12) return 'nuit';
+  if (elevation < 0.14) return heure < 12 ? 'aube' : 'crépuscule';
+  if (heure < 11) return 'matin';
+  if (heure < 14) return 'midi';
+  if (heure < 18) return 'après-midi';
+  return 'soir';
+}
+
+const NOMS_BIOME: Record<Biome, string> = { polaire: 'polaire (toundra)', taiga: 'taïga', tempere: 'tempéré', mediterraneen: 'méditerranéen', subtropical: 'subtropical', tropical: 'tropical' }; // noms affichés
+
+// Phrase affichée : biome, saison, moment de la journée.
+export function sentir(e: Epoque): string {
+  return `${NOMS_BIOME[e.biome]} · ${e.saisonNom} · ${e.moment}`; // « tempéré · été · matin »
+}
+
 // L'époque d'une date, pour un lieu de latitude donnée.
 export function epoqueDe(i: Instant, latDeg: number): Epoque {
   const bati = courbe(BATI, i.annee); // part du bâti
@@ -71,12 +127,14 @@ export function epoqueDe(i: Instant, latDeg: number): Epoque {
   const jourAutomne = latDeg >= 0 ? 300 : 117; // fin octobre (ou fin avril au sud)
   const ecart = Math.min(Math.abs(jour - jourAutomne), 365 - Math.abs(jour - jourAutomne)); // jours écartés du pic d'automne
   const automne = Math.max(0, 1 - ecart / 35); // couleurs d'automne autour de ce pic
-  const styleCle = [arrondir(bati, 0.05).toFixed(2), arrondir(cultures, 0.05).toFixed(2), routesMajeures ? 1 : 0, routesMineures ? 1 : 0, arrondir(feuillage, 0.25).toFixed(2), arrondir(automne, 0.25).toFixed(2)].join('|'); // ce qui change l'aspect du sol
-  return { annee: i.annee, bati, cultures, routesMajeures, routesMineures, elevation: s.elevation, azimut: s.azimut, feuillage, automne, styleCle };
+  const tMer = temperatureMer(latDeg, chaleur); // température au niveau de la mer
+  const biome = biomeDe(latDeg); // climat
+  const styleCle = [biome, arrondir(bati, 0.05).toFixed(2), arrondir(cultures, 0.05).toFixed(2), routesMajeures ? 1 : 0, routesMineures ? 1 : 0, arrondir(feuillage, 0.25).toFixed(2), arrondir(automne, 0.25).toFixed(2)].join('|'); // ce qui change l'aspect du sol
+  return { annee: i.annee, bati, cultures, biome, temperatureMer: tMer, neigeAlt: limiteNeige(tMer), saisonNom: nomSaison(jour, latDeg), moment: nomMoment(i.heure + i.minute / 60, s.elevation), routesMajeures, routesMineures, elevation: s.elevation, azimut: s.azimut, feuillage, automne, styleCle };
 }
 
 // L'époque d'aujourd'hui (aucun changement par rapport à la carte) : tests et valeur par défaut.
-export const EPOQUE_ACTUELLE: Epoque = { annee: 2025, bati: 1, cultures: 1, routesMajeures: true, routesMineures: true, elevation: 0.8, azimut: Math.PI, feuillage: 1, automne: 0, styleCle: 'actuelle' };
+export const EPOQUE_ACTUELLE: Epoque = { annee: 2025, bati: 1, cultures: 1, routesMajeures: true, routesMineures: true, elevation: 0.8, azimut: Math.PI, feuillage: 1, automne: 0, biome: 'tempere', temperatureMer: 20, neigeAlt: 3000, saisonNom: 'été', moment: 'midi', styleCle: 'actuelle' };
 
 // Texte court pour l'utilisateur.
 export function resumeEpoque(e: Epoque): string {

@@ -132,6 +132,30 @@ function fbm(x: number, y: number, grain: number): number {
 // Teintes de parcelles de champs (or, paille, vert tendre, terre labourée).
 const PARCELLES: [number, number, number][] = [[214, 190, 96], [190, 170, 90], [150, 172, 82], [160, 124, 84], [226, 208, 128]];
 
+// Couleurs selon le climat : taïga sombre et froide, pays méditerranéens secs et dorés, tropiques vifs, toundra grise.
+function appliquerBiome(nom: string, biome: Epoque['biome'], c: [number, number, number]): [number, number, number] {
+  if (nom !== 'foret' && nom !== 'prairie' && nom !== 'lande' && nom !== 'champs' && nom !== 'terre') return c; // eau, bâti, roche… : inchangés
+  let [r, g, b] = c;
+  switch (biome) {
+    case 'taiga':
+      if (nom === 'foret') { r *= 0.85; g *= 0.95; b *= 1.1; } else { r *= 0.92; g *= 0.96; b *= 0.98; } // verts sombres et bleutés
+      break;
+    case 'mediterraneen':
+      if (nom === 'foret') { r *= 1.08; g *= 1.0; b *= 0.82; } else if (nom !== 'champs') { r *= 1.18; g *= 1.04; b *= 0.72; } else { r *= 1.05; g *= 0.98; b *= 0.85; } // olive, herbe sèche, terres ocre
+      break;
+    case 'subtropical': case 'tropical':
+      if (nom === 'foret' || nom === 'prairie') { r *= 0.85; g *= 1.12; b *= 0.9; } // verts vifs
+      break;
+    case 'polaire': { // toundra : lichens et mousses grises
+      const t = nom === 'terre' ? 0.3 : 0.65;
+      r += (150 - r) * t; g += (148 - g) * t; b += (125 - b) * t;
+      break;
+    }
+    default: break; // tempéré : couleurs de base
+  }
+  return [r, g, b];
+}
+
 // Couleur d'un pixel avec sa texture : (gx, gy) = position du pixel dans le monde (au niveau de la tuile), pour que les motifs se raccordent d'une tuile à l'autre.
 export function texturer(classe: number, base: [number, number, number], gx: number, gy: number, e: Epoque = EPOQUE_ACTUELLE): [number, number, number] {
   const n1 = fbm(gx / 7, gy / 7, 1); // grandes taches
@@ -190,6 +214,7 @@ export function texturer(classe: number, base: [number, number, number], gx: num
   }
   // Saison : en hiver la végétation est brune et pâle, en automne elle rousse, en été sèche un peu (herbe et champs).
   const nom = CLASSES[classe]; // sol
+  [r, g, b] = appliquerBiome(nom ?? '', e.biome, [r, g, b]); // climat du lieu
   if (nom === 'foret' || nom === 'prairie' || nom === 'lande' || nom === 'vigne') {
     const hiver = 1 - e.feuillage; // 0 en été, 1 en hiver
     r += (nom === 'foret' ? 95 - r : 150 - r) * hiver * 0.55; g += (nom === 'foret' ? 80 - g : 138 - g) * hiver * 0.55; b += (nom === 'foret' ? 58 - b : 96 - b) * hiver * 0.55; // vers le brun

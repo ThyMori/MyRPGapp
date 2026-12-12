@@ -12,10 +12,10 @@ import { onScreenShown } from '../ui/nav'; // navigation
 import { centrerSur, lireVue, montrerRegions, nommerPays, tourner, zoomer, zoomMaxPour, type VueGlobe } from '../globe/vue'; // logique pure
 import { carresVisibles, echelle, placerEtiquettes, seuilLocalites, seuilPopulation, type Ville } from '../globe/villes'; // villes du globe
 import { LARGEUR_HEXAS_KM, centreHexa, hexasVisibles, sommetsHexa } from '../globe/hexa'; // cases à 1 km de centre à centre
-import { genererProps, type Prop } from '../globe/props'; // objets posés sur le sol
+import { OBJETS, genererProps, type Prop } from '../globe/props'; // objets posés sur le sol
 import { creerObjets } from '../globe/propsMesh'; // modèles 3D des objets
 import { VueInclinee } from '../globe/inclinee'; // vue inclinée en perspective
-import { EPOQUE_ACTUELLE, epoqueDe, resumeEpoque, type Epoque } from '../globe/epoque'; // ce qui existe selon la date
+import { EPOQUE_ACTUELLE, epoqueDe, resumeEpoque, sentir, type Epoque } from '../globe/epoque'; // ce qui existe selon la date
 import { SOURCE_RELIEF, fenetreRelief, poserTuileRelief, type GrilleRelief } from '../globe/relief'; // relief réel
 import { styliserAvecEau } from '../globe/sol'; // sol redessiné
 import { distanceKm, longueurKm, texteDistance, type Point } from '../globe/mesure'; // outil de mesure
@@ -366,7 +366,7 @@ function dessiner(): void {
   }
   // Cases hexagonales (1 km de centre à centre), quand l'écran fait 25 km de large ou moins ; chacune résume la carte OpenStreetMap en pictogrammes.
   const largeurKm = (w * 6371) / rayon(); // largeur de l'écran en km
-  byId('globe-attrib').textContent = largeurKm <= LARGEUR_HEXAS_KM ? ` · Carte : © contributeurs d’OpenStreetMap, adaptée à l’époque (${resumeEpoque(epoque)}).` : ''; // attribution et époque
+  byId('globe-attrib').textContent = largeurKm <= LARGEUR_HEXAS_KM ? ` · ${sentir(epoque)} · Carte : © contributeurs d’OpenStreetMap, adaptée à l’époque (${resumeEpoque(epoque)}).` : ''; // attribution et époque
   if (largeurKm <= LARGEUR_HEXAS_KM) {
     const hauteurKm = (h * 6371) / rayon(); // hauteur de l'écran en km
     if (!enGeste && (rayon() * 0.5774) / 6371 >= 12) demanderDonnees(largeurKm * 1.5, hauteurKm * 1.7); // tuiles de données de la zone visible (seulement si les cases sont assez grandes)
@@ -885,21 +885,48 @@ function majObjets(w: number, _h: number, R: number): void {
   const axe = new THREE.Vector3(0, 0, 1); // axe vertical
   const pos = new THREE.Vector3(); // position
   const sc = new THREE.Vector3(); // taille
+  const teinte = new THREE.Color(); // couleur de saison d'un objet
+  const arbre = OBJETS.indexOf('arbre'); const feuillu = OBJETS.indexOf('feuillu'); const palmier = OBJETS.indexOf('palmier'); const arbreNeige = OBJETS.indexOf('arbreNeige'); const feuilluNu = OBJETS.indexOf('feuilluNu'); // sortes d'arbres
   for (const liste of propsTuiles.values()) {
     for (const p of liste) {
-      const k = p.objet; // sorte d'objet
+      let k = p.objet; // sorte d'objet
+      let taille = p.taille; // facteur de taille
+      const u = p.angle / (2 * Math.PI); // nombre stable entre 0 et 1 propre à l'objet
+      if (k === arbre) {
+        // L'espèce d'arbre dépend du climat : conifères au nord, feuillus au milieu, pins et oliviers au sud, palmiers sous les tropiques.
+        switch (epoque.biome) {
+          case 'polaire': if (u > 0.1) continue; break; // presque pas d'arbres
+          case 'taiga': break; // conifères
+          case 'tempere': k = u < 0.55 ? feuillu : arbre; break;
+          case 'mediterraneen': k = u < 0.7 ? feuillu : arbre; taille *= 0.8; break;
+          case 'subtropical': k = u < 0.4 ? palmier : feuillu; break;
+          case 'tropical': k = u < 0.55 ? palmier : feuillu; taille *= 1.15; break;
+        }
+      }
+      // Saison et neige : feuillus nus l'hiver, conifères enneigés au-dessus de la limite des neiges.
+      const enneige = (k === arbre || k === feuillu) && vueInc.altitudeAbs(p.lon, p.lat) > epoque.neigeAlt - 60; // arbre sous la neige ?
+      if (k === arbre && enneige) k = arbreNeige;
+      else if (k === feuillu && (epoque.feuillage < 0.25 || enneige)) k = feuilluNu;
       if (compte[k] >= 6000) continue; // plafond d'instances atteint
       const l = vueInc.local(p.lon, p.lat); // position locale
       if (Math.abs(l.x - centre.x) > portee || Math.abs(l.y - centre.y) > portee * 1.6) continue; // trop loin
       q.setFromAxisAngle(axe, p.angle); // tourne l'objet
       pos.set(l.x, l.y, vueInc.hauteur(p.lon, p.lat)); // posé sur le relief
-      const s = echelle * p.taille; // taille de cet objet
+      const s = echelle * taille; // taille de cet objet
       sc.set(s, s, s);
       m.compose(pos, q, sc);
-      meshes[k].setMatrixAt(compte[k]++, m); // pose l'instance
+      // Couleur de saison : feuillus roux à l'automne.
+      teinte.setRGB(1, 1, 1);
+      if (k === feuillu) {
+        const hiver = 1 - epoque.feuillage; // 0 en été, 1 en hiver
+        teinte.lerp(new THREE.Color(0.62, 0.5, 0.38), hiver * 0.85).lerp(new THREE.Color(1.5, 0.85, 0.3), epoque.automne * 0.7 * (1 - hiver));
+      }
+      meshes[k].setMatrixAt(compte[k], m); // pose l'instance
+      meshes[k].setColorAt(compte[k], teinte);
+      compte[k]++;
     }
   }
-  meshes.forEach((mesh, k) => { mesh.count = compte[k]; mesh.instanceMatrix.needsUpdate = true; }); // met à jour
+  meshes.forEach((mesh, k) => { mesh.count = compte[k]; mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true; }); // met à jour
   groupe.visible = compte.some((c) => c > 0); // montré s'il y a quelque chose
 }
 
@@ -919,6 +946,7 @@ function dessinerGL(): void {
     vueInc.placer(vue.lon, vue.lat, (w * 6371000) / R, w, h, relief, versionRelief, { lonMin: b.x, lonMax: b.y, yMin: b.z, yMax: b.w }); // maillage et caméra
     vueInc.eclairer(epoque.elevation, epoque.azimut); // soleil selon l'heure et la saison
     vueInc.uTemps.value = performance.now() / 1000; // temps des vagues
+    vueInc.uNeige.value = epoque.neigeAlt; // limite des neiges selon la saison et le climat
     majObjets(w, h, R); // arbres, maisons… posés sur le relief
     gl.rend.render(vueInc.scene, vueInc.camera); // dessine
     inclineeActive = true;

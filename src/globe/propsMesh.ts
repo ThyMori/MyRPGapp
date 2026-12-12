@@ -48,6 +48,28 @@ export function modeles(): THREE.BufferGeometry[] {
     colorer(new THREE.CylinderGeometry(0.22, 0.24, 0.26, 8).translate(0, 0.13, 0), 0xd9b44a),
     colorer(new THREE.ConeGeometry(0.22, 0.18, 8).translate(0, 0.35, 0), 0xc99a35),
   ]);
+  // Feuillu : tronc brun et couronne ronde faite de trois boules.
+  m.feuillu = assembler([
+    colorer(new THREE.CylinderGeometry(0.07, 0.1, 0.4, 6).translate(0, 0.2, 0), 0x6b4a2b),
+    colorer(new THREE.IcosahedronGeometry(0.34, 1).translate(0, 0.68, 0), 0x4f9a45),
+    colorer(new THREE.IcosahedronGeometry(0.24, 1).translate(0.2, 0.55, 0.08), 0x5fae52),
+    colorer(new THREE.IcosahedronGeometry(0.22, 1).translate(-0.18, 0.6, -0.1), 0x44873c),
+  ]);
+  // Palmier : tronc légèrement penché et palmes en éventail.
+  const palmes: THREE.BufferGeometry[] = [colorer(new THREE.CylinderGeometry(0.04, 0.07, 0.8, 6).translate(0, 0.4, 0), 0x8a6a45)];
+  for (let k = 0; k < 6; k++) palmes.push(colorer(new THREE.ConeGeometry(0.07, 0.5, 4).rotateZ(Math.PI / 2.6).translate(0.22, 0, 0).rotateY((k * Math.PI) / 3).translate(0, 0.85, 0), 0x3f9a3a)); // une palme
+  m.palmier = assembler(palmes);
+  // Conifère sous la neige : branches basses vertes, haut blanc.
+  m.arbreNeige = assembler([
+    colorer(new THREE.CylinderGeometry(0.07, 0.09, 0.3, 6).translate(0, 0.15, 0), 0x5a4a3a),
+    colorer(new THREE.ConeGeometry(0.34, 0.6, 7).translate(0, 0.55, 0), 0x2f6a3a),
+    colorer(new THREE.ConeGeometry(0.28, 0.4, 7).translate(0, 0.78, 0), 0xdfe9ee),
+    colorer(new THREE.ConeGeometry(0.18, 0.36, 7).translate(0, 1.0, 0), 0xf4f8fb),
+  ]);
+  // Feuillu nu (hiver) : tronc et branches sans feuilles.
+  const nu: THREE.BufferGeometry[] = [colorer(new THREE.CylinderGeometry(0.05, 0.09, 0.55, 5).translate(0, 0.275, 0), 0x6b5a48)];
+  for (let k = 0; k < 5; k++) nu.push(colorer(new THREE.CylinderGeometry(0.012, 0.035, 0.5, 4).translate(0, 0.25, 0).rotateZ(0.7).rotateY((k * 2 * Math.PI) / 5).translate(0, 0.45, 0), 0x6b5a48)); // une branche
+  m.feuilluNu = assembler(nu);
   return OBJETS.map((o) => m[o]);
 }
 

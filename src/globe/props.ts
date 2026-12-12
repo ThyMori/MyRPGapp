@@ -5,8 +5,8 @@ import { classesTuile } from './sol'; // classes d'une tuile
 import { EPOQUE_ACTUELLE, type Epoque } from './epoque'; // ce qui existe selon la date
 import { pointTuile } from './terrainHexa'; // position d'un point de tuile
 
-export type Objet = 'arbre' | 'maison' | 'vigne' | 'buisson' | 'rocher' | 'meule'; // sortes d'objets
-export const OBJETS: Objet[] = ['arbre', 'maison', 'vigne', 'buisson', 'rocher', 'meule']; // ordre fixe (indice = numéro de l'objet)
+export type Objet = 'arbre' | 'maison' | 'vigne' | 'buisson' | 'rocher' | 'meule' | 'feuillu' | 'palmier' | 'arbreNeige' | 'feuilluNu'; // sortes d'objets
+export const OBJETS: Objet[] = ['arbre', 'maison', 'vigne', 'buisson', 'rocher', 'meule', 'feuillu', 'palmier', 'arbreNeige', 'feuilluNu']; // ordre fixe (indice = numéro de l'objet)
 
 export interface Prop {
   lon: number; // position en degrés

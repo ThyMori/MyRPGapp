@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.42.0 — 2026-12-12
+- Globe : biome, saison et heure (palette, arbres, neige, lumière)
+
 ## 0.41.0 — 2026-12-12
 - Globe : cases jointes (grille en fuseaux), shader d'eau, époque (bâti, cultures, routes, soleil, saison selon la date)
 

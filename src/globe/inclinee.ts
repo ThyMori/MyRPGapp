@@ -38,6 +38,8 @@ export class VueInclinee {
   uSoleilDir = { value: new THREE.Vector3(0, 0, 1) }; // direction du soleil
   uSoleilCol = { value: new THREE.Color(1, 1, 1) }; // couleur du soleil
   uCiel = { value: new THREE.Color(0.6, 0.75, 0.9) }; // couleur du ciel reflété
+  uNeige = { value: 99999 }; // altitude (m) de la limite des neiges
+  uAlt0 = { value: 0 }; // altitude (m) de l'origine locale
 
   constructor(texture: THREE.Texture, masqueEau: THREE.Texture) {
     this.uEau.value = masqueEau;
@@ -59,6 +61,11 @@ export class VueInclinee {
     return { x: (lon - this.lon0) * RAD * RAYON_TERRE * Math.cos(this.lat0 * RAD), y: (lat - this.lat0) * RAD * RAYON_TERRE }; // projection plane locale
   }
 
+  // Altitude réelle (mètres) d'un point.
+  altitudeAbs(lon: number, lat: number): number {
+    return altitudeA(this.relief, lon, lat); // relief lu dans les tuiles
+  }
+
   // Altitude locale (mètres exagérés) d'un point.
   hauteur(lon: number, lat: number): number {
     return (altitudeA(this.relief, lon, lat) - this.alt0) * EXAGERATION; // relief par rapport à l'origine
@@ -74,6 +81,7 @@ export class VueInclinee {
     if (cle !== this.cleMaillage || ecart > this.demi * 0.25 || this.demi === 0) {
       this.lon0 = lon; this.lat0 = lat; this.demi = demi; this.cleMaillage = cle; // nouvelle origine
       this.alt0 = altitudeA(relief, lon, lat); // altitude de référence
+      this.uAlt0.value = this.alt0; // pour la neige
       this.batir(bornes); // refait le maillage
       this.tracerGrille(); // et les contours des cases
     }
@@ -151,14 +159,14 @@ export class VueInclinee {
 
   // Shader d'eau : vagues animées, reflet du ciel selon l'angle de vue (Fresnel), reflet du soleil, écume sur les rives, rives peu profondes plus claires.
   private ajouterEau(sh: { uniforms: Record<string, { value: unknown }>; vertexShader: string; fragmentShader: string }): void {
-    sh.uniforms.uEau = this.uEau; sh.uniforms.uTemps = this.uTemps; sh.uniforms.uSoleilDir = this.uSoleilDir; sh.uniforms.uSoleilCol = this.uSoleilCol; sh.uniforms.uCiel = this.uCiel; // réglages partagés
+    sh.uniforms.uEau = this.uEau; sh.uniforms.uTemps = this.uTemps; sh.uniforms.uSoleilDir = this.uSoleilDir; sh.uniforms.uSoleilCol = this.uSoleilCol; sh.uniforms.uCiel = this.uCiel; sh.uniforms.uNeige = this.uNeige; sh.uniforms.uAlt0 = this.uAlt0; // réglages partagés
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vLocal;') // position locale transmise
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLocal = transformed;');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
         varying vec3 vLocal;
-        uniform sampler2D uEau; uniform float uTemps; uniform vec3 uSoleilDir; uniform vec3 uSoleilCol; uniform vec3 uCiel;
+        uniform sampler2D uEau; uniform float uTemps; uniform vec3 uSoleilDir; uniform vec3 uSoleilCol; uniform vec3 uCiel; uniform float uNeige; uniform float uAlt0;
         // hauteur des vagues (mètres) en un point
         float vague(vec2 p, float t) {
           return 0.50 * sin(p.x * 0.021 + t * 1.1 + sin(p.y * 0.013) * 2.0)
@@ -192,7 +200,11 @@ export class VueInclinee {
           diffuseColor.rgb = mix(diffuseColor.rgb, eauCol, eauM);
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.95, 0.98, 1.0), clamp(ecume, 0.0, 1.0) * 0.8);
           eauAjout = uSoleilCol * spec * 1.6 * (1.0 - ecume);
-        }`)
+        }
+        // Neige : au-dessus de la limite des neiges (altitude absolue = origine + hauteur locale), pas sur l'eau
+        float altAbs = uAlt0 + vLocal.z;
+        float neige = smoothstep(uNeige - 120.0, uNeige + 60.0, altAbs) * (1.0 - eauM);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.92, 0.95, 1.0), neige * 0.88);`)
       .replace('#include <opaque_fragment>', `
         outgoingLight = mix(outgoingLight, uCiel * 0.9, eauFresnel * eauM * 0.65) + eauAjout * eauM; // reflet du ciel et du soleil sur l'eau
         #include <opaque_fragment>`);
@@ -205,10 +217,10 @@ export class VueInclinee {
     const el = Math.max(elevation, 0.12); // la lumière reste un peu rasante (le relief se voit)
     this.soleil.position.set(Math.sin(azimut) * Math.cos(el), Math.cos(azimut) * Math.cos(el), Math.sin(el)).multiplyScalar(1000); // direction du soleil
     this.soleil.color.set(0xfff1d6).lerp(new THREE.Color(0xff9a50), crepuscule); // plus orangé au lever et au coucher
-    this.soleil.intensity = 2.4 * jour; // pas de soleil la nuit
-    this.ciel.color.set(0x24325a).lerp(new THREE.Color(0xcfe0ff), jour); // ciel bleu nuit ou bleu clair
-    this.ciel.intensity = 0.45 + 0.75 * jour; // un peu de lune la nuit
-    const fond = new THREE.Color(0x0b1220).lerp(new THREE.Color(0x3d5560), jour).lerp(new THREE.Color(0x8a5a4a), crepuscule * 0.35); // couleur de la brume
+    this.soleil.intensity = 2.4 * jour + 0.6 * crepuscule; // pas de soleil la nuit
+    this.ciel.color.set(0x5a70b0).lerp(new THREE.Color(0xcfe0ff), jour); // ciel bleu nuit ou bleu clair
+    this.ciel.intensity = 0.9 + 0.35 * jour + 0.25 * crepuscule; // clair de lune : la nuit reste lisible
+    const fond = new THREE.Color(0x152038).lerp(new THREE.Color(0x3d5560), jour).lerp(new THREE.Color(0x8a5a4a), crepuscule * 0.35); // couleur de la brume
     (this.scene.background as THREE.Color).copy(fond);
     this.fond = fond; // pour la brume
     this.uSoleilDir.value.copy(this.soleil.position).normalize(); // pour le reflet sur l'eau

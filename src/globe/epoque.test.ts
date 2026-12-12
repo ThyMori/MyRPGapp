@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'; // outils de test
-import { courbe, epoqueDe, jourDeLAnnee, resumeEpoque, soleil } from './epoque'; // code testé
+import { biomeDe, courbe, epoqueDe, jourDeLAnnee, limiteNeige, nomMoment, nomSaison, resumeEpoque, sentir, soleil, temperatureMer } from './epoque'; // code testé
 
 const i = (annee: number, mois = 6, jour = 21, heure = 12) => ({ annee, mois, jour, heure, minute: 0 }); // une date
 
@@ -59,5 +59,35 @@ describe('epoque', () => {
   });
   it('résumé lisible', () => {
     expect(resumeEpoque(epoqueDe(i(1300), 45))).toContain('sans route');
+  });
+  it('biome d\'après la latitude', () => {
+    expect(biomeDe(0)).toBe('tropical');
+    expect(biomeDe(-20)).toBe('subtropical');
+    expect(biomeDe(36)).toBe('mediterraneen');
+    expect(biomeDe(44.8)).toBe('tempere');
+    expect(biomeDe(62)).toBe('taiga');
+    expect(biomeDe(-75)).toBe('polaire');
+  });
+  it('limite des neiges : haute l\'été, basse l\'hiver, nulle sous zéro', () => {
+    const ete = limiteNeige(temperatureMer(45, 1)); // été à 45°
+    const hiver = limiteNeige(temperatureMer(45, -1)); // hiver à 45°
+    expect(ete).toBeGreaterThan(2500);
+    expect(ete).toBeLessThan(4000);
+    expect(hiver).toBeGreaterThan(300);
+    expect(hiver).toBeLessThan(1500);
+    expect(limiteNeige(temperatureMer(70, -1))).toBe(0); // en Arctique l'hiver : neige partout
+  });
+  it('saisons et moments', () => {
+    expect(nomSaison(200, 45)).toBe('été');
+    expect(nomSaison(355, 45)).toBe('hiver');
+    expect(nomSaison(200, -35)).toBe('hiver'); // hémisphère sud
+    expect(nomMoment(23, -0.5)).toBe('nuit');
+    expect(nomMoment(6.5, 0.05)).toBe('aube');
+    expect(nomMoment(20, 0.05)).toBe('crépuscule');
+    expect(nomMoment(9, 0.5)).toBe('matin');
+    expect(nomMoment(16, 0.5)).toBe('après-midi');
+  });
+  it('phrase « biome · saison · moment »', () => {
+    expect(sentir(epoqueDe(i(2026, 7, 19, 9), 44.8))).toBe('tempéré · été · matin');
   });
 });
