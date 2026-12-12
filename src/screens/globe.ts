@@ -10,6 +10,8 @@ import { numericToAlpha2 } from 'i18n-iso-countries'; // code ONU → code à 2 
 import { byId } from '../ui/dom'; // éléments
 import { onScreenShown } from '../ui/nav'; // navigation
 import { centrerSur, nommerPays, tourner, zoomer, type VueGlobe } from '../globe/vue'; // logique pure
+import { choisirCarte, comparer, corriger, enTexte, joursDuMois, maintenant, type Instant } from '../globe/date'; // date du monde
+import { openDialog, closeTopDialog } from '../ui/dialogs'; // fenêtres
 
 type Pays = Feature & { id?: string | number }; // un pays : forme + code numérique ONU
 
@@ -18,6 +20,11 @@ let pays: Pays[] = []; // pays détaillés (50 m), au repos
 let frontieres: MultiLineString | null = null; // frontières détaillées
 let paysLeger: Pays[] = []; // pays simplifiés (110 m), pendant le geste
 let frontieresLeger: MultiLineString | null = null; // frontières simplifiées
+let actuel: { leger: Pays[]; frontLeger: MultiLineString; pays: Pays[]; front: MultiLineString } | null = null; // frontières actuelles (world-atlas)
+let anneesHisto: number[] | null = null; // années des cartes historiques disponibles
+const histoire = new Map<number, { pays: Pays[]; front: MultiLineString }>(); // cartes historiques déjà chargées
+let instant: Instant | null = readDate(); // date choisie (null = suivre l'heure du moment)
+let jeton = 0; // numéro de la dernière demande de carte (évite les mélanges)
 let enGeste = false; // un geste est-il en cours ? (dessin léger)
 let minuteurRepos: number | undefined; // minuteur du dessin net
 let position: { lon: number; lat: number } | null = null; // position réelle de l'utilisateur
@@ -49,9 +56,10 @@ function projection() {
     .clipAngle(90); // cache la face arrière
 }
 
-// Nom français d'un pays à partir de son code ONU, sinon le nom du fichier (anglais).
+// Nom d'un pays : français pour les frontières actuelles, nom de la carte pour les cartes historiques ; '' si sans nom.
 function nomDe(p: Pays): string {
-  const anglais = String(p.properties?.name ?? '?'); // nom de secours
+  if (p.properties && 'n' in p.properties) return String(p.properties.n ?? ''); // carte historique
+  const anglais = String(p.properties?.name ?? ''); // nom de secours
   try {
     const alpha2 = numericToAlpha2(String(p.id).padStart(3, '0')); // ex. 250 → FR
     return alpha2 ? (noms.of(alpha2) ?? anglais) : anglais; // nom français
@@ -66,7 +74,7 @@ function chercherPaysCentre(): void {
   if (maintenant - dernierCalcul < 120) return; // trop tôt
   dernierCalcul = maintenant; // note le calcul
   if (enGeste) return; // pas de calcul pendant le geste
-  paysCentre = nommerPays(vue.zoom) ? (pays.find((p) => geoContains(p, [vue.lon, vue.lat])) ?? null) : null; // pays ou rien
+  paysCentre = nommerPays(vue.zoom) ? (pays.find((p) => nomDe(p) !== '' && geoContains(p, [vue.lon, vue.lat])) ?? null) : null; // pays ou rien
 }
 
 // Redessine le globe.
@@ -119,7 +127,7 @@ function dessiner(): void {
     g.stroke();
   }
   // Pays au centre : frontière mise en valeur.
-  if (paysCentre) {
+  if (paysCentre && nomDe(paysCentre)) {
     g.beginPath();
     chemin(paysCentre as GeoPermissibleObjects);
     g.fillStyle = 'rgba(255,255,255,0.10)';
@@ -147,7 +155,7 @@ function dessiner(): void {
     }
   }
   // Nom du pays en haut.
-  if (paysCentre) {
+  if (paysCentre && nomDe(paysCentre)) {
     g.font = '600 20px system-ui, sans-serif';
     g.textAlign = 'center';
     g.lineWidth = 4;
@@ -279,9 +287,69 @@ function localiser(recentrer: boolean): void {
   );
 }
 
-// Charge les pays (fichier séparé, chargé à la première ouverture de l'écran).
+// Lit la date choisie (gardée sur l'appareil) ; null = heure du moment.
+function readDate(): Instant | null {
+  try {
+    const brut = localStorage.getItem('globe.date'); // valeur gardée
+    return brut ? corriger(JSON.parse(brut) as Instant) : null; // valide ou rien
+  } catch {
+    return null; // illisible : heure du moment
+  }
+}
+
+// La date effectivement utilisée.
+function dateEffective(): Instant {
+  return instant ?? maintenant(); // choisie, sinon maintenant
+}
+
+// Texte du menu et de la barre selon la date.
+function majTextes(): void {
+  const txt = enTexte(dateEffective()); // date en français
+  byId('globe-date-texte').textContent = instant ? `Date : ${txt}` : `Maintenant : ${txt}`; // barre de la carte
+  byId('mi-date').textContent = `Date du monde : ${instant ? txt : 'maintenant'}`; // menu
+  byId('globe-maintenant').hidden = instant === null; // le bouton ne sert que si on a changé la date
+}
+
+// Charge la carte qui correspond à la date (frontières actuelles ou historiques) et la montre.
+async function appliquerDate(): Promise<void> {
+  majTextes(); // textes à jour
+  if (!actuel) return; // le globe n'est pas encore chargé : charger() rappellera
+  const moi = ++jeton; // cette demande
+  const annee = dateEffective().annee; // année demandée
+  try {
+    if (annee > 2012) {
+      pays = actuel.pays; frontieres = actuel.front; paysLeger = actuel.leger; frontieresLeger = actuel.frontLeger; // frontières actuelles
+      info.textContent = comparer(dateEffective(), maintenant()) > 0 ? 'Futur : on ne peut pas prédire les frontières, ce sont les actuelles.' : 'Frontières actuelles.'; // explication
+    } else {
+      if (!anneesHisto) anneesHisto = (await (await fetch(`${import.meta.env.BASE_URL}histoire/index.json`)).json()) as number[]; // liste des cartes
+      const choix = choisirCarte(anneesHisto, annee); // la carte à montrer
+      if (choix.type === 'historique') {
+        let h = histoire.get(choix.annee); // déjà chargée ?
+        if (!h) {
+          info.textContent = 'Chargement de la carte historique…'; // attente
+          const topo = (await (await fetch(`${import.meta.env.BASE_URL}histoire/monde_${choix.annee}.json`)).json()) as Topology; // fichier
+          const obj = topo.objects.pays; // objet des pays
+          h = { pays: (feature(topo, obj) as unknown as FeatureCollection).features as Pays[], front: mesh(topo, obj as never, (a, b) => a !== b) as MultiLineString }; // pays et frontières
+          histoire.set(choix.annee, h); // garde
+        }
+        if (moi !== jeton) return; // une demande plus récente a pris le relais
+        pays = h.pays; frontieres = h.front; paysLeger = h.pays; frontieresLeger = h.front; // carte historique
+        const av = choix.annee < 0 ? `${-choix.annee} av. J.-C.` : String(choix.annee); // année de la carte
+        info.textContent = `Frontières vers ${av} (la carte la plus proche avant la date).`; // explication
+      }
+    }
+  } catch {
+    info.textContent = 'Carte historique indisponible (réseau) : frontières actuelles.'; // échec réseau
+    pays = actuel.pays; frontieres = actuel.front; paysLeger = actuel.leger; frontieresLeger = actuel.frontLeger; // repli
+  }
+  dernierCalcul = 0; // recalcule le pays central
+  paysCentre = null;
+  demander(); // redessine
+}
+
+// Charge les pays actuels (fichier séparé, chargé à la première ouverture de l'écran).
 async function charger(): Promise<void> {
-  if (paysLeger.length > 0) return; // déjà fait
+  if (actuel || paysLeger.length > 0) return; // déjà fait
   info.textContent = 'Chargement du globe…'; // attente
   const leger = (await import('world-atlas/countries-110m.json')).default as unknown as Topology; // version simplifiée
   paysLeger = (feature(leger, leger.objects.countries) as unknown as FeatureCollection).features as Pays[]; // pays simples
@@ -291,10 +359,62 @@ async function charger(): Promise<void> {
   demander(); // premier dessin
   const donnees = (await import('world-atlas/countries-50m.json')).default as unknown as Topology; // fichier des pays
   const collection = feature(donnees, donnees.objects.countries) as unknown as FeatureCollection; // pays
-  pays = collection.features as Pays[]; // liste
-  frontieres = mesh(donnees, donnees.objects.countries as never, (a, b) => a !== b) as MultiLineString; // frontières communes
+  actuel = { leger: paysLeger, frontLeger: frontieresLeger, pays: collection.features as Pays[], front: mesh(donnees, donnees.objects.countries as never, (a, b) => a !== b) as MultiLineString }; // frontières actuelles
   info.textContent = 'Tourne le globe au doigt ou à la souris ; pince ou molette pour zoomer.'; // aide courte
-  demander(); // dessine
+  await appliquerDate(); // montre la carte de la date choisie
+}
+
+// Remplit la fenêtre de date avec la date effective.
+function remplirDialogue(): void {
+  const d = dateEffective(); // date à montrer
+  (byId('date-annee') as HTMLInputElement).value = String(d.annee); // année
+  (byId('date-mois') as HTMLSelectElement).value = String(d.mois); // mois
+  (byId('date-jour') as HTMLInputElement).value = String(d.jour); // jour
+  (byId('date-heure') as HTMLInputElement).value = `${String(d.heure).padStart(2, '0')}:${String(d.minute).padStart(2, '0')}`; // heure
+  majResume(); // phrase récapitulative
+}
+
+// Lit la fenêtre de date et la corrige.
+function lireDialogue(): Instant {
+  const [h, m] = ((byId('date-heure') as HTMLInputElement).value || '00:00').split(':').map(Number); // heure et minute
+  return corriger({ annee: Number((byId('date-annee') as HTMLInputElement).value), mois: Number((byId('date-mois') as HTMLSelectElement).value), jour: Number((byId('date-jour') as HTMLInputElement).value), heure: h, minute: m }); // valeurs valides
+}
+
+// Phrase qui dit ce que donnera la saisie.
+function majResume(): void {
+  const i = lireDialogue(); // saisie corrigée
+  byId('date-resume').textContent = `${enTexte(i)} (${joursDuMois(i.annee, i.mois)} jours ce mois-là).`; // récapitulatif
+}
+
+// Enregistre la date (null = heure du moment) et met la carte à jour.
+function choisirDate(i: Instant | null): void {
+  instant = i; // nouvelle date
+  try {
+    if (i) localStorage.setItem('globe.date', JSON.stringify(i)); // garde sur l'appareil
+    else localStorage.removeItem('globe.date'); // retour à maintenant
+  } catch {
+    /* stockage plein ou interdit : la date reste en mémoire */
+  }
+  void appliquerDate(); // carte et textes
+}
+
+// Branche la fenêtre de date, le menu et les boutons.
+function brancherDate(): void {
+  const mois = byId('date-mois') as HTMLSelectElement; // liste des mois
+  ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'].forEach((nom, k) => {
+    const o = document.createElement('option'); // un mois
+    o.value = String(k + 1);
+    o.textContent = nom; // texte sûr
+    mois.append(o);
+  });
+  const ouvrir = () => { remplirDialogue(); openDialog('dialog-date'); }; // ouvre la fenêtre
+  byId('mi-date').addEventListener('click', ouvrir); // menu ⚙
+  byId('globe-date').addEventListener('click', ouvrir); // bouton de la carte
+  for (const id of ['date-annee', 'date-mois', 'date-jour', 'date-heure']) byId(id).addEventListener('input', majResume); // récapitulatif en direct
+  byId('date-appliquer').addEventListener('click', () => { choisirDate(lireDialogue()); closeTopDialog(); }); // applique
+  byId('date-maintenant').addEventListener('click', () => { choisirDate(null); closeTopDialog(); }); // retour à maintenant
+  byId('globe-maintenant').addEventListener('click', () => choisirDate(null)); // bouton rapide
+  majTextes(); // textes de départ
 }
 
 // Branche les gestes : un pointeur tourne, deux pointeurs zooment, la molette zoome.
@@ -354,6 +474,7 @@ export function initGlobe(): void {
   creerGL(); // scène 3D
   info = byId('globe-info'); // ligne d'information
   brancherGestes(); // gestes
+  brancherDate(); // date du monde
   byId('globe-position').addEventListener('click', () => localiser(true)); // bouton « Ma position »
   byId('globe-monde').addEventListener('click', () => {
     vue = { ...vue, zoom: 1 }; // globe entier
@@ -361,6 +482,7 @@ export function initGlobe(): void {
   });
   new ResizeObserver(demander).observe(canvas); // redessine si la taille change
   onScreenShown('carte', () => {
+    majTextes(); // l'heure du moment avance : on rafraîchit le texte
     void charger(); // charge les pays au premier affichage
     if (!position) localiser(true); // première fois : va chercher la position
     demander(); // dessine

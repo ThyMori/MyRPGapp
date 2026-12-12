@@ -273,3 +273,31 @@ textarea.brp-txt {
   border-top: 1px solid var(--line);
   background: var(--bg-raised);
 }
+.globe-date-texte {
+  flex: 1 1 100%;
+  color: var(--text);
+  font-size: 0.9rem;
+}
+.date-champs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
+  gap: 10px;
+  margin: 10px 0;
+}
+.date-champs label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.85rem;
+  color: var(--text-dim);
+}
+.date-champs input,
+.date-champs select {
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 8px;
+  font: inherit;
+  min-height: 40px;
+}

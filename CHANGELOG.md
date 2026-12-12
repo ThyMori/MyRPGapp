@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.29.0 — 2026-12-12
+- Globe : date du monde (frontières et noms de pays historiques, futur permis, bouton Maintenant)
+
 ## 0.28.0 — 2026-12-12
 - Globe : photo de la Terre en basse définition (NASA Blue Marble)
 
