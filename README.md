@@ -52,6 +52,7 @@ Fixe l'adresse AVANT d'installer l'app sur des téléphones.
 | 0.27.2 | Globe : pendant le geste, une vraie sphère 3D texturée tourne sur la carte graphique (fluide) ; le dessin net des frontières revient au repos. |
 | 0.27.3 | Le glissement vers la droite qui ouvre le menu latéral ne marche plus que depuis le bord gauche de l'écran (plus d'ouverture involontaire en naviguant sur la carte). |
 | 0.27.4 | Plus de zoom de la page (pincement, double-toucher) ni de rechargement en tirant vers le bas ; bouton ⇄ en haut du menu latéral pour forcer un rechargement. |
+| 0.37.0 | Globe : chaque hexagone résume en pictogrammes (moyenne des couleurs de la tuile OpenStreetMap lue, jamais affichée) ; le fond de rues de 0.36.0 est retiré, le satellite reste. |
 | 0.36.0 | Globe : zoom maximum = 7 km de large (7 cases). Au-delà du niveau 12 du satellite, la carte de rues OpenStreetMap (tuiles `tile.openstreetmap.org`, © contributeurs d'OpenStreetMap, ODbL) prend le relais ; repli sur le satellite si elle est injoignable. |
 | 0.35.0 | Globe : outil de mesure. Bouton Mesure : on touche la carte pour poser des points, la distance de chaque segment et le total s'affichent (grand cercle, `src/globe/mesure.ts`) ; Effacer, Fin mesure. |
 | 0.34.2 | Globe : la grille d'hexagones apparaît dès 25 km de large (au lieu de 50). |
@@ -183,7 +184,7 @@ Le dossier `archive/` contient les règles additionnelles, objets, oracles et r�
 - Nouvelle version non visible : menu ⚙ → recharger, ou fermer et rouvrir l'app.
 
 ## Carte : globe terrestre (0.27.0)
-**Carte de rues (0.36.0)** : à partir du niveau 13, les tuiles viennent de tile.openstreetmap.org (usage normal de consultation : au plus 25 tuiles par fenêtre, 150 en mémoire, pas de préchargement ; attribution affichée sous la carte). Si ce serveur refuse ou ne répond pas, retour au satellite.
+**Pictogrammes des cases (0.37.0)** : sous 25 km de large, chaque case résume la carte OpenStreetMap en pictogrammes. Le programme lit (sans jamais les afficher) les tuiles `tile.openstreetmap.org` de niveau 13 (au plus 120 par vue, 4 à la fois, pas de préchargement), classe chaque pixel d'après les couleurs de fond de la carte standard (`src/globe/terrainHexa.ts` : eau, forêt, prairie, champs, vigne, bâti, lande, sable, roche), compte par case, et dessine le sol dominant (jusqu'à 3 signes) et un deuxième s'il pèse 15 % ou plus (`src/screens/globePictos.ts`). Résumés gardés sur l'appareil (`localStorage globe.hexa`, 20 000 cases au plus) : réutilisables sans réseau. Attribution © contributeurs d'OpenStreetMap sous la carte. Limites : les routes, noms et contours sont ignorés ; une case au bord d'une tuile non encore lue peut être provisoire.
 
 **Mesure (0.35.0)** : bouton Mesure sous la barre du globe ; voir la version 0.35.0 ci-dessus.
 

@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.37.0 — 2026-12-12
+- Globe : chaque hexagone résume la tuile OpenStreetMap en pictogrammes (plus de fond de rues)
+
 ## 0.36.0 — 2026-12-12
 - Globe : zoom jusqu'à 7 cases par écran, carte de rues OpenStreetMap quand le satellite n'est plus assez fin
 

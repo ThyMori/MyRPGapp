@@ -82,14 +82,10 @@ export const SOURCES: SourceTuiles[] = [
   },
 ];
 
-// Carte de rues OpenStreetMap : prend le relais du satellite quand celui-ci n'est plus assez fin (très près).
-export const SOURCE_CARTE: SourceTuiles = {
-  nom: 'OpenStreetMap', // carte libre, © les contributeurs d'OpenStreetMap (ODbL)
+// Tuiles OpenStreetMap : jamais affichées, lues seulement pour résumer chaque hexagone en pictogrammes.
+export const SOURCE_DONNEES: SourceTuiles = {
+  nom: 'OpenStreetMap', // données libres, © les contributeurs d'OpenStreetMap (ODbL)
   niveauMax: 19,
   url: (z, x, y) => `https://tile.openstreetmap.org/${z}/${x}/${y}.png`, // niveau/colonne/ligne
 };
-
-// Faut-il la carte de rues ? Oui si le niveau voulu dépasse le plus fin du satellite.
-export function utiliserCarte(niveauVoulu: number, niveauMaxSatellite: number): boolean {
-  return niveauVoulu > niveauMaxSatellite; // plus fin que le satellite
-}
+export const NIVEAU_DONNEES = 13; // niveau des tuiles lues (environ 18 m par pixel : une case de 1 km fait environ 55 pixels)

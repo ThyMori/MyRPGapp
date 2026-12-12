@@ -11,10 +11,12 @@ import { byId } from '../ui/dom'; // éléments
 import { onScreenShown } from '../ui/nav'; // navigation
 import { centrerSur, lireVue, montrerRegions, nommerPays, tourner, zoomer, zoomMaxPour, type VueGlobe } from '../globe/vue'; // logique pure
 import { carresVisibles, echelle, placerEtiquettes, seuilLocalites, seuilPopulation, type Ville } from '../globe/villes'; // villes du globe
-import { LARGEUR_HEXAS_KM, hexasVisibles, sommetsHexa } from '../globe/hexa'; // cases à 1 km de centre à centre
+import { LARGEUR_HEXAS_KM, centreHexa, hexasVisibles, sommetsHexa } from '../globe/hexa'; // cases à 1 km de centre à centre
+import { dessinerResume } from './globePictos'; // pictogrammes des cases
+import { ajouterTuile, cle as cleHexa, coder, decoder, resumer, type Comptes, type Resume } from '../globe/terrainHexa'; // résumé des cases
 import { distanceKm, longueurKm, texteDistance, type Point } from '../globe/mesure'; // outil de mesure
 import { construireMaillage, pointEcran, rhoMax } from '../globe/maillage'; // maillage du globe vu de face
-import { FENETRE, TAILLE_TUILE, colonne, ligne, fenetre as fenetreTuiles, niveauTuiles, SOURCES, SOURCE_CARTE, utiliserCarte, type Fenetre } from '../globe/tuiles'; // tuiles satellite
+import { FENETRE, TAILLE_TUILE, colonne, ligne, fenetre as fenetreTuiles, niveauTuiles, SOURCES, SOURCE_DONNEES, NIVEAU_DONNEES, type Fenetre } from '../globe/tuiles'; // tuiles satellite
 import { choisirCarte, comparer, corriger, decalerMois, enTexte, grilleMois, maintenant, type Instant } from '../globe/date'; // date du monde
 import { openDialog, closeTopDialog } from '../ui/dialogs'; // fenêtres
 
@@ -39,14 +41,7 @@ const mosaique = { canvas: document.createElement('canvas'), tex: null as unknow
 const ancienne = { canvas: document.createElement('canvas'), tex: null as unknown as THREE.CanvasTexture, plein: false }; // fenêtre précédente, gardée à l'écran le temps que la nouvelle arrive
 const imagesTuiles = new Map<string, HTMLImageElement>(); // tuiles déjà demandées (clé z/x/y)
 let fenetreCourante: Fenetre | null = null; // fenêtre de tuiles montrée
-let source = 0; // numéro de la source de tuiles satellite utilisée (SOURCES)
-let carteRues = false; // la carte de rues OpenStreetMap remplace-t-elle le satellite (très près) ?
-let carteRuesEchec = false; // OpenStreetMap injoignable : on reste sur le satellite
-
-// Source de tuiles en cours : carte de rues de très près, sinon satellite.
-function sourceActive() {
-  return carteRues ? SOURCE_CARTE : SOURCES[source]; // selon le niveau de zoom
-}
+let source = 0; // numéro de la source de tuiles utilisée (SOURCES)
 let tuilesEchec = 0; // tuiles qui ont échoué dans la fenêtre courante
 let repli = false; // le shader a échoué : on utilise une matière simple (photo seule)
 let tuilesPosees = 0; // nombre de tuiles posées dans la fenêtre courante
@@ -63,6 +58,13 @@ let dessinPrevu = false; // un dessin est-il déjà demandé ?
 let canvas: HTMLCanvasElement; // zone de dessin nette (2D), visible au repos
 let glCanvas: HTMLCanvasElement; // zone 3D, visible pendant le geste
 let gl: { rend: THREE.WebGLRenderer; scene: THREE.Scene; cam: THREE.OrthographicCamera; maille: THREE.Mesh; points: THREE.Group; matiere: THREE.ShaderMaterial } | null = null; // scène 3D (null = indisponible)
+const comptesHexa: Comptes = new Map(); // pixels comptés par case pendant cette session
+const resumes = new Map<string, Resume>(); // résumé de chaque case connue (aussi gardé sur l'appareil)
+const tuilesLues = new Set<string>(); // tuiles de données déjà lues (ou en cours)
+const fileDonnees: { x: number; y: number }[] = []; // tuiles de données à télécharger
+let actifsDonnees = 0; // téléchargements de données en cours
+let minuteurSauve: number | undefined; // minuteur de sauvegarde des résumés
+let donneesBloquees = false; // la lecture des pixels est refusée (tuile non lisible)
 let mesureActive = false; // l'outil de mesure est-il actif ?
 let mesurePoints: Point[] = []; // points posés par l'outil de mesure
 let info: HTMLElement; // ligne d'information
@@ -318,19 +320,33 @@ function dessiner(): void {
     }
     g.textBaseline = 'alphabetic'; // remet la valeur par défaut
   }
-  // Cases hexagonales (1 km de centre à centre), quand l'écran fait 50 km de large ou moins.
+  // Cases hexagonales (1 km de centre à centre), quand l'écran fait 25 km de large ou moins ; chacune résume la carte OpenStreetMap en pictogrammes.
   const largeurKm = (w * 6371) / rayon(); // largeur de l'écran en km
+  byId('globe-attrib').textContent = !carteHistorique && largeurKm <= LARGEUR_HEXAS_KM ? ' · Pictogrammes : © contributeurs d’OpenStreetMap.' : ''; // attribution
   if (!carteHistorique && largeurKm <= LARGEUR_HEXAS_KM) {
+    const hauteurKm = (h * 6371) / rayon(); // hauteur de l'écran en km
+    if (!enGeste) demanderDonnees(largeurKm, hauteurKm); // tuiles de données de la zone visible
+    const cases = hexasVisibles(vue.lon, vue.lat, largeurKm / 2, hauteurKm / 2); // cases visibles
     g.lineWidth = 1; // trait fin
     g.strokeStyle = 'rgba(255,255,255,0.55)'; // blanc translucide
     g.beginPath();
-    for (const hx of hexasVisibles(vue.lon, vue.lat, largeurKm / 2, ((h * 6371) / rayon()) / 2)) {
+    for (const hx of cases) {
       const pts = sommetsHexa(hx).map((s) => proj(s)); // sommets à l'écran
       if (pts.some((p) => !p)) continue; // case hors du globe
       pts.forEach((p, i) => (i === 0 ? g.moveTo(p![0], p![1]) : g.lineTo(p![0], p![1]))); // contour
       g.closePath();
     }
     g.stroke(); // tout d'un coup
+    // Pictogrammes : le sol dominant de chaque case (moyenne des couleurs de la carte OpenStreetMap).
+    for (const hx of cases) {
+      const r = resumes.get(cleHexa(hx)); // résumé de la case
+      if (!r || r.principal === 'terre') continue; // rien à montrer
+      const c = centreHexa(hx); // centre de la case
+      const pc = proj([c.lon, c.lat]); // à l'écran
+      const pv = proj(sommetsHexa(hx)[0]); // un sommet, pour avoir le rayon en pixels
+      if (!pc || !pv) continue; // hors du globe
+      dessinerResume(g, r, pc[0], pc[1], Math.hypot(pv[0] - pc[0], pv[1] - pc[1])); // les signes
+    }
   }
   // Outil de mesure : ligne (grand cercle) entre les points posés, distance de chaque segment et total.
   if (mesurePoints.length > 0) {
@@ -546,7 +562,7 @@ function poserTuile(img: HTMLImageElement, z: number, x: number, y: number): voi
   mosaique.canvas.getContext('2d')!.drawImage(img, (x - f.x0) * TAILLE_TUILE, (y - f.y0) * TAILLE_TUILE, TAILLE_TUILE, TAILLE_TUILE); // à sa place
   mosaique.tex.needsUpdate = true; // la carte graphique reprend la mosaïque
   tuilesPosees++; // une de plus
-  if (tuilesPosees === 1) info.textContent = carteRues ? 'Carte : © contributeurs d’OpenStreetMap.' : `Image satellite : ${SOURCES[source].nom}.`; // source affichée
+  if (tuilesPosees === 1) info.textContent = `Image satellite : ${SOURCES[source].nom}.`; // source affichée
   if (tuilesPosees >= f.tuiles.length && gl) gl.matiere.uniforms.uActifVieux.value = 0; // fenêtre complète : on lâche l'ancienne
 }
 
@@ -565,12 +581,7 @@ function echecTuile(f: Fenetre): void {
   if (fenetreCourante !== f) return; // fenêtre périmée
   tuilesEchec++; // une de plus
   if (tuilesEchec >= 3 && tuilesPosees === 0) {
-    if (carteRues) {
-      carteRuesEchec = true; // OpenStreetMap ne répond pas : retour au satellite
-      info.textContent = 'Carte OpenStreetMap indisponible : image satellite à la place.'; // dit ce qui se passe
-      fenetreCourante = null; // on recommence la fenêtre
-      demander(); // relance
-    } else if (source + 1 < SOURCES.length) {
+    if (source + 1 < SOURCES.length) {
       source++; // source suivante
       info.textContent = `Tuiles indisponibles, essai avec ${SOURCES[source].nom}…`; // dit ce qui se passe
       fenetreCourante = null; // on recommence la fenêtre
@@ -579,6 +590,77 @@ function echecTuile(f: Fenetre): void {
       info.textContent = 'Tuiles satellite indisponibles (réseau ou adresse refusée) : photo de base seulement.'; // plus de source
     }
   }
+}
+
+// Charge les résumés gardés sur l'appareil (cases déjà vues, utilisables sans réseau).
+function lireResumes(): void {
+  try {
+    const brut = JSON.parse(localStorage.getItem('globe.hexa') ?? '{}') as Record<string, string>; // clé → texte codé
+    for (const [k, v] of Object.entries(brut)) { const r = decoder(v); if (r) resumes.set(k, r); } // relit chaque case
+  } catch { /* données illisibles : on repart de zéro */ }
+}
+
+// Garde les résumés sur l'appareil (au plus 20 000 cases, les plus récentes).
+function sauverResumes(): void {
+  window.clearTimeout(minuteurSauve);
+  minuteurSauve = window.setTimeout(() => {
+    while (resumes.size > 20000) resumes.delete(resumes.keys().next().value as string); // oublie les plus anciennes
+    const sortie: Record<string, string> = {}; // clé → texte codé
+    for (const [k, r] of resumes) sortie[k] = coder(r); // écrit chaque case
+    try { localStorage.setItem('globe.hexa', JSON.stringify(sortie)); } catch { /* stockage plein : tant pis */ }
+  }, 1500);
+}
+
+// Lit une tuile OpenStreetMap arrivée : les couleurs comptées case par case, puis résumées.
+function lireTuileDonnees(img: HTMLImageElement, x: number, y: number): void {
+  const c = document.createElement('canvas'); // canevas de lecture
+  c.width = 256; c.height = 256;
+  const ctx = c.getContext('2d', { willReadFrequently: true })!;
+  ctx.drawImage(img, 0, 0, 256, 256); // la tuile
+  let pixels: Uint8ClampedArray;
+  try { pixels = ctx.getImageData(0, 0, 256, 256).data; } catch { donneesBloquees = true; return; } // lecture refusée (tuile non autorisée)
+  for (const h of ajouterTuile(comptesHexa, pixels, NIVEAU_DONNEES, x, y)) {
+    const k = cleHexa(h); // clé de la case
+    const r = resumer(comptesHexa.get(k)!); // moyenne de la case
+    if (r) { resumes.delete(k); resumes.set(k, r); } // garde (au bout de la liste = récente)
+  }
+  sauverResumes(); // mémorise
+  demander(); // redessine avec les nouveaux pictogrammes
+}
+
+// Lance les téléchargements en attente (quelques-uns à la fois, par politesse envers le serveur).
+function pomperDonnees(): void {
+  while (actifsDonnees < 4 && fileDonnees.length > 0 && !donneesBloquees) {
+    const { x, y } = fileDonnees.shift()!; // prochaine tuile
+    actifsDonnees++;
+    const img = new Image(); // tuile
+    img.crossOrigin = 'anonymous'; // pour lire les pixels
+    img.onload = () => { actifsDonnees--; lireTuileDonnees(img, x, y); pomperDonnees(); };
+    img.onerror = () => { actifsDonnees--; tuilesLues.delete(`${x}/${y}`); pomperDonnees(); }; // échec : réessaiera plus tard
+    img.src = SOURCE_DONNEES.url(NIVEAU_DONNEES, x, y); // télécharge
+  }
+}
+
+// Demande les tuiles de données qui couvrent l'écran (largeur et hauteur en km), les plus proches du centre d'abord.
+function demanderDonnees(largeurKm: number, hauteurKm: number): void {
+  const dLat = hauteurKm / 2 / 111.195 + 0.01; // demi-hauteur en degrés (avec une marge)
+  const dLon = largeurKm / 2 / (111.195 * Math.max(0.05, Math.cos((vue.lat * Math.PI) / 180))) + 0.01; // demi-largeur en degrés
+  const x0 = Math.floor(colonne(vue.lon - dLon, NIVEAU_DONNEES)); // colonnes
+  const x1 = Math.floor(colonne(vue.lon + dLon, NIVEAU_DONNEES));
+  const y0 = Math.floor(ligne(vue.lat + dLat, NIVEAU_DONNEES)); // lignes
+  const y1 = Math.floor(ligne(vue.lat - dLat, NIVEAU_DONNEES));
+  if ((x1 - x0 + 1) * (y1 - y0 + 1) > 120) return; // trop de tuiles : on attend d'être plus près
+  const cx = colonne(vue.lon, NIVEAU_DONNEES); // centre
+  const cy = ligne(vue.lat, NIVEAU_DONNEES);
+  const neuves: { x: number; y: number; d: number }[] = []; // tuiles pas encore demandées
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+    const k = `${x}/${y}`; // identifiant
+    if (!tuilesLues.has(k)) neuves.push({ x, y, d: Math.hypot(x + 0.5 - cx, y + 0.5 - cy) }); // à demander
+  }
+  neuves.sort((p, q) => p.d - q.d); // les plus proches d'abord
+  fileDonnees.length = 0; // la file ne garde que ce qui est utile à cette vue
+  for (const n of neuves) { tuilesLues.add(`${n.x}/${n.y}`); fileDonnees.push({ x: n.x, y: n.y }); } // à la file
+  pomperDonnees(); // démarre
 }
 
 // Choisit les tuiles satellite de la zone visée (au repos, de près) et les charge.
@@ -591,13 +673,9 @@ function majTuiles(): void {
     fenetreCourante = null;
     return;
   }
-  const zVoulu = niveauTuiles(rayon(), vue.lat, SOURCE_CARTE.niveauMax); // niveau voulu sans limite de satellite
-  const rues = !carteRuesEchec && utiliserCarte(zVoulu, SOURCES[source].niveauMax); // très près : carte de rues
-  const change = rues !== carteRues; // changement de source ?
-  carteRues = rues; // adopte la source
-  const z = niveauTuiles(rayon(), vue.lat, sourceActive().niveauMax); // niveau voulu
+  const z = niveauTuiles(rayon(), vue.lat, SOURCES[source].niveauMax); // niveau voulu
   const cur = fenetreCourante; // fenêtre en place
-  if (!change && cur && cur.z === z && gardeFenetre(cur)) return; // le centre est encore bien à l'intérieur : on ne change rien
+  if (cur && cur.z === z && gardeFenetre(cur)) return; // le centre est encore bien à l'intérieur : on ne change rien
   const f = fenetreTuiles(vue.lon, vue.lat, z); // nouvelle fenêtre
   if (cur && tuilesPosees > 0) {
     // L'ancienne mosaïque reste affichée sous la nouvelle, jusqu'à ce que celle-ci soit remplie.
@@ -615,7 +693,7 @@ function majTuiles(): void {
   (u.uBornes.value as THREE.Vector4).set(f.lonMin, f.lonMax, f.yMin, f.yMax); // limites pour le shader
   u.uActif.value = 1; // active
   for (const { x, y } of f.tuiles) {
-    const cle = `${carteRues ? 'osm' : source}/${f.z}/${x}/${y}`; // identifiant de la tuile (source comprise)
+    const cle = `${source}/${f.z}/${x}/${y}`; // identifiant de la tuile (source comprise)
     const connue = imagesTuiles.get(cle); // déjà demandée ?
     if (connue) {
       if (connue.complete && connue.naturalWidth > 0) poserTuile(connue, f.z, x, y); // déjà là : on la pose
@@ -627,7 +705,7 @@ function majTuiles(): void {
     img.onerror = () => { imagesTuiles.delete(cle); echecTuile(f); }; // échec (réseau, adresse refusée) : on le note
     imagesTuiles.set(cle, img); // note la demande
     if (imagesTuiles.size > 150) imagesTuiles.delete(imagesTuiles.keys().next().value as string); // garde au plus 150 tuiles en mémoire
-    img.src = sourceActive().url(f.z, x, y); // télécharge
+    img.src = SOURCES[source].url(f.z, x, y); // télécharge
   }
 }
 
@@ -997,6 +1075,7 @@ export function initGlobe(): void {
   glCanvas = byId('globe-gl') as HTMLCanvasElement; // zone 3D
   creerGL(); // scène 3D
   info = byId('globe-info'); // ligne d'information
+  lireResumes(); // cases déjà résumées lors des visites précédentes
   brancherGestes(); // gestes
   brancherDate(); // date du monde
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') garderVue(); }); // app quittée : on garde la vue
