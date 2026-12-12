@@ -13,8 +13,12 @@ import { centrerSur, nommerPays, tourner, zoomer, type VueGlobe } from '../globe
 type Pays = Feature & { id?: string | number }; // un pays : forme + code numérique ONU
 
 let vue: VueGlobe = { lon: 10, lat: 30, zoom: 1 }; // vue courante
-let pays: Pays[] = []; // pays chargés
-let frontieres: MultiLineString | null = null; // toutes les frontières
+let pays: Pays[] = []; // pays détaillés (50 m), au repos
+let frontieres: MultiLineString | null = null; // frontières détaillées
+let paysLeger: Pays[] = []; // pays simplifiés (110 m), pendant le geste
+let frontieresLeger: MultiLineString | null = null; // frontières simplifiées
+let enGeste = false; // un geste est-il en cours ? (dessin léger)
+let minuteurRepos: number | undefined; // minuteur du dessin net
 let position: { lon: number; lat: number } | null = null; // position réelle de l'utilisateur
 let paysCentre: Pays | null = null; // pays au centre de l'écran
 let dernierCalcul = 0; // date du dernier calcul du pays central
@@ -58,6 +62,7 @@ function chercherPaysCentre(): void {
   const maintenant = performance.now(); // heure
   if (maintenant - dernierCalcul < 120) return; // trop tôt
   dernierCalcul = maintenant; // note le calcul
+  if (enGeste) return; // pas de calcul pendant le geste
   paysCentre = nommerPays(vue.zoom) ? (pays.find((p) => geoContains(p, [vue.lon, vue.lat])) ?? null) : null; // pays ou rien
 }
 
@@ -71,7 +76,7 @@ function dessiner(): void {
     canvas.width = Math.round(w * dpr); // taille réelle
     canvas.height = Math.round(h * dpr);
   }
-  const g = canvas.getContext('2d');
+  const g = canvas.getContext('2d', { alpha: true });
   if (!g || w === 0) return; // rien à faire
   g.setTransform(dpr, 0, 0, dpr, 0, 0); // coordonnées CSS
   g.clearRect(0, 0, w, h); // efface
@@ -83,21 +88,25 @@ function dessiner(): void {
   chemin({ type: 'Sphere' });
   g.fillStyle = '#12202b';
   g.fill();
-  // Quadrillage.
-  g.beginPath();
-  chemin(geoGraticule10());
-  g.strokeStyle = 'rgba(255,255,255,0.07)';
-  g.lineWidth = 0.6;
-  g.stroke();
+  // Quadrillage (seulement au repos).
+  if (!enGeste) {
+    g.beginPath();
+    chemin(geoGraticule10());
+    g.strokeStyle = 'rgba(255,255,255,0.07)';
+    g.lineWidth = 0.6;
+    g.stroke();
+  }
+  const terres = enGeste && paysLeger.length ? paysLeger : pays; // détail selon le geste
+  const bords = enGeste && paysLeger.length ? frontieresLeger : frontieres; // idem
   // Terres.
   g.beginPath();
-  for (const p of pays) chemin(p as GeoPermissibleObjects);
+  for (const p of terres) chemin(p as GeoPermissibleObjects);
   g.fillStyle = '#4b5a46';
   g.fill();
   // Frontières.
-  if (frontieres) {
+  if (bords) {
     g.beginPath();
-    chemin(frontieres);
+    chemin(bords);
     g.strokeStyle = 'rgba(235,235,225,0.55)';
     g.lineWidth = 0.8;
     g.stroke();
@@ -155,6 +164,17 @@ function angleDuCentre(p: { lon: number; lat: number }): number {
   return Math.acos(Math.min(1, Math.max(-1, c))) / r; // angle en degrés
 }
 
+// Signale un geste en cours : dessin léger, puis dessin net 150 ms après le dernier mouvement.
+function geste(): void {
+  enGeste = true; // dessin léger
+  window.clearTimeout(minuteurRepos); // repousse le retour au net
+  minuteurRepos = window.setTimeout(() => {
+    enGeste = false; // retour au détail
+    dernierCalcul = 0; // force le calcul du pays
+    demander(); // dessin net
+  }, 150);
+}
+
 // Demande un dessin au prochain rafraîchissement (au plus un par image).
 function demander(): void {
   chercherPaysCentre(); // met à jour le pays central
@@ -185,8 +205,14 @@ function localiser(recentrer: boolean): void {
 
 // Charge les pays (fichier séparé, chargé à la première ouverture de l'écran).
 async function charger(): Promise<void> {
-  if (pays.length > 0) return; // déjà fait
+  if (paysLeger.length > 0) return; // déjà fait
   info.textContent = 'Chargement du globe…'; // attente
+  const leger = (await import('world-atlas/countries-110m.json')).default as unknown as Topology; // version simplifiée
+  paysLeger = (feature(leger, leger.objects.countries) as unknown as FeatureCollection).features as Pays[]; // pays simples
+  frontieresLeger = mesh(leger, leger.objects.countries as never, (a, b) => a !== b) as MultiLineString; // frontières simples
+  pays = paysLeger; // en attendant le détail
+  frontieres = frontieresLeger;
+  demander(); // premier dessin
   const donnees = (await import('world-atlas/countries-50m.json')).default as unknown as Topology; // fichier des pays
   const collection = feature(donnees, donnees.objects.countries) as unknown as FeatureCollection; // pays
   pays = collection.features as Pays[]; // liste
@@ -213,10 +239,12 @@ function brancherGestes(): void {
     const apres = { x: e.clientX, y: e.clientY }; // nouvelle position
     pointeurs.set(e.pointerId, apres); // met à jour
     if (pointeurs.size === 1) {
+      geste(); // dessin léger
       vue = tourner(vue, apres.x - avant.x, apres.y - avant.y, rayon()); // tourne
     } else if (pointeurs.size === 2) {
       const [a, b] = [...pointeurs.values()]; // les deux doigts
       const d = Math.hypot(a.x - b.x, a.y - b.y); // nouvelle distance
+      geste(); // dessin léger
       if (ecart > 0) vue = zoomer(vue, d / ecart); // pince
       ecart = d; // mémorise
     }
@@ -234,6 +262,7 @@ function brancherGestes(): void {
     'wheel',
     (e) => {
       e.preventDefault(); // la page ne défile pas
+      geste(); // dessin léger
       vue = zoomer(vue, Math.exp(-e.deltaY * 0.0015)); // zoom progressif
       demander(); // redessine
     },

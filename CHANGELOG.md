@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.27.1 — 2026-12-12
+- Globe : dessin allégé pendant le geste (fond simplifié), détail au repos, beaucoup plus fluide
+
 ## 0.27.0 — 2026-12-12
 - GodHorizon : la carte repart d'un globe terrestre tournable (point bleu de ta position, zoom max = un pays avec son nom et sa frontière)
 
