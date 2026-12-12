@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.27.3 — 2026-12-12
+- Le glissement qui ouvre le menu doit partir du bord gauche de l'écran
+
 ## 0.27.2 — 2026-12-12
 - Globe : rotation et zoom sur la carte graphique (3D), dessin net au repos
 

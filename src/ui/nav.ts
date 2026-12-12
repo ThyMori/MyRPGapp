@@ -1,4 +1,5 @@
 // Navigation : changement d'écran, tiroir latéral (bouton, glissement), bouton « Retour » du téléphone.
+import { fermeTiroir, ouvreTiroir } from './glissement'; // règles du glissement
 import { HOME_SCREEN, SCREENS, pickScreen, type ScreenId } from '../state/settings'; // écrans et repli
 import { GAMES, gameOfScreen } from '../games'; // jeux et écrans de chaque jeu
 import { applyGameTheme } from './theme'; // thème du jeu
@@ -158,7 +159,7 @@ function surRetour(): void {
   }
 }
 
-// Glissement horizontal : vers la droite ouvre le tiroir, vers la gauche le ferme.
+// Glissement horizontal : vers la droite, depuis le bord de l'écran, ouvre le tiroir, vers la gauche le ferme.
 function initGlissement(): void {
   let x0 = 0; // position de départ horizontale
   let y0 = 0; // position de départ verticale
@@ -167,9 +168,8 @@ function initGlissement(): void {
     if (grandEcran.matches) return; // pas de tiroir à glisser sur grand écran
     const dx = e.changedTouches[0].clientX - x0; // déplacement horizontal
     const dy = e.changedTouches[0].clientY - y0; // déplacement vertical
-    if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 2) return; // trop court ou pas assez horizontal
-    if (dx > 0 && !isDrawerOpen() && !isDialogOpen()) openDrawer(); // glissé vers la droite : ouvre
-    else if (dx < 0 && isDrawerOpen()) closeDrawer(); // glissé vers la gauche : ferme
+    if (!isDrawerOpen() && !isDialogOpen() && ouvreTiroir(x0, dx, dy)) openDrawer(); // glissé vers la droite depuis le bord : ouvre
+    else if (isDrawerOpen() && fermeTiroir(dx, dy)) closeDrawer(); // glissé vers la gauche : ferme
   }, { passive: true });
 }
 
