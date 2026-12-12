@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.37.1 — 2026-12-12
+- Globe : zoom maximum = 3 cases sur la largeur de l'écran
+
 ## 0.37.0 — 2026-12-12
 - Globe : chaque hexagone résume la tuile OpenStreetMap en pictogrammes (plus de fond de rues)
 

@@ -61,9 +61,9 @@ describe('globe', () => {
 
 describe('zoomMaxPour', () => {
   it('donne une largeur d\'écran de 7 km', () => {
-    const z = zoomMaxPour(420, 575, 7); // téléphone
+    const z = zoomMaxPour(420, 575, 3); // téléphone
     const rayonPx = (420 / 2) * 0.92 * z; // rayon du globe à l'écran
-    expect((420 * 6371) / rayonPx).toBeCloseTo(7, 0); // 7 km de large
+    expect((420 * 6371) / rayonPx).toBeCloseTo(3, 0); // 3 km de large
   });
   it('un écran large va plus loin qu\'un téléphone', () => {
     expect(zoomMaxPour(1000, 600)).toBeGreaterThan(zoomMaxPour(420, 575));
