@@ -8,7 +8,8 @@ export function seuilPopulation(zoom: number): number {
   if (zoom < 6) return 3000; // niveau pays : les très grandes villes
   if (zoom < 10) return 1000; // niveau région qui approche : plus d'un million
   if (zoom < 20) return 200; // niveau région : les grandes villes
-  return 100; // très près : toutes les villes du fichier
+  if (zoom < 40) return 100; // près : les villes de plus de 100 000 habitants
+  return 0; // dernier niveau : toutes les localités du fichier, petites villes comprises
 }
 
 export interface Candidate {
@@ -45,4 +46,15 @@ export function placerEtiquettes(candidates: Candidate[], largeurTexte: (nom: st
     if (!gene) posees.push({ ...c, largeur }); // on le garde
   }
   return posees;
+}
+
+// Échelle à afficher : longueur ronde en km (1, 2, 5 × 10^n) et sa largeur en pixels, pour un rayon de globe donné (pixels par rayon terrestre).
+export function echelle(rayonPx: number, largeurVoulue = 100): { km: number; px: number; texte: string } {
+  const kmParPixel = 6371 / rayonPx; // kilomètres représentés par un pixel au centre
+  const brut = kmParPixel * largeurVoulue; // longueur voulue en km
+  const puissance = 10 ** Math.floor(Math.log10(brut)); // ordre de grandeur
+  const mantisse = brut / puissance; // entre 1 et 10
+  const km = (mantisse >= 5 ? 5 : mantisse >= 2 ? 2 : 1) * puissance; // longueur ronde juste en dessous
+  const texte = km >= 1 ? `${km} km` : `${Math.round(km * 1000)} m`; // texte lisible
+  return { km, px: km / kmParPixel, texte };
 }

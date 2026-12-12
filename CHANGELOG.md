@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.32.0 — 2026-12-12
+- Globe : dernier niveau de zoom, petites localités, échelle
+
 ## 0.31.0 — 2026-12-12
 - Globe : grandes villes et capitales selon le zoom
 

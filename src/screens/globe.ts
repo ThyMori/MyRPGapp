@@ -10,7 +10,7 @@ import { numericToAlpha2 } from 'i18n-iso-countries'; // code ONU → code à 2 
 import { byId } from '../ui/dom'; // éléments
 import { onScreenShown } from '../ui/nav'; // navigation
 import { centrerSur, lireVue, montrerRegions, nommerPays, tourner, zoomer, type VueGlobe } from '../globe/vue'; // logique pure
-import { placerEtiquettes, seuilPopulation, type Ville } from '../globe/villes'; // villes du globe
+import { echelle, placerEtiquettes, seuilPopulation, type Ville } from '../globe/villes'; // villes du globe
 import { construireMaillage, pointEcran, rhoMax } from '../globe/maillage'; // maillage du globe vu de face
 import { FENETRE, TAILLE_TUILE, colonne, ligne, fenetre as fenetreTuiles, niveauTuiles, SOURCES, type Fenetre } from '../globe/tuiles'; // tuiles satellite
 import { choisirCarte, comparer, corriger, decalerMois, enTexte, grilleMois, maintenant, type Instant } from '../globe/date'; // date du monde
@@ -263,6 +263,30 @@ function dessiner(): void {
       g.fillText(e.nom, e.x + 8, e.y); // le nom
     }
     g.textBaseline = 'alphabetic'; // remet la valeur par défaut
+  }
+  // Échelle (en bas à gauche), dès le niveau pays.
+  if (nommerPays(vue.zoom)) {
+    const e = echelle(rayon()); // longueur ronde et sa largeur en pixels
+    const x0 = 16; // départ de la barre
+    const y0 = h - 18; // hauteur de la barre
+    g.beginPath();
+    g.moveTo(x0, y0 - 6);
+    g.lineTo(x0, y0);
+    g.lineTo(x0 + e.px, y0);
+    g.lineTo(x0 + e.px, y0 - 6);
+    g.lineWidth = 4;
+    g.strokeStyle = 'rgba(0,0,0,0.7)'; // contour sombre
+    g.stroke();
+    g.lineWidth = 2;
+    g.strokeStyle = '#ffffff';
+    g.stroke();
+    g.font = '600 12px system-ui, sans-serif';
+    g.textAlign = 'left';
+    g.lineWidth = 3;
+    g.strokeStyle = 'rgba(0,0,0,0.7)';
+    g.strokeText(e.texte, x0, y0 - 10);
+    g.fillStyle = texte;
+    g.fillText(e.texte, x0, y0 - 10);
   }
   // Nom du pays en haut.
   if (paysCentre && nomDe(paysCentre)) {

@@ -1,6 +1,6 @@
 // Tests des villes du globe.
 import { describe, expect, it } from 'vitest'; // outils de test
-import { placerEtiquettes, seuilPopulation } from './villes'; // code testé
+import { echelle, placerEtiquettes, seuilPopulation } from './villes'; // code testé
 
 const largeur = (nom: string) => nom.length * 7; // largeur simulée du texte
 
@@ -42,5 +42,17 @@ describe('villes', () => {
   it('évite les zones réservées', () => {
     const r = placerEtiquettes([{ x: 200, y: 30, nom: 'Sous le titre', pop: 900, capitale: false }], largeur, 400, 400, [{ x0: 120, y0: 10, x1: 280, y1: 70 }]);
     expect(r).toHaveLength(0); // le titre du pays est protégé
+  });
+  it('montre toutes les localités au dernier niveau', () => {
+    expect(seuilPopulation(100)).toBe(0); // petites villes comprises
+    expect(seuilPopulation(30)).toBeGreaterThan(0); // pas encore
+  });
+  it("propose une échelle ronde proche de la largeur voulue", () => {
+    const e = echelle(30000, 100); // dernier niveau du globe
+    expect([1, 2, 5]).toContain(e.km / 10 ** Math.floor(Math.log10(e.km))); // 1, 2 ou 5 fois une puissance de 10
+    expect(e.px).toBeLessThanOrEqual(100); // pas plus large que voulu
+    expect(e.px).toBeGreaterThan(40); // pas ridiculement court
+    expect(echelle(190, 100).texte).toContain('km'); // globe entier
+    expect(echelle(3000000, 100).texte).toContain(' m'); // beaucoup plus près : en mètres
   });
 });
