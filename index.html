@@ -316,7 +316,7 @@
         <p>Le menu ☰ range l'app en <strong>deux jeux</strong> : L'Anneau Unique (lanceur, personnages, oracles) et <strong>GodHorizon</strong>, un jeu de rôle générique au thème gris neutre. Touche le titre d'un jeu pour l'ouvrir ; seul le jeu en cours déplie ses écrans.</p>
         <p>L'écran <strong>Archive</strong> de GodHorizon rassemble les règles, oracles, objets et réglages d'aventure de GodHorizon, écrits au fil des parties. Touche un titre pour le lire ; la zone de recherche cherche dans les titres, les sources et le texte. <strong>Retour</strong> ramène à la liste. Les fichiers viennent du dossier <code>archive/</code> du dépôt : ils arrivent avec la mise à jour de l'app.</p>
         <p>Dans <strong>GodHorizon → Personnages</strong>, la fiche suit les règles BRP : sept caractéristiques, points de vie et de pouvoir, compétences en pourcentage (touche un nom pour lancer le d100, avec deux dés 3D, dizaines et unités ; une réussite coche la compétence), et la <strong>Veillée</strong> fait progresser les compétences cochées. Tu peux ajouter tes propres compétences. Les valeurs de base viennent de ma mémoire du livre : corrige-les sur la fiche en cas de doute (le livre fait foi).</p>
-        <p>L'écran <strong>Carte</strong> de GodHorizon est un globe terrestre : un doigt (ou la souris) le fait tourner, deux doigts (ou la molette) zooment. Le point bleu est ta position réelle (l'app demande l'autorisation ; elle n'est pas enregistrée). <strong>Ma position</strong> recentre le globe sur toi, <strong>Globe entier</strong> dézoome. Au zoom maximal, on voit un pays : son nom s'affiche en haut et sa frontière est soulignée. Le globe porte une photo de la Terre en basse définition (NASA Blue Marble, domaine public). Le menu ⚙ (« Date du monde ») et le bouton Date de la carte permettent de choisir une date, même dans le futur : les frontières et les noms de pays suivent (cartes historiques d'aourednik/historical-basemaps, de -123000 à 2012 ; ensuite les frontières actuelles). Le bouton Maintenant revient à la date et à l'heure du moment. La photo, elle, reste celle d'aujourd'hui. C'est la première étape de la nouvelle carte ; le reste viendra ensuite.</p>
+        <p>L'écran <strong>Carte</strong> de GodHorizon est un globe terrestre : un doigt (ou la souris) le fait tourner, deux doigts (ou la molette) zooment. Le point bleu est ta position réelle (l'app demande l'autorisation ; elle n'est pas enregistrée). <strong>Ma position</strong> recentre le globe sur toi, <strong>Globe entier</strong> dézoome. Au zoom maximal, on voit un pays : son nom s'affiche en haut et sa frontière est soulignée. Le globe porte une photo de la Terre en basse définition (NASA Blue Marble, domaine public). Le menu ⚙ (« Date du monde ») et le bouton Date de la carte ouvrent un calendrier (flèches de mois, année modifiable, heure) pour choisir une date, même dans le futur : les frontières et les noms de pays suivent (cartes historiques d'aourednik/historical-basemaps, de -123000 à 2012 ; ensuite les frontières actuelles). Le bouton Maintenant du calendrier (et celui de la carte) revient à la date et à l'heure du moment. La photo, elle, reste celle d'aujourd'hui. C'est la première étape de la nouvelle carte ; le reste viendra ensuite.</p>
         <h3>7. Se déplacer</h3>
         <p>Le bouton ☰ ouvre le menu, comme un glissement du doigt vers la droite <strong>depuis le bord gauche de l'écran</strong> (ailleurs, le glissement ne fait rien, pour ne pas ouvrir le menu en naviguant sur la carte). Le bouton <strong>Retour</strong> du téléphone ferme d'abord ce qui est ouvert, puis revient au lanceur ; il faut appuyer deux fois pour quitter l'app.</p>
         <h3>8. Installer et dépanner</h3>
@@ -353,17 +353,24 @@
     <dialog id="dialog-date" aria-labelledby="date-title">
       <div class="dialog-body">
         <h2 id="date-title" tabindex="-1">Date du monde</h2>
-        <p class="info-note">Les frontières et les noms de pays du globe suivent cette date. Année négative = avant J.-C. (-500 = 500 av. J.-C.). Le futur est permis : on y garde les frontières actuelles.</p>
-        <div class="date-champs">
-          <label>Année <input id="date-annee" type="number" inputmode="numeric" min="-123000" max="9999" step="1" /></label>
-          <label>Mois <select id="date-mois"></select></label>
-          <label>Jour <input id="date-jour" type="number" inputmode="numeric" min="1" max="31" step="1" /></label>
-          <label>Heure <input id="date-heure" type="time" /></label>
+        <p class="info-note">Les frontières et les noms de pays du globe suivent cette date. Touche un jour du calendrier ; année négative = avant J.-C. (-500 = 500 av. J.-C.). Le futur est permis : on y garde les frontières actuelles.</p>
+        <div class="cal">
+          <div class="cal-tete">
+            <button class="btn cal-nav" type="button" id="cal-prec" aria-label="Mois précédent">‹</button>
+            <select id="date-mois" aria-label="Mois"></select>
+            <input id="date-annee" type="number" inputmode="numeric" min="-123000" max="9999" step="1" aria-label="Année (négative = avant J.-C.)" />
+            <button class="btn cal-nav" type="button" id="cal-suiv" aria-label="Mois suivant">›</button>
+          </div>
+          <div class="cal-semaine" aria-hidden="true"><span>L</span><span>M</span><span>M</span><span>J</span><span>V</span><span>S</span><span>D</span></div>
+          <div class="cal-jours" id="cal-jours" role="grid" aria-label="Jours du mois"></div>
+          <div class="cal-pied">
+            <label>Heure <input id="date-heure" type="time" /></label>
+            <button class="btn btn-primary" type="button" id="date-maintenant">Maintenant</button>
+          </div>
         </div>
         <p class="info-note" id="date-resume"></p>
       </div>
       <div class="dialog-foot">
-        <button class="btn" type="button" id="date-maintenant">Maintenant</button>
         <button class="btn" type="button" data-close>Annuler</button>
         <button class="btn btn-primary" type="button" id="date-appliquer">Appliquer</button>
       </div>

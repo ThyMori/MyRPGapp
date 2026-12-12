@@ -1,6 +1,6 @@
 // Tests de la date du monde.
 import { describe, expect, it } from 'vitest'; // outils de test
-import { choisirCarte, comparer, corriger, enTexte, joursDuMois, maintenant } from './date'; // code testé
+import { choisirCarte, comparer, corriger, decalerMois, enTexte, grilleMois, jourSemaine, joursDuMois, maintenant } from './date'; // code testé
 
 const ANNEES = [-500, -1, 1, 100, 1492, 1500, 1914, 1945, 2010, 2012]; // extrait de la liste
 
@@ -33,5 +33,24 @@ describe('date du monde', () => {
   it('utilise les frontières actuelles après la dernière carte et dans le futur', () => {
     expect(choisirCarte(ANNEES, 2026)).toEqual({ type: 'actuelle' }); // aujourd'hui
     expect(choisirCarte(ANNEES, 3000)).toEqual({ type: 'actuelle' }); // futur
+  });
+  it('trouve le jour de la semaine', () => {
+    expect(jourSemaine(2026, 12, 12)).toBe(5); // samedi 12 décembre 2026
+    expect(jourSemaine(1970, 1, 1)).toBe(3); // jeudi
+    expect(jourSemaine(1789, 7, 14)).toBe(1); // mardi 14 juillet 1789
+    expect(jourSemaine(2000, 2, 29)).toBe(1); // mardi 29 février 2000
+  });
+  it('dessine la grille du mois, lundi en premier', () => {
+    const g = grilleMois(2026, 12); // décembre 2026 : le 1er est un mardi
+    expect(g[0][0]).toBeNull(); // lundi vide
+    expect(g[0][1]).toBe(1); // mardi 1er
+    expect(g.flat().filter((x) => x !== null)).toHaveLength(31); // 31 jours
+    expect(g.every((s) => s.length === 7)).toBe(true); // semaines complètes
+  });
+  it('change de mois sans sortir du calendrier', () => {
+    const i = { annee: 2026, mois: 1, jour: 31, heure: 0, minute: 0 }; // 31 janvier
+    expect(decalerMois(i, 1)).toMatchObject({ annee: 2026, mois: 2, jour: 28 }); // février : jour ramené
+    expect(decalerMois(i, -1)).toMatchObject({ annee: 2025, mois: 12, jour: 31 }); // décembre précédent
+    expect(decalerMois(i, 12).annee).toBe(2027); // un an plus tard
   });
 });

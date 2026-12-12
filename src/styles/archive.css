@@ -278,21 +278,18 @@ textarea.brp-txt {
   color: var(--text);
   font-size: 0.9rem;
 }
-.date-champs {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
-  gap: 10px;
+.cal {
   margin: 10px 0;
 }
-.date-champs label {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: 0.85rem;
-  color: var(--text-dim);
+.cal-tete {
+  display: grid;
+  grid-template-columns: 44px 1fr 5.5rem 44px;
+  gap: 6px;
+  align-items: center;
 }
-.date-champs input,
-.date-champs select {
+.cal-tete select,
+.cal-tete input,
+.cal-pied input {
   background: var(--bg);
   color: var(--text);
   border: 1px solid var(--line);
@@ -300,4 +297,56 @@ textarea.brp-txt {
   padding: 8px;
   font: inherit;
   min-height: 40px;
+}
+.cal-nav {
+  min-width: 44px;
+  min-height: 40px;
+  font-size: 1.3rem;
+  padding: 0;
+}
+.cal-semaine,
+.cal-jours {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 3px;
+  margin-top: 6px;
+}
+.cal-semaine span {
+  text-align: center;
+  font-size: 0.75rem;
+  color: var(--text-dim);
+}
+.cal-jour {
+  min-height: 38px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: var(--bg-raised);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.cal-jour.cal-aujourdhui {
+  border-color: var(--text-dim);
+}
+.cal-jour.cal-choisi {
+  background: var(--accent, #8aa4c8);
+  color: #000;
+  font-weight: 700;
+}
+.cal-vide {
+  min-height: 38px;
+}
+.cal-pied {
+  display: flex;
+  gap: 10px;
+  align-items: end;
+  justify-content: space-between;
+  margin-top: 10px;
+}
+.cal-pied label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.85rem;
+  color: var(--text-dim);
 }

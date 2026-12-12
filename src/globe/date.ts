@@ -59,3 +59,34 @@ export function choisirCarte(annees: number[], annee: number): ChoixCarte {
   for (const a of triees) if (a <= annee) choix = a; // la plus récente qui ne dépasse pas
   return choix === undefined ? { type: 'actuelle' } : { type: 'historique', annee: choix }; // sans liste : actuelle
 }
+
+// Jour de la semaine d'une date (0 = lundi … 6 = dimanche), calendrier grégorien prolongé (valable aussi avant J.-C.).
+export function jourSemaine(annee: number, mois: number, jour: number): number {
+  const a = mois <= 2 ? annee - 1 : annee; // l'année commence en mars pour le calcul
+  const ere = Math.floor(a / 400); // période de 400 ans
+  const aEre = a - ere * 400; // année dans la période
+  const m = mois + (mois > 2 ? -3 : 9); // mois à partir de mars (0 à 11)
+  const jAn = Math.floor((153 * m + 2) / 5) + jour - 1; // jour dans l'année
+  const jEre = aEre * 365 + Math.floor(aEre / 4) - Math.floor(aEre / 100) + jAn; // jour dans la période
+  const jours = ere * 146097 + jEre - 719468; // jours depuis le 1er janvier 1970
+  return (((jours + 3) % 7) + 7) % 7; // le 1er janvier 1970 était un jeudi (3)
+}
+
+// Grille d'un mois pour le calendrier : semaines de 7 cases (lundi en premier), null = case vide.
+export function grilleMois(annee: number, mois: number): (number | null)[][] {
+  const decalage = jourSemaine(annee, mois, 1); // cases vides avant le 1er
+  const cases: (number | null)[] = Array(decalage).fill(null); // début vide
+  for (let j = 1; j <= joursDuMois(annee, mois); j++) cases.push(j); // les jours
+  while (cases.length % 7 !== 0) cases.push(null); // complète la dernière semaine
+  const semaines: (number | null)[][] = []; // résultat
+  for (let k = 0; k < cases.length; k += 7) semaines.push(cases.slice(k, k + 7)); // découpe en semaines
+  return semaines;
+}
+
+// Décale un instant de n mois (négatif = en arrière) en gardant un jour valide.
+export function decalerMois(i: Instant, n: number): Instant {
+  const total = i.annee * 12 + (i.mois - 1) + n; // mois depuis l'an 0
+  const annee = Math.floor(total / 12); // nouvelle année
+  const mois = total - annee * 12 + 1; // nouveau mois (1 à 12)
+  return corriger({ ...i, annee, mois }); // le jour est ramené dans le mois
+}

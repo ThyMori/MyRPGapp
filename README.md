@@ -52,6 +52,7 @@ Fixe l'adresse AVANT d'installer l'app sur des téléphones.
 | 0.27.2 | Globe : pendant le geste, une vraie sphère 3D texturée tourne sur la carte graphique (fluide) ; le dessin net des frontières revient au repos. |
 | 0.27.3 | Le glissement vers la droite qui ouvre le menu latéral ne marche plus que depuis le bord gauche de l'écran (plus d'ouverture involontaire en naviguant sur la carte). |
 | 0.27.4 | Plus de zoom de la page (pincement, double-toucher) ni de rechargement en tirant vers le bas ; bouton ⇄ en haut du menu latéral pour forcer un rechargement. |
+| 0.29.1 | Date du monde : vrai calendrier (grille du mois, flèches, année et heure), bouton Maintenant sur le calendrier. |
 | 0.29.0 | Globe : date du monde choisissable (menu ⚙ ou bouton Date, passé lointain ou futur), frontières et noms de pays selon la date, bouton Maintenant. |
 | 0.28.0 | Globe : photo de la Terre en basse définition (NASA Blue Marble) sur la sphère ; les frontières nettes et le nom du pays se dessinent par-dessus au repos. |
 | 0.27.0 | GodHorizon : la carte repart d'un globe terrestre tournable (point bleu de ta position réelle, zoom maximal = un pays avec son nom et sa frontière). |

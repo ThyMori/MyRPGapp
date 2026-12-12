@@ -10,7 +10,7 @@ import { numericToAlpha2 } from 'i18n-iso-countries'; // code ONU → code à 2 
 import { byId } from '../ui/dom'; // éléments
 import { onScreenShown } from '../ui/nav'; // navigation
 import { centrerSur, nommerPays, tourner, zoomer, type VueGlobe } from '../globe/vue'; // logique pure
-import { choisirCarte, comparer, corriger, enTexte, joursDuMois, maintenant, type Instant } from '../globe/date'; // date du monde
+import { choisirCarte, comparer, corriger, decalerMois, enTexte, grilleMois, maintenant, type Instant } from '../globe/date'; // date du monde
 import { openDialog, closeTopDialog } from '../ui/dialogs'; // fenêtres
 
 type Pays = Feature & { id?: string | number }; // un pays : forme + code numérique ONU
@@ -364,26 +364,47 @@ async function charger(): Promise<void> {
   await appliquerDate(); // montre la carte de la date choisie
 }
 
-// Remplit la fenêtre de date avec la date effective.
-function remplirDialogue(): void {
-  const d = dateEffective(); // date à montrer
-  (byId('date-annee') as HTMLInputElement).value = String(d.annee); // année
-  (byId('date-mois') as HTMLSelectElement).value = String(d.mois); // mois
-  (byId('date-jour') as HTMLInputElement).value = String(d.jour); // jour
-  (byId('date-heure') as HTMLInputElement).value = `${String(d.heure).padStart(2, '0')}:${String(d.minute).padStart(2, '0')}`; // heure
-  majResume(); // phrase récapitulative
+let saisie: Instant = maintenant(); // date en cours de choix dans le calendrier (pas encore appliquée)
+
+// Dessine la grille des jours du mois affiché.
+function dessinerJours(): void {
+  const zone = byId('cal-jours'); // grille
+  zone.replaceChildren(); // vide
+  const aujourdhui = maintenant(); // pour repérer aujourd'hui
+  for (const semaine of grilleMois(saisie.annee, saisie.mois)) {
+    for (const j of semaine) {
+      if (j === null) {
+        const vide = document.createElement('span'); // case vide
+        vide.className = 'cal-vide';
+        zone.append(vide);
+        continue;
+      }
+      const b = document.createElement('button'); // un jour
+      b.type = 'button';
+      b.textContent = String(j); // texte sûr
+      b.className = 'cal-jour';
+      if (j === saisie.jour) b.classList.add('cal-choisi'); // jour choisi
+      if (aujourdhui.annee === saisie.annee && aujourdhui.mois === saisie.mois && aujourdhui.jour === j) b.classList.add('cal-aujourdhui'); // aujourd'hui
+      b.addEventListener('click', () => { saisie = { ...saisie, jour: j }; majCalendrier(); }); // choisit le jour
+      zone.append(b);
+    }
+  }
 }
 
-// Lit la fenêtre de date et la corrige.
-function lireDialogue(): Instant {
+// Remet le calendrier en accord avec la saisie.
+function majCalendrier(): void {
+  (byId('date-annee') as HTMLInputElement).value = String(saisie.annee); // année
+  (byId('date-mois') as HTMLSelectElement).value = String(saisie.mois); // mois
+  (byId('date-heure') as HTMLInputElement).value = `${String(saisie.heure).padStart(2, '0')}:${String(saisie.minute).padStart(2, '0')}`; // heure
+  dessinerJours(); // grille
+  byId('date-resume').textContent = enTexte(saisie); // récapitulatif
+}
+
+// Lit l'année, le mois et l'heure saisis à la main.
+function lireChamps(): void {
   const [h, m] = ((byId('date-heure') as HTMLInputElement).value || '00:00').split(':').map(Number); // heure et minute
-  return corriger({ annee: Number((byId('date-annee') as HTMLInputElement).value), mois: Number((byId('date-mois') as HTMLSelectElement).value), jour: Number((byId('date-jour') as HTMLInputElement).value), heure: h, minute: m }); // valeurs valides
-}
-
-// Phrase qui dit ce que donnera la saisie.
-function majResume(): void {
-  const i = lireDialogue(); // saisie corrigée
-  byId('date-resume').textContent = `${enTexte(i)} (${joursDuMois(i.annee, i.mois)} jours ce mois-là).`; // récapitulatif
+  saisie = corriger({ annee: Number((byId('date-annee') as HTMLInputElement).value), mois: Number((byId('date-mois') as HTMLSelectElement).value), jour: saisie.jour, heure: h, minute: m }); // valeurs valides
+  majCalendrier(); // redessine
 }
 
 // Enregistre la date (null = heure du moment) et met la carte à jour.
@@ -407,12 +428,14 @@ function brancherDate(): void {
     o.textContent = nom; // texte sûr
     mois.append(o);
   });
-  const ouvrir = () => { remplirDialogue(); openDialog('dialog-date'); }; // ouvre la fenêtre
+  const ouvrir = () => { saisie = dateEffective(); majCalendrier(); openDialog('dialog-date'); }; // ouvre sur la date en cours
   byId('mi-date').addEventListener('click', ouvrir); // menu ⚙
   byId('globe-date').addEventListener('click', ouvrir); // bouton de la carte
-  for (const id of ['date-annee', 'date-mois', 'date-jour', 'date-heure']) byId(id).addEventListener('input', majResume); // récapitulatif en direct
-  byId('date-appliquer').addEventListener('click', () => { choisirDate(lireDialogue()); closeTopDialog(); }); // applique
-  byId('date-maintenant').addEventListener('click', () => { choisirDate(null); closeTopDialog(); }); // retour à maintenant
+  byId('cal-prec').addEventListener('click', () => { saisie = decalerMois(saisie, -1); majCalendrier(); }); // mois précédent
+  byId('cal-suiv').addEventListener('click', () => { saisie = decalerMois(saisie, 1); majCalendrier(); }); // mois suivant
+  for (const id of ['date-annee', 'date-mois', 'date-heure']) byId(id).addEventListener('change', lireChamps); // saisie à la main
+  byId('date-appliquer').addEventListener('click', () => { choisirDate(saisie); closeTopDialog(); }); // applique
+  byId('date-maintenant').addEventListener('click', () => { choisirDate(null); closeTopDialog(); }); // bouton Maintenant du calendrier
   byId('globe-maintenant').addEventListener('click', () => choisirDate(null)); // bouton rapide
   majTextes(); // textes de départ
 }
