@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.34.0 — 2026-12-12
+- Globe : grille d'hexagones de 1 km de rayon dès 50 km de large, zoom maximum 8 km de large
+
 ## 0.33.3 — 2026-12-12
 - Globe : dernier zoom = largeur d'écran de 50 km (selon l'appareil)
 

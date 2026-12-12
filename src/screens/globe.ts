@@ -11,6 +11,7 @@ import { byId } from '../ui/dom'; // éléments
 import { onScreenShown } from '../ui/nav'; // navigation
 import { centrerSur, lireVue, montrerRegions, nommerPays, tourner, zoomer, zoomMaxPour, type VueGlobe } from '../globe/vue'; // logique pure
 import { carresVisibles, echelle, placerEtiquettes, seuilLocalites, seuilPopulation, type Ville } from '../globe/villes'; // villes du globe
+import { LARGEUR_HEXAS_KM, hexasVisibles, sommetsHexa } from '../globe/hexa'; // cases de 1 km de rayon
 import { construireMaillage, pointEcran, rhoMax } from '../globe/maillage'; // maillage du globe vu de face
 import { FENETRE, TAILLE_TUILE, colonne, ligne, fenetre as fenetreTuiles, niveauTuiles, SOURCES, type Fenetre } from '../globe/tuiles'; // tuiles satellite
 import { choisirCarte, comparer, corriger, decalerMois, enTexte, grilleMois, maintenant, type Instant } from '../globe/date'; // date du monde
@@ -306,6 +307,20 @@ function dessiner(): void {
       g.fillText(e.nom, tx, ty); // le nom
     }
     g.textBaseline = 'alphabetic'; // remet la valeur par défaut
+  }
+  // Cases hexagonales de 1 km de rayon, quand l'écran fait 50 km de large ou moins.
+  const largeurKm = (w * 6371) / rayon(); // largeur de l'écran en km
+  if (!carteHistorique && largeurKm <= LARGEUR_HEXAS_KM) {
+    g.lineWidth = 1; // trait fin
+    g.strokeStyle = 'rgba(255,255,255,0.55)'; // blanc translucide
+    g.beginPath();
+    for (const hx of hexasVisibles(vue.lon, vue.lat, largeurKm / 2, ((h * 6371) / rayon()) / 2)) {
+      const pts = sommetsHexa(hx).map((s) => proj(s)); // sommets à l'écran
+      if (pts.some((p) => !p)) continue; // case hors du globe
+      pts.forEach((p, i) => (i === 0 ? g.moveTo(p![0], p![1]) : g.lineTo(p![0], p![1]))); // contour
+      g.closePath();
+    }
+    g.stroke(); // tout d'un coup
   }
   // Échelle (en bas à gauche), dès le niveau pays.
   if (nommerPays(vue.zoom)) {

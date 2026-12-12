@@ -2,7 +2,7 @@
 
 export const ZOOM_MIN = 1; // globe entier
 export const ZOOM_MAX = 2000; // plafond absolu du zoom (le vrai dernier niveau dépend de l'écran : voir zoomMaxPour)
-export const LARGEUR_MIN_KM = 50; // dernier niveau : la largeur de l'écran représente 50 km (ensuite viendra la carte hexagonale)
+export const LARGEUR_MIN_KM = 8; // dernier niveau : la largeur de l'écran représente 8 km (cases de 1 km de rayon)
 
 // Zoom maximal pour que la largeur de l'écran fasse LARGEUR_MIN_KM (logique pure, sans DOM).
 export function zoomMaxPour(largeur: number, hauteur: number, km = LARGEUR_MIN_KM): number {
