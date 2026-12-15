@@ -327,8 +327,8 @@
             <div class="tb-barre">
               <select id="tb-liste" aria-label="Table ouverte"></select>
               <button class="btn btn-primary" type="button" id="tb-ajouter">+ Note</button>
-              <button class="btn btn-primary" type="button" id="tb-carte" title="Poser une image (carte) sur la table : tu peux aussi la glisser-déposer ou la coller">+ Carte</button>
-              <input type="file" id="tb-image" accept="image/*" multiple hidden />
+              <button class="btn btn-primary" type="button" id="tb-carte" title="Poser une image ou un PDF (carte) sur la table : tu peux aussi le glisser-déposer ou le coller">+ Carte</button>
+              <input type="file" id="tb-image" accept="image/*,application/pdf,.pdf" multiple hidden />
               <button class="btn" type="button" id="tb-tout" title="Tout voir">Tout voir</button>
               <button class="btn" type="button" id="tb-zoom" title="Revenir à 100 %" aria-label="Zoom : revenir à 100 %">100 %</button>
               <details class="tb-tables">
@@ -347,7 +347,7 @@
             </div>
             <div class="tb-surface" id="tb-surface">
               <div class="tb-monde" id="tb-monde"></div>
-              <p class="tb-vide" id="tb-vide" hidden>Table vide. Touche « + Note » pour poser un premier papier ou « + Carte » pour une image (tu peux aussi la glisser-déposer ou la coller), puis glisse le fond pour te déplacer, pince ou utilise la molette pour zoomer.</p>
+              <p class="tb-vide" id="tb-vide" hidden>Table vide. Touche « + Note » pour poser un premier papier ou « + Carte » pour une image ou un PDF (tu peux aussi le glisser-déposer ou le coller), puis glisse le fond pour te déplacer, pince ou utilise la molette pour zoomer.</p>
               <div class="tb-selection" id="tb-selection" hidden>
                 <span class="tb-couleurs" id="tb-couleurs"></span>
                 <button class="btn" type="button" id="tb-grille-ouvrir" hidden title="Échelle de la carte et grille d'hexagones">Grille</button>
@@ -507,6 +507,25 @@
       </div>
       <div class="dialog-foot">
         <button class="btn btn-primary" type="button" id="btn-or-new-ok">Créer</button>
+        <button class="btn" type="button" data-close>Annuler</button>
+      </div>
+    </dialog>
+
+    <!-- Fenêtre : choix de la page d'un PDF à poser comme carte -->
+    <dialog id="dialog-pdf" aria-labelledby="pdf-title">
+      <div class="dialog-body">
+        <h2 id="pdf-title" tabindex="-1">Carte depuis un PDF</h2>
+        <p class="info-note" id="pdf-nom"></p>
+        <div class="pdf-choix">
+          <button class="btn" type="button" id="pdf-prec" aria-label="Page précédente">‹</button>
+          <label class="ll-champ"><span>Page (<span id="pdf-total"></span>)</span><input id="pdf-page" type="number" min="1" value="1" inputmode="numeric" /></label>
+          <button class="btn" type="button" id="pdf-suiv" aria-label="Page suivante">›</button>
+        </div>
+        <canvas id="pdf-apercu" class="pdf-apercu" aria-label="Aperçu de la page"></canvas>
+        <p class="info-note ask-roll-err" id="pdf-err" role="alert"></p>
+      </div>
+      <div class="dialog-foot">
+        <button class="btn btn-primary" type="button" id="btn-pdf-ok">Poser la page</button>
         <button class="btn" type="button" data-close>Annuler</button>
       </div>
     </dialog>

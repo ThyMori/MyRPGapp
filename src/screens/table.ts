@@ -11,6 +11,9 @@ import { ajouterPin, carteDe, creerCarte, modifierPin, placerPin, renommerCarte,
 import { imagesDe, imagesLibres, type BanqueImages } from '../table/images'; // images des cartes
 import { ouvrirBanque } from '../state/images'; // banque d'images (IndexedDB)
 import { reduireImage } from '../ui/imageReduite'; // réduction des images
+import { estPdf, pageChoisie } from '../table/pdf'; // reconnaissance des PDF et numéro de page
+import { ouvrirPdf, pagePdfEnFichier } from '../ui/pdfCarte'; // lecture des PDF (pdf.js, chargé à la demande)
+import { openDialog } from '../ui/dialogs'; // fenêtres
 import { creerNote, deplacer, dupliquerObjet, ecrire, mettreDevant, ordreDeDessin, recolorer, redimensionner, retirer } from '../table/objets'; // objets
 import { exporterTable, importerTable, nomDeFichier } from '../table/fichier'; // fichier
 import { ajouterTable, dupliquerTable, renommerTable, supprimerTable } from '../table/tables'; // liste des tables
@@ -309,10 +312,57 @@ async function ajouterCarte(f: File, cx: number, cy: number): Promise<boolean> {
   return true;
 }
 
-// Ajoute plusieurs images (choix de fichiers, glisser-déposer, collage), un peu décalées pour qu'on les distingue.
+// Demande la page d'un PDF à poser (aperçu, précédente / suivante) ; rend la page en image, ou null si on annule ou si le PDF est illisible.
+async function pageDePdf(f: File): Promise<File | null> {
+  let pdf; // PDF ouvert
+  try { pdf = await ouvrirPdf(f); } catch (e) { showToast(e instanceof Error && e.message ? `« ${f.name} » : ${e.message}` : `« ${f.name} » : PDF illisible.`, 'error'); return null; } // illisible
+  const lu = pdf; // copie non nulle pour les fonctions internes
+  const base = f.name.replace(/\.[^.]*$/, '').trim() || 'Carte'; // nom sans extension
+  const champ = byId<HTMLInputElement>('pdf-page'); // numéro de page
+  const apercu = byId<HTMLCanvasElement>('pdf-apercu'); // aperçu
+  const erreur = byId('pdf-err'); // message d'erreur
+  byId('pdf-nom').textContent = f.name; // nom du fichier (texte brut)
+  byId('pdf-total').textContent = `${lu.pages} au total`; // nombre de pages
+  champ.max = String(lu.pages); // borne
+  champ.value = '1'; // première page
+  erreur.textContent = ''; // pas d'erreur
+  let tour = 0; // numéro du dernier aperçu demandé (les réponses tardives sont ignorées)
+  const page = (): number => pageChoisie(champ.value, lu.pages); // page voulue
+  const montrer = async (): Promise<void> => {
+    const moi = ++tour; // cet aperçu
+    try { const c = document.createElement('canvas'); await lu.dessiner(page(), c, 600); if (moi !== tour) return; apercu.width = c.width; apercu.height = c.height; apercu.getContext('2d')?.drawImage(c, 0, 0); erreur.textContent = ''; } // aperçu léger
+    catch { if (moi === tour) erreur.textContent = 'Cette page ne peut pas être dessinée.'; } // page cassée
+  };
+  const dlg = byId<HTMLDialogElement>('dialog-pdf'); // fenêtre
+  return new Promise<File | null>((fini) => {
+    let choisi = false; // « Poser la page » a été pressé
+    const ecouteurs: Array<[HTMLElement, string, () => void]> = [ // les écouteurs à retirer à la fermeture
+      [champ, 'input', () => void montrer()],
+      [byId('pdf-prec'), 'click', () => { champ.value = String(Math.max(1, page() - 1)); void montrer(); }],
+      [byId('pdf-suiv'), 'click', () => { champ.value = String(Math.min(lu.pages, page() + 1)); void montrer(); }],
+      [byId('btn-pdf-ok'), 'click', () => { choisi = true; dlg.close(); }],
+      [dlg, 'close', () => {
+        for (const [e, t, h] of ecouteurs) e.removeEventListener(t, h); // nettoie
+        tour++; // ignore un aperçu en cours
+        const n = page(); // page retenue
+        if (!choisi) { lu.fermer(); fini(null); return; } // annulé
+        const nom = lu.pages > 1 ? `${base} p.${n}` : base; // nom de la carte
+        pagePdfEnFichier(lu, n, `${nom}.png`).then((fic) => fini(fic), (e) => { showToast(e instanceof Error && e.message ? e.message : 'Page illisible.', 'error'); fini(null); }).finally(() => lu.fermer()); // rend la page
+      }],
+    ];
+    for (const [e, t, h] of ecouteurs) e.addEventListener(t, h); // branche
+    openDialog('dialog-pdf'); // ouvre
+    void montrer(); // premier aperçu
+  });
+}
+
+// Ajoute plusieurs images ou PDF (choix de fichiers, glisser-déposer, collage), un peu décalés pour qu'on les distingue.
 async function ajouterCartes(fichiers: File[], cx: number, cy: number): Promise<void> {
   let n = 0; // cartes posées
-  for (const f of fichiers.slice(0, 10)) if (await ajouterCarte(f, cx + n * 40, cy + n * 40)) n++; // une par une
+  for (const f0 of fichiers.slice(0, 10)) {
+    const f = estPdf(f0) ? await pageDePdf(f0) : f0; // un PDF devient d'abord l'image de la page choisie
+    if (f && await ajouterCarte(f, cx + n * 40, cy + n * 40)) n++; // une par une
+  }
   if (n) showToast(n === 1 ? 'Carte posée sur la table.' : `${n} cartes posées sur la table.`, 'ok'); // résultat
 }
 
@@ -784,7 +834,7 @@ function initImages(): void {
   const choix = byId<HTMLInputElement>('tb-image'); // choix de fichiers caché
   byId('tb-carte').addEventListener('click', () => choix.click()); // « + Carte » ouvre le sélecteur
   choix.addEventListener('change', () => { const fs = Array.from(choix.files ?? []); choix.value = ''; if (fs.length) { const c = centreVu(); void ajouterCartes(fs, c.x, c.y); } }); // pose au centre de la vue
-  const images = (dt: DataTransfer | null): File[] => Array.from(dt?.files ?? []).filter((f) => f.type.startsWith('image/')); // les images d'un transfert
+  const images = (dt: DataTransfer | null): File[] => Array.from(dt?.files ?? []).filter((f) => f.type.startsWith('image/') || estPdf(f)); // les images et PDF d'un transfert
   surface.addEventListener('dragover', (e) => { if (Array.from(e.dataTransfer?.items ?? []).some((i) => i.kind === 'file')) { e.preventDefault(); if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy'; } }); // accepte les fichiers
   surface.addEventListener('drop', (e) => {
     const fs = images(e.dataTransfer); // images déposées
