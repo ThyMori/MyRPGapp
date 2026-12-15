@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.50.1 — 2026-12-15
+- Table de jeu : le menu radial répond sur toute la note (texte compris) ; la barre du haut et le coin déplacent tout de suite, sans menu surprise
+
 ## 0.50.0 — 2026-12-15
 - Table de jeu : un PDF devient une carte (choix de la page, aperçu ; pdf.js chargé à la demande)
 
