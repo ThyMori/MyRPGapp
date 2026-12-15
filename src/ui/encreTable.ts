@@ -132,6 +132,11 @@ function majBarre(): void {
   for (const b of Array.from(byId('tb-encre-epaisseurs').children) as HTMLElement[]) { b.setAttribute('aria-pressed', String(b.dataset.ep === String(etat.epaisseur))); b.hidden = etat.outil === 'gomme'; } // épaisseur
 }
 
+// L'encre est-elle allumée (la souris écrit) ?
+export function encreAllumee(): boolean {
+  return etat.actif; // état
+}
+
 // Allume ou éteint l'encre.
 export function reglerEncre(actif: boolean): void {
   etat.actif = actif; // état
