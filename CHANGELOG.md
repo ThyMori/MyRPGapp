@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.53.0 — 2026-12-15
+- Table de jeu : les fiches de personnage sont un sous-menu de « Table de jeu » dans le menu de gauche, à glisser sur la table (le tiroir se referme sur téléphone)
+
 ## 0.52.0 — 2026-12-15
 - Table de jeu : lancer des dés (D2 à D100, D12 de l'Anneau, D6 à symbole), glissés depuis la barre d'outils
 

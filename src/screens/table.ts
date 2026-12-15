@@ -22,7 +22,7 @@ import { initLanceurDes } from '../ui/lanceurDes'; // choix des dés
 import { borner, centrerSur, deplacer as glisser, facteurMolette, pasDeGrille, pincer, toutVoir, versCanevas, zoomerAutour, type Pt } from '../table/vue'; // vue
 import { FONDS, fondDe, tailleFond } from '../table/fond'; // fonds de la table
 import { byId } from '../ui/dom'; // éléments
-import { onScreenShown, showScreen } from '../ui/nav'; // navigation
+import { closeDrawer, onScreenShown, showScreen } from '../ui/nav'; // navigation
 import { brpListe, brpOuvrir } from './brp'; // fiches BRP
 import { characterListe, characterOuvrir } from './characters'; // fiches de l'écran Personnages
 import { actualiserFiches, creerFiche, ficheDeja, toutesLesEntrees, type EntreeFiche } from '../table/fiches'; // fiches posées sur la table
@@ -519,7 +519,7 @@ function initGestesFond(): (pointeur: number) => void {
     const cible = e.target as HTMLElement; // élément touché
     const imageCarte = cible.closest('.tb-carte-img') !== null && cible.closest('.tb-pin') === null; // l'image d'une carte (hors pins) : on y déplace la vue, comme sur le fond
     const surObjet = cible.closest('.tb-objet') !== null && !imageCarte; // le doigt est sur une note, une poignée ou un pin
-    if (cible.closest('.tb-selection, .tb-pin-panneau, .tb-grille-panneau, .tb-radial, .tb-outils, .tb-pj')) return; // la barre de sélection et le panneau du pin gèrent leurs boutons
+    if (cible.closest('.tb-selection, .tb-pin-panneau, .tb-grille-panneau, .tb-radial, .tb-outils')) return; // la barre de sélection et le panneau du pin gèrent leurs boutons
     if (doigts.size === 0) surImage = imageCarte; // départ d'un geste
     if (surObjet && doigts.size === 0) return; // un premier doigt sur une note : c'est la note qui répond ; un second doigt, lui, peut pincer
     if (e.pointerType === 'mouse' && e.button !== 0 && e.button !== 1) return; // clic droit : rien
@@ -566,7 +566,6 @@ function initGestesFond(): (pointeur: number) => void {
   // Molette : zoom autour du curseur (Ctrl + molette ou pincement du pavé tactile : plus sensible). Une note qui défile garde sa molette.
   surface.addEventListener('wheel', (e) => {
     const cible = e.target as HTMLElement; // élément sous le curseur
-    if (cible.closest('.tb-pj')) return; // la liste des personnages défile
     if (!e.ctrlKey && cible.tagName === 'TEXTAREA' && cible.scrollHeight > cible.clientHeight) return; // la note défile
     e.preventDefault(); // pas de défilement ni de zoom de la page
     const r = surface.getBoundingClientRect(); // position de la surface
@@ -721,7 +720,7 @@ function initAppuiLong(lacher: (pointeur: number) => void): void {
     const cible = e.target as HTMLElement; // élément touché
     if (deplacementArme && !cible.closest(`[data-id="${deplacementArme}"]`)) desarmerDeplacement(); // toucher ailleurs annule le déplacement choisi
     if (!e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) return; // un seul doigt, clic gauche
-    if (cible.closest('.tb-radial, .tb-selection, .tb-pin-panneau, .tb-grille-panneau, .tb-outils, .tb-pj, .tb-coin, .tb-tete')) return; // pas sur l'interface, ni sur le coin ou la barre du haut (qui servent à déplacer tout de suite) ; le texte d'une note, lui, répond
+    if (cible.closest('.tb-radial, .tb-selection, .tb-pin-panneau, .tb-grille-panneau, .tb-outils, .tb-coin, .tb-tete')) return; // pas sur l'interface, ni sur le coin ou la barre du haut (qui servent à déplacer tout de suite) ; le texte d'une note, lui, répond
     const objetEl = cible.closest<HTMLElement>('.tb-objet'); // objet touché
     const id = objetEl?.dataset.id; // son identifiant
     if (!id || deplacementArme === id) return; // pas un objet (ou déjà armé pour glisser)
@@ -833,14 +832,14 @@ function poserFiche(e: EntreeFiche, cx: number, cy: number): void {
 
 // Dessine la liste des personnages dans le panneau de gauche.
 function majPanneauPerso(): void {
-  const liste = byId('tb-pj-liste'); // zone
+  const liste = byId('nav-pj'); // zone, dans le menu de gauche
   const entrees = entreesPerso(); // fiches
   liste.replaceChildren(); // vide
-  if (!entrees.length) { liste.append(el('p', 'tb-pj-vide', 'Aucun personnage pour l\'instant. Crée une fiche dans « Personnages » : elle apparaîtra ici.')); return; } // rien à proposer
+  if (!entrees.length) { liste.append(el('p', 'tb-pj-vide', 'Aucune fiche : crée-en une dans « Personnages ».')); return; } // rien à proposer
   for (const e of entrees) {
     const ligne = el('div', 'tb-pj-ligne'); // une ligne par fiche
     ligne.dataset.jeu = e.jeu; // jeu d'origine
-    const poignee = el('span', 'tb-pj-poignee', '⠿'); // la poignée se saisit au doigt sans empêcher de faire défiler la liste
+    const poignee = el('span', 'tb-pj-poignee', '⠿'); // repère de glisser
     poignee.setAttribute('aria-hidden', 'true'); // décoratif
     const texte = el('span', 'tb-pj-texte'); // nom et sous-titre
     texte.append(el('strong', undefined, e.nom), el('small', undefined, e.sous)); // textes bruts
@@ -851,13 +850,12 @@ function majPanneauPerso(): void {
   }
 }
 
-// Glisser-déposer d'une ligne vers la table : à la souris n'importe où sur la ligne, au doigt par la poignée (le reste défile). Un simple toucher pose au milieu.
+// Glisser-déposer d'une ligne du menu vers la table (souris ou doigt, n'importe où sur la ligne). Un simple toucher pose au milieu. Sur téléphone le tiroir se referme dès que la fiche est saisie, et la fiche reste en main jusqu'au dépôt.
 function brancherGlisseFiche(ligne: HTMLElement, e: EntreeFiche): void {
   let pose = 0; // heure de la dernière pose (évite de poser deux fois avec le clic qui suit)
-  ligne.addEventListener('click', () => { if (Date.now() - pose > 500) { const c = centreVu(); poserFiche(e, c.x, c.y); pose = Date.now(); } }); // toucher : au milieu
+  ligne.addEventListener('click', () => { if (Date.now() - pose > 500) { const c = centreVu(); poserFiche(e, c.x, c.y); pose = Date.now(); closeDrawer(); } }); // toucher : au milieu, le tiroir se ferme
   ligne.addEventListener('pointerdown', (ev) => {
     if (ev.pointerType === 'mouse' && ev.button !== 0) return; // clic gauche seulement
-    if (ev.pointerType !== 'mouse' && !(ev.target as HTMLElement).closest('.tb-pj-poignee')) return; // au doigt : la poignée seule
     ev.preventDefault(); // pas de sélection
     ev.stopPropagation(); // la table ne bouge pas
     ligne.setPointerCapture(ev.pointerId); // suit le pointeur partout
@@ -866,14 +864,16 @@ function brancherGlisseFiche(ligne: HTMLElement, e: EntreeFiche): void {
     const x0 = ev.clientX; const y0 = ev.clientY; // départ
     let parcouru = 0; // distance maximale
     let sur = false; // au-dessus de la table
+    let fermeTiroir = false; // le tiroir a déjà été refermé pour ce glisser
     const surface = byId('tb-surface'); // table
     const suivre = (m: PointerEvent): void => {
+      if (!fermeTiroir && Math.hypot(m.clientX - x0, m.clientY - y0) > 8) { fermeTiroir = true; closeDrawer(); } // téléphone : le tiroir libère la table, la fiche reste saisie
       fantome.style.left = `${m.clientX}px`; // sous le pointeur
       fantome.style.top = `${m.clientY}px`; // idem
       parcouru = Math.max(parcouru, Math.hypot(m.clientX - x0, m.clientY - y0)); // distance
       const r = surface.getBoundingClientRect(); // la table
       const dessus = document.elementsFromPoint(m.clientX, m.clientY); // ce qui est sous le pointeur
-      sur = m.clientX >= r.left && m.clientX <= r.right && m.clientY >= r.top && m.clientY <= r.bottom && !dessus.some((n) => n.classList.contains('tb-pj')); // sur la table, hors panneau
+      sur = m.clientX >= r.left && m.clientX <= r.right && m.clientY >= r.top && m.clientY <= r.bottom && !dessus.some((n) => n.closest('#sidebar') !== null); // sur la table, hors panneau
       surface.classList.toggle('tb-depot', sur && parcouru > 8); // la table s'éclaire
     };
     suivre(ev); // première place
@@ -886,7 +886,7 @@ function brancherGlisseFiche(ligne: HTMLElement, e: EntreeFiche): void {
       surface.classList.remove('tb-depot'); // plus d'éclairage
       if (f.type !== 'pointerup') return; // interrompu : rien
       pose = Date.now(); // bloque le clic qui suit
-      if (parcouru <= 8) { const c = centreVu(); poserFiche(e, c.x, c.y); return; } // simple clic : au milieu
+      if (parcouru <= 8) { const c = centreVu(); poserFiche(e, c.x, c.y); closeDrawer(); return; } // simple clic : au milieu
       if (!sur) { showToast('Lâche la fiche sur la table.', 'error'); return; } // lâchée ailleurs
       const r = surface.getBoundingClientRect(); // la table
       const p = versCanevas(table.vue, f.clientX - r.left, f.clientY - r.top); // point du dépôt
@@ -903,15 +903,6 @@ function rafraichirFiches(): void {
   const avant = table.objets; // liste actuelle
   table.objets = actualiserFiches(table.objets, entreesPerso()); // résumés à jour
   if (table.objets !== avant) sauver(); // enregistre si quelque chose a changé
-}
-
-// Montre ou cache le panneau des personnages (ouvert par défaut quand l'écran est assez large).
-function initPanneauPerso(): void {
-  const panneau = byId('tb-pj'); // panneau
-  const bascule = byId('tb-pj-bascule'); // bouton de la barre
-  const regler = (ouvert: boolean): void => { panneau.hidden = !ouvert; bascule.setAttribute('aria-expanded', String(ouvert)); }; // applique
-  regler(window.matchMedia('(min-width: 700px)').matches); // ouvert sur grand écran, fermé sur téléphone
-  bascule.addEventListener('click', () => { regler(panneau.hidden !== false); if (panneau.hidden === false) majPanneauPerso(); }); // bascule
 }
 
 // ───────────── Grille d'hexagones et échelle ─────────────
@@ -1186,7 +1177,6 @@ export function initTable(): void {
   window.addEventListener('pagehide', sauverMaintenant); // enregistre en quittant
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') sauverMaintenant(); }); // et en passant en arrière-plan
 
-  initPanneauPerso(); // liste des personnages à poser
   majPanneauPerso(); // première liste (l'écran peut déjà être affiché)
   onScreenShown('table', () => { placerSiNeuve(); table.vue = borner(table.vue); rafraichirFiches(); rendre(); majPanneauPerso(); }); // à l'affichage : centre une table neuve et dessine
 }
