@@ -64,6 +64,11 @@
   background-size: var(--tb-pas, 40px) var(--tb-pas, 40px);
   background-position: var(--tb-x, 0) var(--tb-y, 0);
 }
+.tb-surface[data-fond='texture'] {
+  background-image: var(--tb-fond);
+  background-size: var(--tb-fond-taille) var(--tb-fond-taille);
+  background-repeat: repeat;
+}
 .tb-surface.tb-attrape {
   cursor: grabbing;
 }
@@ -269,10 +274,6 @@
   text-align: center;
   pointer-events: none;
 }
-.tb-pose-pin .tb-carte.tb-pose .tb-carte-img {
-  cursor: crosshair;
-  outline: 2px dashed var(--focus);
-}
 .tb-carte .tb-coin {
   z-index: 2;
 }
@@ -392,4 +393,235 @@
   display: flex;
   justify-content: space-between;
   gap: 8px;
+}
+
+/* Objets : pas de menu du navigateur ni de sélection pendant un appui long. */
+.tb-objet {
+  -webkit-touch-callout: none;
+}
+.tb-objet.tb-arme {
+  outline: 3px dashed var(--focus);
+  outline-offset: 3px;
+  cursor: move;
+}
+.tb-carte.tb-cible .tb-carte-img {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* Grille d'hexagones posée sur l'image d'une carte : le trait garde la même épaisseur à tout zoom. */
+.tb-grille {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  pointer-events: none;
+}
+.tb-grille path {
+  fill: none;
+  stroke: var(--grille-trait);
+  stroke-width: 1.5px;
+  vector-effect: non-scaling-stroke;
+}
+.tb-echelle {
+  position: absolute;
+  left: 6px;
+  bottom: 6px;
+  padding: 1px 8px;
+  color: var(--text);
+  background: var(--bg-raised);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-size: 0.8rem;
+  pointer-events: none;
+  transform: scale(var(--tb-inv, 1));
+  transform-origin: 0 100%;
+}
+
+/* Panneau de la grille : comme celui d'un pin, en haut de la table. */
+.tb-grille-panneau {
+  position: absolute;
+  left: 50%;
+  top: 8px;
+  z-index: 3100;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(24rem, calc(100% - 16px));
+  padding: 10px;
+  transform: translateX(-50%);
+  background: var(--bg-raised);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 8px 24px var(--shade);
+  cursor: default;
+}
+.tb-grille-panneau[hidden] {
+  display: none;
+}
+.tb-champ {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-height: var(--tap);
+}
+.tb-champ input[type='range'] {
+  flex: 1;
+  min-width: 8rem;
+}
+.tb-champ select,
+.tb-champ input[type='text'] {
+  min-height: var(--tap);
+  padding: 0 10px;
+  color: var(--text);
+  background: var(--bg-sunken);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font: inherit;
+}
+.tb-grille-info {
+  margin: 0;
+  color: var(--text-dim);
+  font-size: 0.85rem;
+}
+
+/* Barre d'outils : le pin à glisser sur une carte. */
+.tb-outils {
+  position: absolute;
+  left: 8px;
+  top: 8px;
+  z-index: 3000;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px;
+  background: var(--bg-raised);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 4px 14px var(--shade);
+  cursor: default;
+}
+.tb-outil {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--tap);
+  height: var(--tap);
+  padding: 0;
+  background: var(--bg-sunken);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.tb-outil-tete {
+  width: 20px;
+  height: 20px;
+  margin-top: 4px;
+  box-sizing: border-box;
+  background: var(--pin-rouge);
+  border: 2px solid var(--pin-bord);
+  border-radius: 50% 50% 50% 0;
+  box-shadow: 0 1px 4px var(--note-shadow);
+  transform: rotate(-45deg);
+}
+.tb-outil-tete[data-couleur='bleu'] { background: var(--pin-bleu); }
+.tb-outil-tete[data-couleur='vert'] { background: var(--pin-vert); }
+.tb-outil-tete[data-couleur='jaune'] { background: var(--pin-jaune); }
+.tb-outil-tete[data-couleur='violet'] { background: var(--pin-violet); }
+.tb-outil-tete[data-couleur='noir'] { background: var(--pin-noir); }
+.tb-pin-fantome {
+  position: fixed;
+  z-index: 10000;
+  pointer-events: none;
+}
+
+/* Menu radial : une couronne de boutons autour du doigt. */
+.tb-radial {
+  position: absolute;
+  z-index: 4000;
+  width: 0;
+  height: 0;
+  touch-action: none;
+  user-select: none;
+}
+.tb-radial::before {
+  content: '';
+  position: absolute;
+  left: -112px;
+  top: -112px;
+  width: 224px;
+  height: 224px;
+  border-radius: 50%;
+  background: var(--shade);
+  opacity: 0.35;
+  pointer-events: none;
+}
+.tb-radial-bouton {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  color: var(--text);
+  background: var(--bg-raised);
+  border: 2px solid var(--line);
+  border-radius: 50%;
+  box-shadow: 0 4px 14px var(--shade);
+  font: inherit;
+  cursor: pointer;
+}
+.tb-radial-bouton.vise,
+.tb-radial-bouton:hover {
+  border-color: var(--focus);
+  transform: scale(1.12);
+}
+.tb-radial-bouton.danger {
+  border-color: var(--pin-rouge);
+}
+.tb-radial-signe {
+  font-size: 1.25rem;
+  line-height: 1;
+}
+.tb-radial-mot {
+  font-size: 0.62rem;
+  line-height: 1.1;
+}
+.tb-radial-bouton[data-teinte] .tb-radial-mot {
+  margin-top: 2px;
+}
+.tb-radial-bouton[data-teinte] {
+  background: var(--bg-raised);
+}
+.tb-radial-bouton[data-genre='note'][data-teinte='jaune'] { background: var(--note-jaune); color: var(--note-ink); }
+.tb-radial-bouton[data-genre='note'][data-teinte='rose'] { background: var(--note-rose); color: var(--note-ink); }
+.tb-radial-bouton[data-genre='note'][data-teinte='vert'] { background: var(--note-vert); color: var(--note-ink); }
+.tb-radial-bouton[data-genre='note'][data-teinte='bleu'] { background: var(--note-bleu); color: var(--note-ink); }
+.tb-radial-bouton[data-genre='note'][data-teinte='orange'] { background: var(--note-orange); color: var(--note-ink); }
+.tb-radial-bouton[data-genre='note'][data-teinte='blanc'] { background: var(--note-blanc); color: var(--note-ink); }
+.tb-radial-bouton[data-genre='pin'][data-teinte='rouge'] { background: var(--pin-rouge); color: var(--pin-bord); }
+.tb-radial-bouton[data-genre='pin'][data-teinte='bleu'] { background: var(--pin-bleu); color: var(--pin-bord); }
+.tb-radial-bouton[data-genre='pin'][data-teinte='vert'] { background: var(--pin-vert); color: var(--pin-bord); }
+.tb-radial-bouton[data-genre='pin'][data-teinte='jaune'] { background: var(--pin-jaune); color: var(--note-ink); }
+.tb-radial-bouton[data-genre='pin'][data-teinte='violet'] { background: var(--pin-violet); color: var(--pin-bord); }
+.tb-radial-bouton[data-genre='pin'][data-teinte='noir'] { background: var(--pin-noir); color: var(--pin-bord); }
+.tb-radial-centre {
+  position: absolute;
+  left: -18px;
+  top: -18px;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  color: var(--text-dim);
+  background: var(--bg-raised);
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  font: inherit;
+  cursor: pointer;
 }

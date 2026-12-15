@@ -4,6 +4,9 @@
 // La logique (vue, objets, cartes, remise en ordre, fichier) est dans src/table/ ; ici il n'y a que le dessin et les gestes.
 import { loadCourante, loadTables, saveCourante, saveTables } from '../state/table'; // mémoire locale
 import { COULEURS, MAX_CARTES, MAX_NOM_PIN, PIN_COULEURS, nouvelId, type Carte, type CouleurNote, type CouleurPin, type ObjetTable, type Pin, type TableJeu } from '../table/model'; // modèle
+import { cheminHexagones, echelleTexte, grilleDefaut, largeurKm, reglerGrille, TAILLE_GRILLE_MAX, TAILLE_GRILLE_MIN } from '../table/grille'; // grille d'hexagones et échelle
+import { DELAI_APPUI_LONG, aBouge } from '../table/radial'; // appui long
+import { fermerRadial, ouvrirRadial, radialOuvert, type EntreeRadial } from '../ui/menuRadial'; // menu radial
 import { ajouterPin, carteDe, creerCarte, modifierPin, placerPin, renommerCarte, retirerPin } from '../table/cartes'; // cartes et pins
 import { imagesDe, imagesLibres, type BanqueImages } from '../table/images'; // images des cartes
 import { ouvrirBanque } from '../state/images'; // banque d'images (IndexedDB)
@@ -12,6 +15,7 @@ import { creerNote, deplacer, dupliquerObjet, ecrire, mettreDevant, ordreDeDessi
 import { exporterTable, importerTable, nomDeFichier } from '../table/fichier'; // fichier
 import { ajouterTable, dupliquerTable, renommerTable, supprimerTable } from '../table/tables'; // liste des tables
 import { borner, centrerSur, deplacer as glisser, facteurMolette, pasDeGrille, pincer, toutVoir, versCanevas, zoomerAutour, type Pt } from '../table/vue'; // vue
+import { FONDS, fondDe, tailleFond } from '../table/fond'; // fonds de la table
 import { byId } from '../ui/dom'; // éléments
 import { onScreenShown } from '../ui/nav'; // navigation
 import { showToast } from '../ui/toast'; // messages
@@ -25,7 +29,9 @@ let alerteStockage = false; // le message « stockage plein » a déjà été mo
 let banquePrete: Promise<BanqueImages> = ouvrirBanque(); // banque d'images (s'ouvre au chargement)
 let banqueAvertie = false; // le message « images non durables » a déjà été montré
 const imagesLues = new Map<string, Promise<string | undefined>>(); // images déjà demandées à la banque, par identifiant
-let modePin = false; // vrai : le prochain toucher sur la carte sélectionnée y pose un pin
+let deplacementArme: string | null = null; // objet qu'on a choisi de déplacer dans le menu radial : le prochain glisser sur lui le déplace
+let appuiLong: { pointeur: number; x: number; y: number; id: string; pinId?: string; ouvert: boolean; bouge: boolean; minuteur: number } | null = null; // appui long en cours (ou menu ouvert par lui)
+let grilleOuverte: string | null = null; // carte dont le panneau de la grille est ouvert
 let pinSel: { carteId: string; pinId: string } | null = null; // pin ouvert dans le panneau
 const PIN_LIBELLE: Record<CouleurPin, string> = { rouge: 'Rouge', bleu: 'Bleu', vert: 'Vert', jaune: 'Jaune', violet: 'Violet', noir: 'Noir' }; // noms lisibles
 const COULEUR_LIBELLE: Record<CouleurNote, string> = { jaune: 'Jaune', rose: 'Rose', vert: 'Vert', bleu: 'Bleu', orange: 'Orange', blanc: 'Blanc' }; // noms lisibles
@@ -73,6 +79,9 @@ function appliquerVue(): void {
   s.style.setProperty('--tb-x', `${v.tx}px`); // décalage horizontal de la grille
   s.style.setProperty('--tb-y', `${v.ty}px`); // décalage vertical
   byId('tb-monde').style.setProperty('--tb-inv', String(Math.min(10, Math.max(0.25, 1 / v.zoom)))); // les pins gardent une taille lisible à l'écran
+  const fond = fondDe(table.fond); // fond choisi
+  s.dataset.fond = fond.fichier ? 'texture' : 'aucun'; // texture ou grille de repère
+  if (fond.fichier) { s.style.setProperty('--tb-fond', `url(${import.meta.env.BASE_URL}table/${fond.fichier})`); s.style.setProperty('--tb-fond-taille', `${tailleFond(v.zoom)}px`); } // texture qui suit la vue
   byId('tb-zoom').textContent = `${Math.round(v.zoom * 100)} %`; // pourcentage
 }
 
@@ -114,6 +123,32 @@ function fabriquerPin(p: Pin): HTMLElement {
   return e;
 }
 
+// Fabrique la grille d'hexagones d'une carte (un dessin SVG sans interaction) et la mention de son échelle ; rien si la grille est éteinte.
+function fabriquerGrille(o: Carte): HTMLElement[] | null {
+  if (!o.grille?.actif) return null; // pas de grille
+  const ns = 'http://www.w3.org/2000/svg'; // espace de noms du SVG
+  const svg = document.createElementNS(ns, 'svg'); // dessin
+  svg.setAttribute('class', 'tb-grille'); // classe
+  svg.setAttribute('viewBox', `0 0 1 ${1 / o.ratio}`); // unités : largeur de la carte = 1
+  svg.setAttribute('preserveAspectRatio', 'none'); // épouse la carte
+  svg.setAttribute('aria-hidden', 'true'); // décoratif
+  const chemin = document.createElementNS(ns, 'path'); // tous les hexagones d'un seul tracé
+  chemin.setAttribute('d', cheminHexagones(o.ratio, o.grille)); // tracé
+  svg.append(chemin); // dans le dessin
+  const echelle = el('div', 'tb-echelle', echelleTexte(o.grille)); // mention « 1 hexagone = … »
+  return [svg as unknown as HTMLElement, echelle]; // les deux éléments
+}
+
+// Redessine la grille d'une carte (sans toucher aux pins ni à l'image).
+function redessinerGrille(carteId: string): void {
+  const c = carteDe(table.objets, carteId); // carte
+  const zone = vuesEl.get(carteId)?.querySelector<HTMLElement>('.tb-carte-img'); // sa zone
+  if (!c || !zone) return; // pas affichée
+  zone.querySelectorAll('.tb-grille, .tb-echelle').forEach((x) => x.remove()); // retire l'ancienne
+  const g = fabriquerGrille(c); // nouvelle
+  if (g) zone.querySelector('img')?.after(...g) ?? zone.prepend(...g); // juste après l'image, sous les pins
+}
+
 // L'élément d'un pin, retrouvé dans sa carte.
 function elementPin(carteId: string, pinId: string): HTMLElement | undefined {
   const pins = vuesEl.get(carteId)?.querySelectorAll<HTMLElement>('.tb-pin'); // pins de la carte
@@ -130,6 +165,8 @@ function remplirCarte(e: HTMLElement, o: Carte): void {
   img.alt = o.nom || 'Carte'; // accessibilité
   img.draggable = false; // pas de glisser-déposer natif
   zone.append(img); // image
+  const g = fabriquerGrille(o); // grille d'hexagones
+  if (g) zone.append(...g); // grille et échelle sous les pins
   for (const p of o.pins) zone.append(fabriquerPin(p)); // pins
   void chargerImage(o.imageId).then((d) => {
     if (d) img.src = d; // image trouvée
@@ -180,6 +217,7 @@ function rendre(): void {
   if (pinSel && !carteDe(table.objets, pinSel.carteId)?.pins.some((p) => p.id === pinSel?.pinId)) pinSel = null; // le pin a disparu
   majSelection(); // état de la sélection
   majPanneauPin(false); // panneau du pin
+  if (grilleOuverte) majPanneauGrille(); // panneau de la grille
   byId('tb-vide').hidden = table.objets.length > 0; // indice de table vide
   appliquerVue(); // vue
 }
@@ -194,18 +232,13 @@ function majSelection(): void {
     b.setAttribute('aria-pressed', String(o?.type === 'sticky' && o.couleur === b.dataset.couleur)); // couleur actuelle
   }
   const carte = o?.type === 'carte'; // une carte est sélectionnée
-  byId('tb-pin-poser').hidden = !carte; // bouton « Poser un pin »
+  byId('tb-grille-ouvrir').hidden = !carte; // bouton « Grille »
   byId('tb-carte-nom').hidden = !carte; // bouton « Renommer »
-  if (!carte) modePin = false; // le mode pin ne vit que sur une carte sélectionnée
-  byId('tb-pin-poser').setAttribute('aria-pressed', String(modePin)); // état du bouton
-  byId('tb-pin-poser').textContent = modePin ? 'Touche la carte…' : 'Poser un pin'; // consigne
-  byId('tb-surface').classList.toggle('tb-pose-pin', modePin); // curseur en croix sur la carte
-  for (const [id, e] of vuesEl) e.classList.toggle('tb-pose', modePin && id === selection); // la carte visée
 }
 
 // Sélectionne un objet et le met dessus.
 function choisir(id: string | null, devant: boolean = true): void {
-  if (id !== selection) { modePin = false; pinSel = null; majPanneauPin(false); } // changer d'objet ferme le mode pin et le panneau
+  if (id !== selection) { pinSel = null; majPanneauPin(false); if (grilleOuverte && grilleOuverte !== id) fermerGrille(); } // changer d'objet ferme les panneaux
   if (id && id !== selection && devant) {
     const avant = table.objets; // ordre actuel
     table.objets = mettreDevant(table.objets, id); // dessus
@@ -289,16 +322,7 @@ function centreVu(): { x: number; y: number } {
   return versCanevas(table.vue, (w || 600) / 2, (h || 400) / 2); // centre, en unités du canevas
 }
 
-// Active ou coupe le mode « poser un pin ».
-function basculerModePin(): void {
-  if (!selection || objet(selection)?.type !== 'carte') return; // il faut une carte
-  modePin = !modePin; // bascule
-  pinSel = null; // ferme le panneau
-  majPanneauPin(false); // panneau
-  majSelection(); // bouton et curseur
-}
-
-// Pose un pin sur la carte sélectionnée au point de l'écran (clientX, clientY), puis ouvre son panneau.
+// Pose un pin sur la carte `carteId` au point de l'écran (clientX, clientY), puis ouvre son panneau.
 function poserPin(carteId: string, clientX: number, clientY: number, auDoigt: boolean): void {
   const zone = vuesEl.get(carteId)?.querySelector<HTMLElement>('.tb-carte-img'); // zone de l'image
   if (!zone) return; // pas affichée
@@ -308,7 +332,6 @@ function poserPin(carteId: string, clientX: number, clientY: number, auDoigt: bo
   const res = ajouterPin(table.objets, carteId, (clientX - r.left) / r.width, (clientY - r.top) / r.height, couleur); // pin neuf
   if (!res) { showToast('Trop de pins sur cette carte (200 au plus).', 'error'); return; } // limite
   table.objets = res.objets; // ajouté
-  modePin = false; // un pin à la fois
   rendre(); // redessine
   sauver(); // enregistre
   selectionnerPin(carteId, res.pin.id, !auDoigt); // ouvre le panneau (au clavier : prêt à nommer)
@@ -345,7 +368,7 @@ function changerPinOuvert(ch: { nom?: string; note?: string; couleur?: CouleurPi
   const p = pinOuvert(); // pin à jour
   const e = elementPin(pinSel.carteId, pinSel.pinId); // son élément
   if (p && e) { e.title = p.note; e.dataset.couleur = p.couleur; const n = e.querySelector('.tb-pin-nom'); if (n) n.textContent = p.nom; } // apparence
-  if (ch.couleur && p) { derniereCouleurPin = p.couleur; majPanneauPin(false); } // couleur retenue pour les pins neufs
+  if (ch.couleur && p) { derniereCouleurPin = p.couleur; byId('tb-outil-tete').dataset.couleur = p.couleur; majPanneauPin(false); } // couleur retenue pour les pins neufs
   sauver(); // enregistre
 }
 
@@ -399,7 +422,7 @@ function dupliquerSelection(): void {
 // ───────────── Gestes ─────────────
 
 // Gestes sur le fond : un doigt ou une souris déplace la vue, deux doigts déplacent et zooment.
-function initGestesFond(): void {
+function initGestesFond(): (pointeur: number) => void {
   const surface = byId('tb-surface'); // surface
   const doigts = new Map<number, Pt>(); // pointeurs posés sur le fond
   let depart: { v: typeof table.vue; a: Pt; b: Pt; ida: number; idb: number } | null = null; // état du pincement
@@ -410,7 +433,7 @@ function initGestesFond(): void {
     const cible = e.target as HTMLElement; // élément touché
     const imageCarte = cible.closest('.tb-carte-img') !== null && cible.closest('.tb-pin') === null; // l'image d'une carte (hors pins) : on y déplace la vue, comme sur le fond
     const surObjet = cible.closest('.tb-objet') !== null && !imageCarte; // le doigt est sur une note, une poignée ou un pin
-    if (cible.closest('.tb-selection, .tb-pin-panneau')) return; // la barre de sélection et le panneau du pin gèrent leurs boutons
+    if (cible.closest('.tb-selection, .tb-pin-panneau, .tb-grille-panneau, .tb-radial, .tb-outils')) return; // la barre de sélection et le panneau du pin gèrent leurs boutons
     if (doigts.size === 0) surImage = imageCarte; // départ d'un geste
     if (surObjet && doigts.size === 0) return; // un premier doigt sur une note : c'est la note qui répond ; un second doigt, lui, peut pincer
     if (e.pointerType === 'mouse' && e.button !== 0 && e.button !== 1) return; // clic droit : rien
@@ -429,6 +452,7 @@ function initGestesFond(): void {
   surface.addEventListener('pointermove', (e) => {
     const avant = doigts.get(e.pointerId); // ancienne place
     if (!avant) return; // pas un pointeur du fond
+    if (appuiLong?.pointeur === e.pointerId && !appuiLong.bouge) return; // doigt encore immobile : on attend de savoir si c'est un appui long (la vue ne bouge pas)
     const maintenant = { x: e.clientX, y: e.clientY }; // nouvelle place
     doigts.set(e.pointerId, maintenant); // mémorise
     if (depart && doigts.size >= 2) { // pincement
@@ -463,12 +487,19 @@ function initGestesFond(): void {
     appliquerVue(); // montre
     sauver(); // enregistre
   }, { passive: false });
+
+  // Lâche un pointeur (le menu radial l'a pris) : le fond ne le suit plus.
+  return (pointeur: number) => {
+    doigts.delete(pointeur); // oublié
+    if (doigts.size < 2) depart = null; // plus de pincement
+    if (doigts.size === 0) surface.classList.remove('tb-attrape'); // curseur normal
+  };
 }
 
 // Gestes sur les objets (délégués au canevas) : déplacer par la poignée, redimensionner par le coin, déplacer un pin, poser un pin, sélectionner au toucher.
 function initGestesObjets(): void {
   const monde = byId('tb-monde'); // canevas
-  type Geste = { mode: 'deplacer' | 'taille' | 'pin' | 'poser'; id: string; x: number; y: number; pointeur: number; moved: number; pinId?: string; x0: number; y0: number; px0: number; py0: number; doigt: boolean }; // geste en cours
+  type Geste = { mode: 'deplacer' | 'taille' | 'pin'; id: string; x: number; y: number; pointeur: number; moved: number; pinId?: string; x0: number; y0: number; px0: number; py0: number; doigt: boolean }; // geste en cours
   let geste: Geste | null = null; // geste en cours
 
   monde.addEventListener('pointerdown', (e) => {
@@ -483,7 +514,7 @@ function initGestesObjets(): void {
     if (pin) mode = 'pin'; // un pin : on le déplace (ou on l'ouvre d'un tap)
     else if (cible.closest('.tb-coin')) mode = 'taille'; // coin
     else if (cible.closest('.tb-tete, .tb-inconnu-texte')) mode = 'deplacer'; // poignée
-    else if (modePin && o?.type === 'carte' && id === selection && cible.closest('.tb-carte-img')) mode = 'poser'; // pose d'un pin
+    else if (deplacementArme === id) mode = 'deplacer'; // déplacement choisi dans le menu radial : n'importe où sur l'objet
     choisir(id, mode === 'taille' || mode === 'deplacer'); // sélectionne ; seule une poignée met la carte devant (toucher l'image pour se déplacer ne doit pas la faire passer sur les notes)
     if (!mode) return; // le texte : la zone de texte gère (curseur, sélection) ; l'image : le fond déplace la vue
     e.preventDefault(); // pas de sélection de texte pendant le geste
@@ -495,12 +526,12 @@ function initGestesObjets(): void {
 
   monde.addEventListener('pointermove', (e) => {
     if (!geste || e.pointerId !== geste.pointeur) return; // pas notre geste
+    if (appuiLong?.ouvert && appuiLong.pointeur === e.pointerId) return; // le menu radial est ouvert : le doigt vise un bouton, il ne déplace rien
     geste.moved += Math.abs(e.clientX - geste.x) + Math.abs(e.clientY - geste.y); // distance parcourue
     const dx = (e.clientX - geste.x) / table.vue.zoom; // déplacement en unités du canevas
     const dy = (e.clientY - geste.y) / table.vue.zoom; // idem
     geste.x = e.clientX; // nouvelle référence
     geste.y = e.clientY; // idem
-    if (geste.mode === 'poser') return; // un simple toucher : rien à bouger
     if (geste.mode === 'pin') { // déplace le pin dans l'image
       if (geste.moved < 6 || !geste.pinId) return; // pas encore un vrai glissement (un tap ne doit pas décaler le pin)
       const zone = vuesEl.get(geste.id)?.querySelector<HTMLElement>('.tb-carte-img'); // zone de l'image
@@ -524,12 +555,224 @@ function initGestesObjets(): void {
     if (!geste || e.pointerId !== geste.pointeur) return; // pas notre geste
     const g = geste; // geste terminé
     geste = null; // libre
+    if (appuiLong?.ouvert && appuiLong.pointeur === e.pointerId) return; // le menu radial a pris la main : ni tap ni pin ouvert
+    if (g.mode === 'deplacer' && deplacementArme === g.id) desarmerDeplacement(); // le déplacement choisi est fait
     if (e.type !== 'pointerup' || g.moved >= 6) return; // interrompu ou glissé : rien de plus
-    if (g.mode === 'poser') poserPin(g.id, e.clientX, e.clientY, g.doigt); // tap en mode pin : pose le pin
-    else if (g.mode === 'pin' && g.pinId) selectionnerPin(g.id, g.pinId); // tap sur un pin : ouvre son panneau
+    if (g.mode === 'pin' && g.pinId) selectionnerPin(g.id, g.pinId); // tap sur un pin : ouvre son panneau
   };
   monde.addEventListener('pointerup', fin); // fin
   monde.addEventListener('pointercancel', fin); // interrompu
+}
+
+// ───────────── Menu radial (appui long) ─────────────
+
+// Annule le déplacement choisi dans le menu radial.
+function desarmerDeplacement(): void {
+  if (deplacementArme) vuesEl.get(deplacementArme)?.classList.remove('tb-arme'); // retire le contour
+  deplacementArme = null; // plus rien d'armé
+}
+
+// Choisit de déplacer un objet : le prochain glisser dessus le déplace.
+function armerDeplacement(id: string): void {
+  desarmerDeplacement(); // un seul à la fois
+  deplacementArme = id; // armé
+  vuesEl.get(id)?.classList.add('tb-arme'); // contour pointillé
+  showToast('Glisse l\'objet où tu veux, puis lève le doigt.', 'ok'); // consigne
+}
+
+// Les boutons du menu radial d'un objet (ou d'un pin de carte). (clientX, clientY) : le point pressé.
+function entreesRadial(id: string, pinId: string | undefined, clientX: number, clientY: number): EntreeRadial[] {
+  const o = objet(id); // objet visé
+  if (!o) return []; // disparu
+  if (pinId && o.type === 'carte') { // menu d'un pin
+    const choixCouleur: EntreeRadial[] = PIN_COULEURS.map((c) => ({ libelle: PIN_LIBELLE[c], signe: '', teinte: c, action: () => { pinSel = { carteId: id, pinId }; changerPinOuvert({ couleur: c }); majPanneauPin(true); } })); // une pastille par couleur
+    return [
+      { libelle: 'Modifier', signe: '✎', action: () => selectionnerPin(id, pinId, true) }, // nom et note
+      { libelle: 'Couleur', signe: '◐', sous: choixCouleur }, // couleurs
+      { libelle: 'Supprimer', signe: '✖', danger: true, action: () => { pinSel = { carteId: id, pinId }; supprimerPinOuvert(); } }, // retire
+    ];
+  }
+  const commun: EntreeRadial[] = [
+    { libelle: 'Déplacer', signe: '✥', action: () => armerDeplacement(id) }, // puis glisser
+    { libelle: 'Dupliquer', signe: '⧉', action: dupliquerSelection }, // copie
+    { libelle: 'Devant', signe: '⬆', action: () => { table.objets = mettreDevant(table.objets, id); rendre(); sauver(); } }, // au premier plan
+    { libelle: 'Supprimer', signe: '✖', danger: true, action: supprimerSelection }, // retire
+  ];
+  if (o.type === 'sticky') {
+    const couleurs: EntreeRadial[] = COULEURS.map((c) => ({ libelle: COULEUR_LIBELLE[c], signe: '', teinte: c, couleurNote: true, action: () => colorier(c) })); // une pastille par couleur
+    return [{ libelle: 'Couleur', signe: '◐', sous: couleurs }, ...commun]; // couleur d'abord
+  }
+  if (o.type === 'carte') {
+    const zone = vuesEl.get(id)?.querySelector<HTMLElement>('.tb-carte-img'); // zone de l'image
+    const r = zone?.getBoundingClientRect(); // sa place
+    const surImage = !!r && clientX >= r.left && clientX <= r.right && clientY >= r.top && clientY <= r.bottom; // le doigt est sur l'image
+    const haut: EntreeRadial[] = [];
+    if (surImage) haut.push({ libelle: 'Pin ici', signe: '📍', action: () => poserPin(id, clientX, clientY, true) }); // pin à l'endroit pressé
+    haut.push({ libelle: 'Grille', signe: '⬡', action: () => ouvrirGrille(id) }); // échelle et hexagones
+    haut.push({ libelle: 'Renommer', signe: '✎', action: renommerSelection }); // nom
+    return [...haut, ...commun]; // puis les actions communes
+  }
+  return commun.filter((e) => e.libelle !== 'Dupliquer'); // objet inconnu : on ne sait pas le copier proprement
+}
+
+// Ouvre le menu radial d'un objet autour du point (clientX, clientY).
+function ouvrirMenuObjet(id: string, pinId: string | undefined, clientX: number, clientY: number, pointeur?: number): void {
+  if (!objet(id)) return; // disparu
+  choisir(id, false); // l'objet est sélectionné (les actions du menu s'y appliquent)
+  const entrees = entreesRadial(id, pinId, clientX, clientY); // boutons
+  if (entrees.length) ouvrirRadial(byId('tb-surface'), clientX, clientY, entrees, pointeur); // ouvre
+}
+
+// Appui long (doigt ou souris maintenu 0,45 s sans bouger) ou clic droit sur un objet : menu radial.
+function initAppuiLong(lacher: (pointeur: number) => void): void {
+  const surface = byId('tb-surface'); // surface
+  const annuler = (): void => { if (appuiLong) window.clearTimeout(appuiLong.minuteur); }; // arrête l'attente
+  surface.addEventListener('pointerdown', (e) => {
+    if (appuiLong && !appuiLong.ouvert) { annuler(); appuiLong = null; } // un deuxième doigt : ce n'est plus un appui long
+    const cible = e.target as HTMLElement; // élément touché
+    if (deplacementArme && !cible.closest(`[data-id="${deplacementArme}"]`)) desarmerDeplacement(); // toucher ailleurs annule le déplacement choisi
+    if (!e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) return; // un seul doigt, clic gauche
+    if (cible.closest('.tb-radial, .tb-selection, .tb-pin-panneau, .tb-grille-panneau, .tb-outils, .tb-coin, textarea')) return; // pas sur l'interface, le coin ni la saisie
+    const objetEl = cible.closest<HTMLElement>('.tb-objet'); // objet touché
+    const id = objetEl?.dataset.id; // son identifiant
+    if (!id || deplacementArme === id) return; // pas un objet (ou déjà armé pour glisser)
+    const pinId = cible.closest<HTMLElement>('.tb-pin')?.dataset.pin; // pin touché
+    const dep = { pointeur: e.pointerId, x: e.clientX, y: e.clientY, id, pinId, ouvert: false, bouge: false, minuteur: 0 }; // appui en cours
+    dep.minuteur = window.setTimeout(() => { // l'attente est finie : le doigt n'a pas bougé
+      if (appuiLong !== dep || dep.bouge) return; // annulé entre-temps
+      dep.ouvert = true; // le menu prend la main
+      lacher(dep.pointeur); // le fond ne suit plus ce doigt
+      navigator.vibrate?.(15); // petit retour tactile (si l'appareil en a un)
+      ouvrirMenuObjet(dep.id, dep.pinId, dep.x, dep.y, dep.pointeur); // ouvre
+    }, DELAI_APPUI_LONG);
+    appuiLong = dep; // retenu
+  }, true);
+  surface.addEventListener('pointermove', (e) => {
+    const a = appuiLong; // appui en cours
+    if (!a || a.ouvert || a.bouge || e.pointerId !== a.pointeur) return; // rien à surveiller
+    if (aBouge(e.clientX - a.x, e.clientY - a.y)) { a.bouge = true; annuler(); } // le doigt glisse : c'est un geste, pas un appui long
+  });
+  const fin = (e: PointerEvent): void => {
+    if (!appuiLong || e.pointerId !== appuiLong.pointeur) return; // pas le doigt suivi
+    annuler(); // plus d'attente
+    appuiLong = null; // terminé (le menu, lui, reste ouvert pour un toucher)
+  };
+  surface.addEventListener('pointerup', fin); // doigt levé
+  surface.addEventListener('pointercancel', fin); // geste interrompu
+  window.addEventListener('pointerup', fin); // levé hors de la surface
+  surface.addEventListener('contextmenu', (e) => { // clic droit à la souris : même menu
+    const cible = e.target as HTMLElement; // élément touché
+    if (cible.closest('textarea, input, .tb-radial')) return; // la saisie garde son menu du navigateur
+    const objetEl = cible.closest<HTMLElement>('.tb-objet'); // objet touché
+    e.preventDefault(); // pas le menu du navigateur sur la table
+    if (!objetEl?.dataset.id) return; // fond : rien
+    ouvrirMenuObjet(objetEl.dataset.id, cible.closest<HTMLElement>('.tb-pin')?.dataset.pin, e.clientX, e.clientY); // ouvre
+  });
+}
+
+// ───────────── Barre d'outils : le pin à glisser ─────────────
+
+// La carte sous un point de l'écran (identifiant), ou null.
+function carteSous(x: number, y: number): string | null {
+  const zone = document.elementsFromPoint(x, y).find((n) => n.classList.contains('tb-carte-img')); // image de carte la plus haute
+  return zone?.closest<HTMLElement>('.tb-objet')?.dataset.id ?? null; // sa carte
+}
+
+// Un petit pin dans la barre : on le saisit, on le glisse sur une carte, on le lâche là où il doit être.
+function initOutils(): void {
+  const outil = byId('tb-outil-pin'); // le pin de la barre
+  byId('tb-outil-tete').dataset.couleur = derniereCouleurPin; // couleur actuelle
+  outil.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return; // clic gauche seulement
+    e.preventDefault(); // pas de sélection
+    e.stopPropagation(); // la table ne bouge pas
+    outil.setPointerCapture(e.pointerId); // suit le doigt partout
+    const decalage = e.pointerType === 'mouse' ? 0 : -40; // au doigt, la pointe est un peu au-dessus pour rester visible
+    const fantome = el('div', 'tb-pin tb-pin-fantome'); // pin qui suit le doigt
+    fantome.dataset.couleur = derniereCouleurPin; // couleur
+    fantome.append(el('div', 'tb-pin-tete')); // tête
+    document.body.append(fantome); // au-dessus de tout
+    let cible: string | null = null; // carte survolée
+    let parcouru = 0; // distance parcourue (distingue un simple tap)
+    const x0 = e.clientX; const y0 = e.clientY; // départ
+    const suivre = (ev: PointerEvent): void => {
+      fantome.style.left = `${ev.clientX}px`; // la pointe est sous le curseur
+      fantome.style.top = `${ev.clientY + decalage}px`; // idem
+      parcouru = Math.max(parcouru, Math.hypot(ev.clientX - x0, ev.clientY - y0)); // distance max
+      const c = carteSous(ev.clientX, ev.clientY + decalage); // carte sous la pointe
+      if (c !== cible) { if (cible) vuesEl.get(cible)?.classList.remove('tb-cible'); cible = c; if (c) vuesEl.get(c)?.classList.add('tb-cible'); } // surbrillance de la carte visée
+    };
+    suivre(e); // première place
+    const fini = (ev: PointerEvent): void => {
+      if (ev.pointerId !== e.pointerId) return; // pas notre doigt
+      outil.removeEventListener('pointermove', suivre); // retire
+      outil.removeEventListener('pointerup', fini); // retire
+      outil.removeEventListener('pointercancel', fini); // retire
+      fantome.remove(); // le fantôme disparaît
+      if (cible) vuesEl.get(cible)?.classList.remove('tb-cible'); // plus de surbrillance
+      if (ev.type !== 'pointerup') return; // interrompu : rien n'est posé
+      if (cible) { choisir(cible, false); poserPin(cible, ev.clientX, ev.clientY + decalage, e.pointerType !== 'mouse'); } // pin posé là
+      else if (parcouru > 12) showToast('Lâche le pin sur une carte.', 'error'); // lâché dans le vide
+      else showToast('Glisse le pin sur une carte pour le poser.', 'ok'); // simple tap : explique
+    };
+    outil.addEventListener('pointermove', suivre); // suit
+    outil.addEventListener('pointerup', fini); // lâché
+    outil.addEventListener('pointercancel', fini); // interrompu
+  });
+}
+
+// ───────────── Grille d'hexagones et échelle ─────────────
+
+// Ferme le panneau de la grille.
+function fermerGrille(): void {
+  grilleOuverte = null; // plus de panneau
+  byId('tb-grille-panneau').hidden = true; // caché
+}
+
+// Ouvre le panneau de la grille d'une carte (allume la grille si elle n'a jamais été réglée).
+function ouvrirGrille(carteId: string): void {
+  const c = carteDe(table.objets, carteId); // carte
+  if (!c) return; // inconnue
+  selectionnerPin(null, null); // un seul panneau à la fois
+  if (!c.grille) { table.objets = reglerGrille(table.objets, carteId, grilleDefaut()); redessinerGrille(carteId); sauver(); } // première fois : grille de départ allumée
+  grilleOuverte = carteId; // ouverte
+  byId('tb-grille-panneau').hidden = false; // visible
+  majPanneauGrille(); // valeurs
+}
+
+// Recopie la grille de la carte ouverte dans les champs du panneau.
+function majPanneauGrille(): void {
+  const c = grilleOuverte ? carteDe(table.objets, grilleOuverte) : undefined; // carte
+  const g = c?.grille; // sa grille
+  if (!c || !g) { fermerGrille(); return; } // plus de carte
+  byId<HTMLInputElement>('tb-grille-actif').checked = g.actif; // case
+  byId<HTMLSelectElement>('tb-grille-orient').value = g.orientation; // orientation
+  byId<HTMLInputElement>('tb-grille-km').value = String(g.km); // kilomètres
+  byId<HTMLInputElement>('tb-grille-taille').value = String(Math.round(g.taille * 1000)); // taille en millièmes de la largeur
+  byId<HTMLInputElement>('tb-grille-dx').value = String(Math.round(g.dx * 100)); // décalage
+  byId<HTMLInputElement>('tb-grille-dy').value = String(Math.round(g.dy * 100)); // décalage
+  const km = largeurKm(g); // largeur de la carte
+  byId('tb-grille-info').textContent = `${echelleTexte(g)} · la carte fait environ ${Number(km.toPrecision(3))} km de large.`; // résumé
+}
+
+// Branche le panneau de la grille.
+function initGrille(): void {
+  const changer = (ch: Partial<NonNullable<Carte['grille']>>): void => {
+    if (!grilleOuverte) return; // rien d'ouvert
+    table.objets = reglerGrille(table.objets, grilleOuverte, ch); // applique
+    redessinerGrille(grilleOuverte); // dessine
+    const info = carteDe(table.objets, grilleOuverte)?.grille; // grille à jour
+    if (info) byId('tb-grille-info').textContent = `${echelleTexte(info)} · la carte fait environ ${Number((largeurKm(info)).toPrecision(3))} km de large.`; // résumé (sans toucher aux champs en cours de frappe)
+    sauver(); // enregistre
+  };
+  byId<HTMLInputElement>('tb-grille-actif').addEventListener('change', (e) => changer({ actif: (e.target as HTMLInputElement).checked })); // allumer / éteindre
+  byId<HTMLSelectElement>('tb-grille-orient').addEventListener('change', (e) => changer({ orientation: (e.target as HTMLSelectElement).value === 'sommet' ? 'sommet' : 'plat' })); // orientation
+  byId<HTMLInputElement>('tb-grille-km').addEventListener('input', (e) => { const v = Number((e.target as HTMLInputElement).value.replace(',', '.')); if (Number.isFinite(v) && v > 0) changer({ km: v }); }); // échelle
+  byId<HTMLInputElement>('tb-grille-taille').addEventListener('input', (e) => changer({ taille: Math.min(TAILLE_GRILLE_MAX, Math.max(TAILLE_GRILLE_MIN, Number((e.target as HTMLInputElement).value) / 1000)) })); // taille
+  byId<HTMLInputElement>('tb-grille-dx').addEventListener('input', (e) => changer({ dx: Number((e.target as HTMLInputElement).value) / 100 })); // décalage
+  byId<HTMLInputElement>('tb-grille-dy').addEventListener('input', (e) => changer({ dy: Number((e.target as HTMLInputElement).value) / 100 })); // décalage
+  byId('tb-grille-fermer').addEventListener('click', fermerGrille); // OK
+  byId('tb-grille-ouvrir').addEventListener('click', () => { if (selection) ouvrirGrille(selection); }); // bouton « Grille » de la barre de sélection
 }
 
 // Images : choix de fichiers, glisser-déposer sur la table, collage (Ctrl + V).
@@ -566,6 +809,7 @@ function remplirListe(): void {
   const s = byId<HTMLSelectElement>('tb-liste'); // liste
   s.replaceChildren(...tables.map((t) => { const o = el('option', undefined, t.nom || 'Sans nom'); o.value = t.id; return o; })); // une option par table
   s.value = table.id; // table ouverte
+  byId<HTMLSelectElement>('tb-fond').value = fondDe(table.fond).id; // fond de la table
 }
 
 // Ouvre une table.
@@ -701,7 +945,6 @@ export function initTable(): void {
   byId<HTMLTextAreaElement>('tb-pin-note').addEventListener('input', (e) => changerPinOuvert({ note: (e.target as HTMLTextAreaElement).value })); // note
   byId('tb-pin-supprimer').addEventListener('click', supprimerPinOuvert); // supprime le pin
   byId('tb-pin-fermer').addEventListener('click', () => selectionnerPin(null, null)); // ferme le panneau
-  byId('tb-pin-poser').addEventListener('click', basculerModePin); // mode « poser un pin »
   byId('tb-carte-nom').addEventListener('click', renommerSelection); // renommer la carte
 
   byId('tb-ajouter').addEventListener('click', ajouterNote); // + Note
@@ -710,6 +953,9 @@ export function initTable(): void {
   byId('tb-tout').addEventListener('click', () => { const { w, h } = taille(); table.vue = toutVoir(table.objets, w, h); appliquerVue(); sauver(); }); // tout voir
   byId('tb-zoom').addEventListener('click', () => { const { w, h } = taille(); const c = versCanevas(table.vue, w / 2, h / 2); table.vue = centrerSur(c.x, c.y, 1, w, h); appliquerVue(); sauver(); }); // retour à 100 %
   byId<HTMLSelectElement>('tb-liste').addEventListener('change', (e) => ouvrir((e.target as HTMLSelectElement).value)); // change de table
+  const choixFond = byId<HTMLSelectElement>('tb-fond'); // liste des fonds
+  choixFond.replaceChildren(...FONDS.map((f) => { const o = el('option', undefined, f.nom); o.value = f.id; return o; })); // une option par fond
+  choixFond.addEventListener('change', () => { table.fond = choixFond.value; appliquerVue(); sauver(); }); // change le fond
   byId('tb-nouvelle').addEventListener('click', nouvelleTable); // nouvelle table
   byId('tb-renommer').addEventListener('click', renommer); // renommer
   byId('tb-dupliquer-table').addEventListener('click', dupliquer); // dupliquer la table
@@ -723,7 +969,10 @@ export function initTable(): void {
   menuTables?.addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('.tb-tables-menu button')) menuTables.open = false; }); // se referme après un choix
   byId('tb-surface').addEventListener('pointerdown', () => { if (menuTables) menuTables.open = false; }); // et quand on touche la table
 
-  initGestesFond(); // gestes sur le fond
+  const lacher = initGestesFond(); // gestes sur le fond
+  initAppuiLong(lacher); // appui long : menu radial
+  initOutils(); // barre d'outils : pin à glisser
+  initGrille(); // panneau de la grille
   initGestesObjets(); // gestes sur les objets
   initImages(); // images : fichier, glisser-déposer, collage
 
@@ -734,7 +983,7 @@ export function initTable(): void {
     if (e.key === 'Escape' && dansTexte && (e.target as HTMLElement).tagName === 'TEXTAREA') { (e.target as HTMLElement).blur(); return; } // Échap quitte la saisie
     if (dansTexte) return; // pas de raccourci pendant la saisie
     if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); if (pinSel) supprimerPinOuvert(); else supprimerSelection(); } // supprime le pin ouvert, sinon l'objet
-    else if (e.key === 'Escape') { if (pinSel) selectionnerPin(null, null); else if (modePin) basculerModePin(); else choisir(null); } // Échap : ferme le pin, puis le mode pin, puis désélectionne
+    else if (e.key === 'Escape') { if (radialOuvert()) fermerRadial(); else if (deplacementArme) desarmerDeplacement(); else if (grilleOuverte) fermerGrille(); else if (pinSel) selectionnerPin(null, null); else choisir(null); } // Échap : ferme le menu, le déplacement, la grille, le pin, puis désélectionne
   });
 
   // Une fenêtre redimensionnée ou un écran qui s'affiche : on remet la vue au propre.

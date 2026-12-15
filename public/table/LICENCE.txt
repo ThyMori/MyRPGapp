@@ -1,0 +1,5 @@
+Textures du fond de la table de jeu : source ambientCG.com, licence CC0 1.0 (domaine public, aucune obligation de crédit).
+- bois.jpg      : Wood 094 (https://ambientcg.com/a/Wood094)
+- marbre.jpg    : Marble 021 (https://ambientcg.com/a/Marble021)
+- tapis-vert.jpg et tapis-bleu.jpg : Fabric 034 (https://ambientcg.com/a/Fabric034), recolorié en vert et en bleu.
+Réduites à 512 x 512 px, JPEG.

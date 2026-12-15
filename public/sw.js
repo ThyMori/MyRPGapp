@@ -1,11 +1,11 @@
 // Service worker : permet à l'app de démarrer sans réseau.
 // Stratégie « réseau d'abord » : on prend toujours la dernière version en ligne, et le cache ne sert qu'en secours.
 // La ligne VERSION est mise à jour par scripts/bump-version.mjs (ne pas la modifier à la main).
-const VERSION = '0.48.0';
+const VERSION = '0.49.0';
 // Nom du cache : change à chaque version, ce qui supprime automatiquement les anciens.
 const CACHE = 'myrpgapp-' + VERSION;
 // Fichiers au nom fixe à garder dès l'installation. Les fichiers au nom variable (assets/…) sont mis en cache au fil de l'eau.
-const COQUILLE = ['/', '/index.html', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/globe/terre-2048.jpg'];
+const COQUILLE = ['/', '/index.html', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/globe/terre-2048.jpg', '/table/bois.jpg', '/table/marbre.jpg', '/table/tapis-vert.jpg', '/table/tapis-bleu.jpg'];
 
 // À l'installation : on remplit le cache avec la coquille de l'app.
 self.addEventListener('install', (event) => {
