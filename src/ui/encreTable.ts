@@ -123,6 +123,7 @@ export function toutEffacer(id: string): void {
 // Met à jour la barre d'outils (boutons enfoncés, visibilité).
 function majBarre(): void {
   byId('tb-encre-barre').hidden = !etat.actif; // visible quand l'encre est allumée
+  if (!etat.actif) byId('tb-surface').style.setProperty('--tb-bas', '0px'); // plus rien à éviter
   byId('tb-outil-encre').setAttribute('aria-pressed', String(etat.actif)); // bouton de la barre
   byId('tb-surface').classList.toggle('tb-encre-actif', etat.actif); // curseur en croix
   byId<HTMLInputElement>('tb-encre-stylet').checked = etat.styletCartes; // case à jour
@@ -309,5 +310,9 @@ export function initEncre(contexte: ContexteEncre): void {
   sc.checked = etat.styletCartes; // état enregistré
   sc.addEventListener('change', () => reglerStyletCartes(sc.checked)); // règle
   majBarre(); // état de départ
+  // La barre de sélection se pose au-dessus de la barre d'encre (jamais dessous) : on lui donne la hauteur de la barre d'encre.
+  const barre = byId('tb-encre-barre'); // barre d'encre
+  const surf = byId('tb-surface'); // surface
+  new ResizeObserver(() => surf.style.setProperty('--tb-bas', barre.hidden ? '0px' : `${barre.offsetHeight + 8}px`)).observe(barre); // suit la taille (retour à la ligne, ouverture, fermeture)
   brancherEcriture(); // le stylet
 }
