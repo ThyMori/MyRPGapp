@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.57.0 — 2026-12-15
+- Table de jeu : le stylet écrit directement sur les cartes (réglage pour le désactiver)
+
 ## 0.56.0 — 2026-12-15
 - La boîte de choses : le menu de gauche devient un classeur (fiches, carnets, oracles en sous-menus à ouvrir en gros plan ou à glisser sur la table ; PNJ photocopiés)
 

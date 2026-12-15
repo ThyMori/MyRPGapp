@@ -30,7 +30,7 @@ import { carnetOuvrir, carnetsListe } from './lonelog'; // carnets
 import { oracleOuvrir, oraclesListe } from './oracles'; // oracles
 import { actualiserPieces, creerPiece, entreeCarnet, entreeOracle, pieceDeja, type EntreePiece } from '../table/pieces'; // pages du classeur posées sur la table
 import { showToast } from '../ui/toast'; // messages
-import { annulerEncre, choisirCouleur, choisirOutil, couleurEncre, fabriquerEncre, initEncre, oublierHistorique, redessinerEncre, toutEffacer } from '../ui/encreTable'; // encre (stylet)
+import { annulerEncre, choisirCouleur, choisirOutil, couleurEncre, fabriquerEncre, reglerStyletCartes, styletSurCartes, initEncre, oublierHistorique, redessinerEncre, toutEffacer } from '../ui/encreTable'; // encre (stylet)
 import { creerEcriture, traitsDe } from '../table/encre'; // encre : logique
 
 let tables: TableJeu[] = []; // toutes les tables
@@ -762,6 +762,7 @@ function entreesRadial(id: string, pinId: string | undefined, clientX: number, c
       { libelle: 'Surligneur', signe: '🖍', action: () => choisirOutil('surligneur') }, // surligner
       { libelle: 'Gomme', signe: '⌫', action: () => choisirOutil('gomme') }, // effacer des traits
       { libelle: 'Couleur', signe: '◐', sous: ENCRES.map((c): EntreeRadial => ({ libelle: c[0].toUpperCase() + c.slice(1), signe: c === couleurEncre() ? '✓' : '', teinte: c, encre: true, action: () => choisirCouleur(c) })) }, // couleurs d'encre
+      { libelle: styletSurCartes() ? 'Stylet : écrit' : 'Stylet : déplace', signe: '✍', action: () => { reglerStyletCartes(!styletSurCartes()); showToast(styletSurCartes() ? 'Le stylet écrit sur les cartes.' : 'Le stylet déplace les cartes comme un doigt.', 'ok'); } }, // réglage du stylet sur les cartes
       { libelle: 'Annuler', signe: '↶', action: annulerEncre }, // dernier trait
       { libelle: 'Tout effacer', signe: '✖', danger: true, action: () => { if (traitsDe(objet(id)).length && window.confirm('Effacer toute l\'encre de cet objet ? (tu pourras annuler)')) toutEffacer(id); } }, // vide
     ],

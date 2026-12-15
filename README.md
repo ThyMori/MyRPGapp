@@ -58,6 +58,7 @@ Fixe l'adresse AVANT d'installer l'app sur des téléphones.
 | 0.49.0 | **Table de jeu : menu radial, échelle et hexagones, pin à glisser, fonds** (voir « Table de jeu » plus bas) |
 | 0.51.0 | **Table de jeu : fiches de personnage à glisser sur la table** (panneau de gauche ; voir « Table de jeu » plus bas) |
 | 0.53.0 | Table de jeu : les fiches de personnage sont en sous-menu du menu de gauche (plus de panneau dans la table) |
+| 0.57.0 | Table de jeu : le stylet écrit directement sur toute carte, sans bouton à allumer (réglage « Stylet sur les cartes » pour le désactiver) |
 | 0.56.0 | **La boîte de choses** : le menu de gauche devient un classeur (fiches, carnets, oracles en sous-menus à ouvrir ou à glisser sur la table ; PNJ photocopiés « Nom #1 »)|
 | 0.55.0 | **Table de jeu : notes manuscrites au stylet** (feuille d'écriture, encre sur les cartes, stylo, surligneur, gomme, annuler ; voir « Table de jeu » plus bas) |
 | 0.54.0 | **Thèmes de dés et sons** (10 thèmes : matière, couleurs, sonorité ; volume réglable ; voir « Table de jeu » plus bas) |
@@ -245,7 +246,7 @@ Quatrième écran du menu Lonelog (`Lonelog` → `Table de jeu`) : un **canevas 
 
 Objet **Écriture** (`type: 'ecriture'`, bouton « + Écriture ») : une feuille lignée où l'on écrit à l'encre vectorielle. L'encre peut aussi être écrite **directement sur une carte** (`Carte.encre`).
 
-- **Qui écrit** : le **stylet** (`pointerType: 'pen'`) écrit sur une feuille sans réglage, et sur une carte quand l'encre est allumée (bouton ✒ ou menu radial → Encre) ; la **souris** écrit seulement quand l'encre est allumée ; le **doigt** n'écrit jamais (déplacer / zoomer / menu radial intacts). Pendant un trait, les autres pointeurs sont ignorés (paume posée). Le bout « gomme » du stylet efface.
+- **Qui écrit** : le **stylet** (`pointerType: 'pen'`) écrit sur une feuille et sur toute carte (image ou PDF) sans rien allumer (0.57.0 ; réglage « Stylet sur les cartes » dans la barre d'encre ou le menu radial → Encre : décoché, le stylet déplace la carte comme un doigt ; pas sur un pin, qui reste déplaçable) ; la **souris** écrit seulement quand l'encre est allumée ; le **doigt** n'écrit jamais (déplacer / zoomer / menu radial intacts). Pendant un trait, les autres pointeurs sont ignorés (paume posée). Le bout « gomme » du stylet efface.
 - **Outils** : stylo (épaisseur selon la pression moyenne du trait), surligneur (large, translucide), gomme (efface les traits touchés), 5 couleurs (`--encre-*` dans `tokens.css`), 3 épaisseurs, Annuler (60 actions, aussi Ctrl+Z), Tout effacer (annulable). Barre en bas de la table et sous-menu « Encre » du menu radial.
 - **Données** : `Trait = { o, c, l, k, p: [x, y, …] }`, points allégés (Douglas-Peucker) et arrondis au dixième, lissés au dessin (courbes de Bézier). Unités : pixels de la feuille ; sur une carte, millièmes de sa largeur (l'encre suit le déplacement, le zoom et le redimensionnement). Plafonds : 3 000 traits, 1 500 points par trait, 60 000 points par objet. Pas de pression par point (une valeur par trait, pour rester léger).
 - **Fichier** : l'encre est dans l'export / import de la table (format passé à la version 3 : une app plus ancienne refuse le fichier plutôt que de perdre l'encre).
