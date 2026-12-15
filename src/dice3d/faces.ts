@@ -1,5 +1,5 @@
 // Faces des dés : direction de chaque face, sens de lecture du texte, valeur écrite dessus.
-import { DodecahedronGeometry, Vector3 } from 'three'; // géométrie du d12 et vecteurs 3D
+import { DodecahedronGeometry, IcosahedronGeometry, OctahedronGeometry, TetrahedronGeometry, Vector3, type BufferGeometry } from 'three'; // géométries des dés et vecteurs 3D
 import type { FeatFace } from '../rules/tor'; // faces possibles du dé du Destin
 
 // Description d'une face.
@@ -12,9 +12,8 @@ export interface FaceInfo {
 // Clé d'arrondi pour reconnaître deux sommets identiques malgré les imprécisions de calcul.
 const cle = (v: Vector3) => `${v.x.toFixed(4)}|${v.y.toFixed(4)}|${v.z.toFixed(4)}`;
 
-// Les 12 faces d'un dodécaèdre de rayon 1. Chaque face pentagonale est faite de 3 triangles : on les regroupe par direction.
-export function dodecaFaces(): FaceInfo[] {
-  const g = new DodecahedronGeometry(1, 0); // dodécaèdre de rayon 1
+// Les faces d'un solide régulier de rayon 1 (centre à l'origine). Une face à plusieurs triangles (pentagone du d12) est regroupée par direction.
+function facesDe(g: BufferGeometry): FaceInfo[] {
   const pos = g.getAttribute('position'); // sommets
   const index = g.getIndex(); // liste d'indices (peut être absente)
   const nbSommets = index ? index.count : pos.count; // nombre de sommets à parcourir
@@ -43,7 +42,63 @@ export function dodecaFaces(): FaceInfo[] {
   // Tri stable : de haut en bas, puis gauche-droite, pour que le même numéro tombe toujours sur la même face.
   faces.sort((p, q) => q.normal.y - p.normal.y || q.normal.x - p.normal.x || q.normal.z - p.normal.z);
   g.dispose(); // libère la géométrie temporaire
-  return faces; // 12 faces
+  return faces; // les faces triées
+}
+
+// Les 12 faces d'un dodécaèdre de rayon 1.
+export function dodecaFaces(): FaceInfo[] {
+  return facesDe(new DodecahedronGeometry(1, 0)); // d12
+}
+
+// Les 20 faces d'un icosaèdre de rayon 1 (d20).
+export function icosaFaces(): FaceInfo[] {
+  return facesDe(new IcosahedronGeometry(1, 0)); // d20
+}
+
+// Les 8 faces d'un octaèdre de rayon 1 (d8).
+export function octaFaces(): FaceInfo[] {
+  return facesDe(new OctahedronGeometry(1, 0)); // d8
+}
+
+// Les 4 faces d'un tétraèdre de rayon 1 (d4).
+export function tetraFaces(): FaceInfo[] {
+  return facesDe(new TetrahedronGeometry(1, 0)); // d4
+}
+
+// Les 4 sommets d'un tétraèdre de rayon 1, numérotés de 1 à 4 : sur un d4, le résultat est le numéro du sommet qui pointe vers le haut.
+export function tetraSommets(): { dir: Vector3; n: number }[] {
+  const g = new TetrahedronGeometry(1, 0); // tétraèdre
+  const pos = g.getAttribute('position'); // sommets (répétés par triangle)
+  const uniques = new Map<string, Vector3>(); // sommets distincts
+  for (let i = 0; i < pos.count; i++) { const v = new Vector3().fromBufferAttribute(pos, i); uniques.set(cle(v), v); } // dédoublonne
+  g.dispose(); // libère
+  return [...uniques.values()].map((v, i) => ({ dir: v.normalize(), n: i + 1 })); // numéros 1 à 4
+}
+
+// Pour chaque face d'un d4 : ses 3 coins, avec le numéro du sommet et sa place dans le plan de la face (x à droite du texte, y vers le haut du texte, en unités du solide).
+export function tetraCoins(faces: FaceInfo[]): { x: number; y: number; n: number }[][] {
+  const sommets = tetraSommets(); // sommets numérotés
+  return faces.map((f) => {
+    const droite = new Vector3().crossVectors(f.up, f.normal).normalize(); // axe droit du texte
+    return sommets
+      .filter((s) => s.dir.dot(f.normal) > -0.5) // les 3 sommets de la face (le 4e est opposé à la face)
+      .map((s) => { const d = s.dir.clone().sub(f.center); return { x: d.dot(droite), y: d.dot(f.up), n: s.n }; }); // position dans le plan de la face
+  });
+}
+
+// Valeurs 1..n des faces d'un dé dont les faces vont par paires opposées (d6, d8, d20) : deux faces opposées font toujours n + 1.
+export function valeursOpposees(faces: FaceInfo[]): number[] {
+  const n = faces.length; // nombre de faces
+  const valeurs: number[] = new Array(n).fill(0); // valeur de chaque face
+  let v = 1; // prochaine valeur de la première moitié
+  for (let i = 0; i < n; i++) {
+    if (valeurs[i] > 0) continue; // déjà attribuée
+    const j = faces.findIndex((f, k) => k !== i && f.normal.dot(faces[i].normal) < -0.999); // face opposée
+    valeurs[i] = v; // une valeur
+    valeurs[j] = n + 1 - v; // son complément
+    v++;
+  }
+  return valeurs;
 }
 
 // Les 6 faces d'un cube de côté 1. L'ordre définit la valeur : voir CUBE_VALUES.

@@ -17,6 +17,8 @@ import { openDialog } from '../ui/dialogs'; // fenêtres
 import { creerNote, deplacer, dupliquerObjet, ecrire, mettreDevant, ordreDeDessin, recolorer, redimensionner, retirer } from '../table/objets'; // objets
 import { exporterTable, importerTable, nomDeFichier } from '../table/fichier'; // fichier
 import { ajouterTable, dupliquerTable, renommerTable, supprimerTable } from '../table/tables'; // liste des tables
+import { initOutilDes } from '../ui/outilDes'; // dés de la barre d'outils
+import { initLanceurDes } from '../ui/lanceurDes'; // choix des dés
 import { borner, centrerSur, deplacer as glisser, facteurMolette, pasDeGrille, pincer, toutVoir, versCanevas, zoomerAutour, type Pt } from '../table/vue'; // vue
 import { FONDS, fondDe, tailleFond } from '../table/fond'; // fonds de la table
 import { byId } from '../ui/dom'; // éléments
@@ -1163,6 +1165,8 @@ export function initTable(): void {
   const lacher = initGestesFond(); // gestes sur le fond
   initAppuiLong(lacher); // appui long : menu radial
   initOutils(); // barre d'outils : pin à glisser
+  initOutilDes(); // barre d'outils : dés à glisser
+  initLanceurDes(); // fenêtre « Quels dés lancer ? »
   initGrille(); // panneau de la grille
   initGestesObjets(); // gestes sur les objets
   initImages(); // images : fichier, glisser-déposer, collage
