@@ -41,6 +41,22 @@ export interface Pin {
   couleur: CouleurPin; // couleur de la tête
 }
 
+// Orientation de la grille d'hexagones : « plat » = côté plat en haut (un hexagone au nord, un au sud, quatre en diagonale),
+// « sommet » = sommet en haut (un hexagone à l'est, un à l'ouest, quatre en diagonale).
+export const ORIENTATIONS = ['plat', 'sommet'] as const;
+export type Orientation = (typeof ORIENTATIONS)[number]; // l'une des deux
+
+// Grille d'hexagones posée sur une carte, avec son échelle. Tout est RELATIF à la largeur de la carte : la grille suit quand on
+// déplace ou redimensionne la carte.
+export interface Grille {
+  actif: boolean; // vrai : la grille est dessinée
+  orientation: Orientation; // plat ou sommet
+  taille: number; // distance entre les centres de deux hexagones voisins, en fraction de la largeur de la carte
+  km: number; // la même distance en kilomètres : « 1 hexagone = km km »
+  dx: number; // décalage horizontal de la grille, de 0 à 1 (fraction de sa période)
+  dy: number; // décalage vertical, de 0 à 1
+}
+
 // Une carte : une image posée sur la table, avec ses pins. L'image elle-même n'est PAS dans la table (trop lourde pour le
 // stockage local) : elle est gardée à part (IndexedDB, voir src/state/images.ts) et retrouvée par son identifiant.
 export interface Carte extends ObjetBase {
@@ -49,6 +65,7 @@ export interface Carte extends ObjetBase {
   nom: string; // nom de la carte (« Lannion », « Donjon niveau 2 »…)
   ratio: number; // largeur / hauteur de l'image : la carte garde ses proportions
   pins: Pin[]; // pins posés
+  grille?: Grille; // grille d'hexagones et échelle (absente = jamais réglée)
 }
 
 // Un objet d'un type inconnu de cette version : conservé tel quel pour ne rien perdre.
@@ -75,6 +92,7 @@ export interface Vue {
 export interface TableJeu {
   id: string; // identifiant
   nom: string; // nom donné par le joueur
+  fond?: string; // fond de la table (identifiant de src/table/fond.ts ; absent = sans texture)
   vue: Vue; // dernière vue (on retrouve la table comme on l'a laissée)
   objets: ObjetTable[]; // objets posés
   creeLe: number; // date de création (ms)

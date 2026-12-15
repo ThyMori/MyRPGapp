@@ -338,6 +338,7 @@
                 <summary class="btn">Tables</summary>
                 <div class="tb-tables-menu">
                   <button class="btn" type="button" id="tb-nouvelle">Nouvelle table</button>
+                  <label class="tb-champ">Fond <select id="tb-fond" aria-label="Fond de la table"></select></label>
                   <button class="btn" type="button" id="tb-renommer">Renommer</button>
                   <button class="btn" type="button" id="tb-dupliquer-table">Dupliquer</button>
                   <button class="btn" type="button" id="tb-exporter">Exporter (fichier)</button>
@@ -352,10 +353,30 @@
               <p class="tb-vide" id="tb-vide" hidden>Table vide. Touche « + Note » pour poser un premier papier ou « + Carte » pour une image (tu peux aussi la glisser-déposer ou la coller), puis glisse le fond pour te déplacer, pince ou utilise la molette pour zoomer.</p>
               <div class="tb-selection" id="tb-selection" hidden>
                 <span class="tb-couleurs" id="tb-couleurs"></span>
-                <button class="btn btn-primary" type="button" id="tb-pin-poser" aria-pressed="false" hidden>Poser un pin</button>
+                <button class="btn" type="button" id="tb-grille-ouvrir" hidden title="Échelle de la carte et grille d'hexagones">Grille</button>
                 <button class="btn" type="button" id="tb-carte-nom" hidden>Renommer</button>
                 <button class="btn" type="button" id="tb-dupliquer">Dupliquer</button>
                 <button class="btn" type="button" id="tb-supprimer">Supprimer</button>
+              </div>
+              <div class="tb-outils" id="tb-outils">
+                <button class="tb-outil" type="button" id="tb-outil-pin" aria-label="Pin : glisse-le sur une carte pour le poser" title="Pin : glisse-le sur une carte pour le poser">
+                  <span class="tb-outil-tete" id="tb-outil-tete" data-couleur="rouge"></span>
+                </button>
+              </div>
+              <div class="tb-grille-panneau" id="tb-grille-panneau" hidden>
+                <label class="tb-champ"><input type="checkbox" id="tb-grille-actif" /> Grille d'hexagones</label>
+                <label class="tb-champ">Orientation
+                  <select id="tb-grille-orient" aria-label="Orientation des hexagones">
+                    <option value="plat">Côté plat en haut (nord / sud) — conseillé</option>
+                    <option value="sommet">Sommet en haut (est / ouest)</option>
+                  </select>
+                </label>
+                <label class="tb-champ">1 hexagone = <input type="text" inputmode="decimal" id="tb-grille-km" size="6" autocomplete="off" aria-label="Kilomètres d'un hexagone" /> km</label>
+                <label class="tb-champ">Taille <input type="range" id="tb-grille-taille" min="25" max="500" step="1" /></label>
+                <label class="tb-champ">Décalage → <input type="range" id="tb-grille-dx" min="0" max="100" step="1" /></label>
+                <label class="tb-champ">Décalage ↓ <input type="range" id="tb-grille-dy" min="0" max="100" step="1" /></label>
+                <p class="tb-grille-info" id="tb-grille-info"></p>
+                <div class="tb-pin-actions"><button class="btn btn-primary" type="button" id="tb-grille-fermer">OK</button></div>
               </div>
               <div class="tb-pin-panneau" id="tb-pin-panneau" hidden>
                 <input type="text" id="tb-pin-nom" maxlength="80" placeholder="Nom du pin" aria-label="Nom du pin" autocomplete="off" />
@@ -452,7 +473,10 @@
         <h3>10. Table de jeu</h3>
         <p><strong>Lonelog → Table de jeu</strong> est une table de jeu <strong>infinie</strong> pour remplacer le papier posé devant toi. On y pose des <strong>notes collantes</strong> et des <strong>cartes</strong> avec des pins ; les dés, les fiches de personnage et les liens vers tes carnets viendront ensuite.</p>
         <p><strong>Se déplacer</strong> : glisse le fond (souris, stylet ou doigt). <strong>Zoomer</strong> : molette (ou Ctrl + molette / pincement du pavé tactile), ou pince à deux doigts ; « 100 % » revient à la taille réelle, <strong>Tout voir</strong> cadre toutes les notes. <strong>+ Note</strong> pose un papier au milieu de ce que tu vois. Écris dedans ; la <strong>barre en haut de la note</strong> sert à la déplacer, le <strong>coin en bas à droite</strong> à l'agrandir. Touche une note : en bas, des pastilles changent sa couleur et les boutons la <strong>dupliquent</strong> ou la <strong>suppriment</strong> (Suppr au clavier ; une confirmation est demandée si elle contient du texte). Échap ou un tap sur le fond désélectionne.</p>
-        <p><strong>Cartes et pins</strong> : <strong>+ Carte</strong> choisit une image (plan, carte de région, illustration), ou glisse-la depuis un dossier, ou colle-la (Ctrl + V). Elle est réduite (2048 px au plus) puis gardée sur l'appareil. Déplace la carte par sa <strong>barre du haut</strong> (elle porte le nom), agrandis-la par le <strong>coin</strong> (elle garde ses proportions) ; glisser sur l'image elle-même déplace la vue. Touche la carte, puis <strong>Poser un pin</strong>, puis touche l'endroit voulu : un panneau s'ouvre pour donner un <strong>nom</strong>, une <strong>note</strong> et une <strong>couleur</strong>. Glisse un pin pour le déplacer ; touche-le pour relire sa note ; <strong>Supprimer le pin</strong> l'enlève. Un pin reste au bon endroit de l'image quand tu déplaces ou agrandis la carte. Supprimer une carte efface aussi son image de l'appareil : l'<strong>export</strong> d'une table contient ses images (fichier plus lourd).</p>
+        <p><strong>Cartes et pins</strong> : <strong>+ Carte</strong> choisit une image (plan, carte de région, illustration), ou glisse-la depuis un dossier, ou colle-la (Ctrl + V). Elle est réduite (2048 px au plus) puis gardée sur l'appareil. Déplace la carte par sa <strong>barre du haut</strong> (elle porte le nom), agrandis-la par le <strong>coin</strong> (elle garde ses proportions) ; glisser sur l'image elle-même déplace la vue. Pour poser un <strong>pin</strong>, attrape le petit pin de la barre d'outils (en haut à gauche de la table), glisse-le sur la carte et lâche-le au bon endroit : un panneau s'ouvre pour donner un <strong>nom</strong>, une <strong>note</strong> et une <strong>couleur</strong>. Glisse un pin pour le déplacer ; touche-le pour relire sa note ; <strong>Supprimer le pin</strong> l'enlève. Un pin reste au bon endroit de l'image quand tu déplaces ou agrandis la carte. Supprimer une carte efface aussi son image de l'appareil : l'<strong>export</strong> d'une table contient ses images (fichier plus lourd).</p>
+        <p><strong>Menu radial</strong> : un <strong>appui long</strong> (doigt ou souris maintenu une demi-seconde sans bouger) sur une note, une carte ou un pin ouvre un menu en couronne ; le <strong>clic droit</strong> fait pareil à la souris. Tu peux garder le doigt posé, glisser vers un bouton et lever, ou lever puis toucher le bouton. <strong>Déplacer</strong> : ensuite, glisse l'objet où tu veux (les notes et cartes se déplacent aussi toujours par leur barre du haut). Sur une carte : <strong>Pin ici</strong>, <strong>Grille</strong>, Renommer, Dupliquer, Devant, Supprimer ; sur une note : Couleur (sous-menu), Déplacer, Dupliquer, Devant, Supprimer. Échap ou un toucher ailleurs le ferme.</p>
+        <p><strong>Échelle et hexagones</strong> : sur une carte, <strong>Grille</strong> (barre du bas ou menu radial) ouvre un panneau : « 1 hexagone = X km » (distance entre les centres de deux hexagones voisins), la taille des hexagones à l'écran, un décalage pour caler la grille sur une grille déjà imprimée sur ta carte, et l'<strong>orientation</strong> : <em>côté plat en haut</em> (un hexagone au nord, un au sud, quatre en diagonale ; conseillé pour un voyage en direction du nord, du sud, du nord-est…) ou <em>sommet en haut</em> (un hexagone à l'est, un à l'ouest). L'app te dit aussi la largeur de la carte en kilomètres.</p>
+        <p><strong>Fond de la table</strong> : Tables → Fond : sans texture (la grille de repère), bois clair, marbre blanc, tapis vert ou tapis bleu (textures libres CC0 d'ambientCG.com).</p>
         <p>Le bouton <strong>Tables</strong> gère plusieurs tables : nouvelle, renommer, dupliquer, supprimer, <strong>Exporter</strong> (un fichier .json) et <strong>Importer</strong> (ajoute une nouvelle table, n'écrase rien). Tout est enregistré tout seul sur cet appareil, avec la vue où tu l'as laissée : sur téléphone, c'est surtout pour relire et corriger une note ; le gros du travail se fait sur l'ordinateur ou la tablette. Pour passer d'un appareil à l'autre, exporte puis importe le fichier.</p>
       </div>
       <div class="dialog-foot"><button class="btn btn-primary" type="button" data-close>Fermer</button></div>

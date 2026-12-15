@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.48.0 — 2026-12-15
+- Table de jeu : menu radial (appui long ou clic droit), échelle et grille d'hexagones sur les cartes, pin à glisser depuis une barre d'outils, fonds de table (bois, marbre, tapis)
+
 ## 0.47.0 — 2026-12-15
 - Table de jeu (phase 2) : cartes (images réduites, IndexedDB) avec pins déplaçables, export / import avec images
 

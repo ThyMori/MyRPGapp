@@ -89,6 +89,7 @@
   --pin-jaune: hsl(46 95% 52%); /* pin jaune */
   --pin-violet: hsl(280 55% 50%); /* pin violet */
   --pin-noir: hsl(0 0% 14%); /* pin noir */
+  --grille-trait: hsl(0 0% 100% / 0.85); /* trait de la grille d'hexagones : clair, lisible sur une carte sombre */
   --pin-bord: hsl(0 0% 100%); /* liseré clair des pins, lisible sur toute image */
   --note-ink: hsl(25 25% 14%); /* encre des notes */
   --note-shadow: hsl(0 0% 0% / 0.4); /* ombre portée des notes */
