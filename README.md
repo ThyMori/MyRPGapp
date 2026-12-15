@@ -58,6 +58,7 @@ Fixe l'adresse AVANT d'installer l'app sur des téléphones.
 | 0.49.0 | **Table de jeu : menu radial, échelle et hexagones, pin à glisser, fonds** (voir « Table de jeu » plus bas) |
 | 0.51.0 | **Table de jeu : fiches de personnage à glisser sur la table** (panneau de gauche ; voir « Table de jeu » plus bas) |
 | 0.53.0 | Table de jeu : les fiches de personnage sont en sous-menu du menu de gauche (plus de panneau dans la table) |
+| 0.57.1 | Table de jeu : la barre d'encre ne chevauche plus la barre de sélection |
 | 0.57.0 | Table de jeu : le stylet écrit directement sur toute carte, sans bouton à allumer (réglage « Stylet sur les cartes » pour le désactiver) |
 | 0.56.0 | **La boîte de choses** : le menu de gauche devient un classeur (fiches, carnets, oracles en sous-menus à ouvrir ou à glisser sur la table ; PNJ photocopiés « Nom #1 »)|
 | 0.55.0 | **Table de jeu : notes manuscrites au stylet** (feuille d'écriture, encre sur les cartes, stylo, surligneur, gomme, annuler ; voir « Table de jeu » plus bas) |
