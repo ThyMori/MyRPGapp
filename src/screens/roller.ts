@@ -18,6 +18,7 @@ import { closeOmen, dureeTotaleMs, playOmens, type Scene } from '../ui/omens'; /
 import { planHold } from '../ui/verdictPlan'; // calendrier de l'annonce Réussite / Échec
 import { initPrefs, soundEnabled, verdictEnabled } from '../ui/prefs'; // couleur des dés et son
 import { showToast } from '../ui/toast'; // messages
+import { initThemesDes } from '../ui/themesDes'; // fenêtre des thèmes
 import { VOCAB } from '../vocab'; // vocabulaire du jeu
 
 let input: RollInput = sanitizeRollInput(undefined); // réglages courants
@@ -276,7 +277,8 @@ async function startStage(): Promise<void> {
 // Branche l'écran.
 export function initRoller(): void {
   input = sanitizeRollInput(loadJson('roll')); // derniers réglages
-  initPrefs(() => stage?.refreshColors()); // couleur des dés et son (applique la couleur avant la création de la 3D)
+  initPrefs(() => stage?.refreshColors()); // thème des dés et son (applique le thème avant la création de la 3D)
+  initThemesDes(); // fenêtre des thèmes (menu ⚙)
   history = sanitizeHistory(loadJson('history')); // historique mémorisé
   for (const b of all<HTMLButtonElement>('[data-step]')) {
     b.addEventListener('click', () => {

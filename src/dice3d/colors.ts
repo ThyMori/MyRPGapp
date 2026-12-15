@@ -27,18 +27,25 @@ export function readThreeColor(name: string): Color {
   return new Color().setRGB(r / 255, g / 255, b / 255, 'srgb'); // couleur dans l'espace sRGB
 }
 
-// Palette des dés, lue au moment de l'appel (elle change quand l'utilisateur passe des dés noirs aux dés blancs).
+import { themeDe, type ThemeDe } from './themes'; // matière du thème
+
+// Palette des dés, lue au moment de l'appel (elle change quand l'utilisateur change de thème).
 export interface DicePalette {
   body: Color; // corps des dés (noir ou blanc)
   bodyCss: string; // même couleur, en texte CSS (pour peindre les étiquettes de la même couleur que le dé)
-  ink: string; // chiffres et symboles (rouge)
+  ink: string; // chiffres et symboles
+  inkColor: Color; // même couleur, pour Three.js
+  theme: ThemeDe; // matière du thème (transparence, métal, lueur…)
 }
 
 // Lit toute la palette.
 export function readPalette(): DicePalette {
+  const theme = themeDe(document.documentElement.dataset.dice); // thème courant
   return {
     body: readThreeColor('--die-body'), // corps des dés
-    bodyCss: readCss('--die-body'), // même couleur en texte
+    bodyCss: theme.opacite < 1 ? 'rgba(0, 0, 0, 0)' : readCss('--die-body'), // dé translucide : pas de pourtour peint autour des chiffres
     ink: readCss('--die-ink'), // chiffres et symboles
+    inkColor: readThreeColor('--die-ink'), // idem pour Three.js
+    theme, // matière
   };
 }

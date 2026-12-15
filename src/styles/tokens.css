@@ -26,8 +26,8 @@
   --warn: hsl(44 85% 60%); /* avertissement, rappel */
   --bad: hsl(2 66% 62%); /* échec, erreur */
 
-  /* Couleurs des dés 3D (lues par src/dice3d/colors.ts). Dés noirs par défaut ; l'utilisateur choisit noir ou blanc
-     (attribut data-dice posé sur <html> par src/ui/prefs.ts). Chiffres et symboles toujours rouges. */
+  /* Couleurs des dés 3D (lues par src/dice3d/colors.ts). Dés noirs par défaut ; l'utilisateur choisit un thème
+     (attribut data-dice posé sur <html> par src/ui/prefs.ts, voir les thèmes plus bas). */
   --die-body: hsl(0 0% 7%); /* corps des dés : noir */
   --die-ink: hsl(2 90% 56%); /* chiffres, œil et runes : rouge vif, lisible sur le noir */
 
@@ -104,10 +104,46 @@
   --ll-meta: hsl(var(--h) 10% 62%); /* notes méta */
 }
 
-/* Dés blancs : même rouge, un peu plus profond pour garder le contraste sur le blanc. */
-:root[data-dice='white'] {
-  --die-body: hsl(44 55% 84%); /* corps des dés : blanc cassé, crème */
-  --die-ink: hsl(2 82% 42%); /* chiffres, œil et runes : rouge profond */
+/* Thèmes de dés (src/dice3d/themes.ts pour la matière). Chaque thème fixe le corps et les chiffres ; `data-apercu` sert aux aperçus dans la fenêtre des thèmes. */
+:root[data-dice='blanc'], [data-apercu='blanc'] {
+  --die-body: hsl(44 55% 84%); /* corps : blanc cassé, crème */
+  --die-ink: hsl(2 82% 42%); /* chiffres : rouge profond */
+}
+[data-apercu='noir'] {
+  --die-body: hsl(0 0% 7%); /* corps : noir */
+  --die-ink: hsl(2 90% 56%); /* chiffres : rouge vif */
+}
+:root[data-dice='classique'], [data-apercu='classique'] {
+  --die-body: hsl(46 42% 88%); /* ivoire */
+  --die-ink: hsl(0 0% 8%); /* chiffres noirs */
+}
+:root[data-dice='bois'], [data-apercu='bois'] {
+  --die-body: hsl(25 45% 28%); /* noyer */
+  --die-ink: hsl(42 85% 62%); /* chiffres dorés */
+}
+:root[data-dice='verre'], [data-apercu='verre'] {
+  --die-body: hsl(205 32% 62%); /* verre bleu-gris */
+  --die-ink: hsl(205 70% 97%); /* chiffres presque blancs */
+}
+:root[data-dice='resine'], [data-apercu='resine'] {
+  --die-body: hsl(2 82% 40%); /* résine rouge */
+  --die-ink: hsl(44 95% 76%); /* chiffres or clair */
+}
+:root[data-dice='sf'], [data-apercu='sf'] {
+  --die-body: hsl(215 22% 14%); /* métal sombre */
+  --die-ink: hsl(185 100% 62%); /* chiffres cyan */
+}
+:root[data-dice='gothique'], [data-apercu='gothique'] {
+  --die-body: hsl(270 30% 10%); /* noir violacé */
+  --die-ink: hsl(40 70% 62%); /* chiffres or pâle */
+}
+:root[data-dice='horreur'], [data-apercu='horreur'] {
+  --die-body: hsl(40 26% 62%); /* os jauni */
+  --die-ink: hsl(0 88% 30%); /* chiffres rouge sang */
+}
+:root[data-dice='steampunk'], [data-apercu='steampunk'] {
+  --die-body: hsl(36 62% 40%); /* laiton */
+  --die-ink: hsl(25 45% 9%); /* chiffres gravés sombres */
 }
 
 /* Générique : thème neutre, style jeu de rôle générique. Gris froid à peine bleuté, accent bleu-gris discret, polices sans empattement.

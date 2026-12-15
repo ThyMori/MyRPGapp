@@ -3,9 +3,10 @@
 // rebondissent sur les bords et s'immobilisent exactement sur les faces tirées. Quelques secondes après, ils s'effacent en fondu.
 import {
   AmbientLight, Color, DirectionalLight, Group, Matrix4, Mesh,
-  MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, Quaternion, Scene, SRGBColorSpace, CanvasTexture, Vector3, WebGLRenderer,
-  type BufferGeometry,
+  DoubleSide, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, PMREMGenerator, PerspectiveCamera, PlaneGeometry, Quaternion, Scene, SphereGeometry, SRGBColorSpace, CanvasTexture, Vector3, WebGLRenderer,
+  type BufferGeometry, type Texture,
 } from 'three'; // briques de la 3D
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'; // pièce de reflets (dés brillants et métalliques)
 import { startDiceSound, stopDiceSound, type SoundEvent } from '../audio/diceSound'; // sons
 import { playHeartbeat, stopHeartbeat } from '../audio/heartSound'; // battements de cœur des dés flétris
 import type { FeatFace } from '../rules/tor'; // faces du dé du Destin
@@ -54,6 +55,7 @@ interface Template {
   scale: number; // échelle du dé
   restY: number; // hauteur du centre quand le dé est posé
   labelSize: number; // côté de l'étiquette
+  bille?: { geo: SphereGeometry; mat: MeshStandardMaterial }; // dés transparents : bille opaque au cœur
   coins?: Coin[][]; // d4 : numéros des coins de chaque face
   sommets?: { dir: Vector3; n: number }[]; // d4 : sommets numérotés (le résultat se lit au sommet du haut)
 }
@@ -102,6 +104,7 @@ export class DiceStage {
   private dice: DieView[] = []; // dés affichés
   private shown: FeatFace[] = []; // faces finales
   private shadowTex: CanvasTexture; // texture de l'ombre
+  private env: Texture | null = null; // reflets de la pièce (fabriqués à la première utilisation par un thème brillant)
   private shadowGeo = new PlaneGeometry(1, 1); // plan de l'ombre
   private labelGeoCache = new Map<number, PlaneGeometry>(); // plans d'étiquette selon la taille
   private rolling = false; // un lancer est en cours
@@ -173,6 +176,28 @@ export class DiceStage {
     return t; // modèle prêt
   }
 
+  // Reflets de la pièce, fabriqués une fois (seulement si un thème en a besoin).
+  private reflets(): Texture {
+    if (!this.env) {
+      const pm = new PMREMGenerator(this.renderer); // fabrique de reflets
+      this.env = pm.fromScene(new RoomEnvironment(), 0.04).texture; // pièce de studio : de quoi faire briller le vernis et le métal
+      pm.dispose(); // libère la fabrique
+    }
+    return this.env;
+  }
+
+  // Matière du corps selon le thème : mate, vernie, métallique ou translucide.
+  private corpsMatiere(): MeshStandardMaterial {
+    const p = this.palette; // couleurs et matière
+    const t = p.theme; // thème
+    const commun = { color: p.body, roughness: t.rugosite, metalness: t.metal }; // réglages de base
+    const envMap = t.reflets > 0 ? this.reflets() : null; // reflets
+    if (t.opacite < 1 || t.vernis > 0) {
+      return new MeshPhysicalMaterial({ ...commun, clearcoat: t.vernis, clearcoatRoughness: 0.08, transparent: t.opacite < 1, opacity: t.opacite, depthWrite: t.opacite >= 1, side: t.opacite < 1 ? DoubleSide : undefined, envMap, envMapIntensity: t.reflets }); // translucide ou vernis
+    }
+    return new MeshStandardMaterial({ ...commun, envMap, envMapIntensity: t.reflets }); // matière simple
+  }
+
   // Fabrique le modèle d'un type de dé.
   private buildTemplate(kind: DieKind): Template {
     const p = this.palette; // couleurs
@@ -183,7 +208,8 @@ export class DiceStage {
     const scale = forme.echelle; // échelle
     return {
       body, // forme
-      bodyMat: new MeshStandardMaterial({ color: p.body, roughness: 0.4, metalness: 0.05 }), // corps lisse (ombrage doux : les angles arrondis accrochent la lumière)
+      bodyMat: this.corpsMatiere(), // matière du thème
+      bille: p.theme.bille ? { geo: new SphereGeometry(dist * 0.34, 24, 16), mat: new MeshStandardMaterial({ color: p.inkColor.clone().multiplyScalar(0.55), roughness: 0.35, metalness: 0.1 }) } : undefined, // bille intérieure
       faces, // faces
       values: forme.valeurs(faces), // valeurs
       labels: new Map(), // matières d'étiquette (créées à la demande)
@@ -203,6 +229,7 @@ export class DiceStage {
     if (!m) {
       const t = makeLabelTextures(kind, value, this.palette, coins); // couleur et relief
       m = new MeshStandardMaterial({ map: t.map, normalMap: t.normal, roughness: 0.4, metalness: 0.05, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }); // étiquette posée sur la face
+      if (this.palette.theme.lueur > 0) { m.emissive.setRGB(1, 1, 1); m.emissiveMap = t.map; m.emissiveIntensity = this.palette.theme.lueur; } // chiffres lumineux (la couleur vient de la texture)
       tpl.labels.set(k, m); // on la garde
     }
     return m; // matière prête
@@ -234,6 +261,7 @@ export class DiceStage {
     const corps = fletri ? tpl.bodyMat.clone() : tpl.bodyMat; // un dé flétri a sa propre matière (on le ternit seul)
     if (fletri) propres.push(corps); // à libérer plus tard
     group.add(new Mesh(tpl.body, corps)); // corps
+    if (tpl.bille) group.add(new Mesh(tpl.bille.geo, tpl.bille.mat)); // bille au cœur d'un dé transparent
     tpl.faces.forEach((f, i) => {
       const mat = this.labelMaterial(tpl, kind, tpl.values[i], tpl.coins?.[i]); // matière de l'étiquette
       const propre = fletri ? mat.clone() : mat; // copie pour un dé flétri
@@ -511,6 +539,8 @@ export class DiceStage {
     for (const t of Object.values(this.templates) as Template[]) {
       t.body.dispose(); // forme
       t.bodyMat.dispose(); // matière du corps
+      t.bille?.geo.dispose(); // bille
+      t.bille?.mat.dispose();
       for (const m of t.labels.values()) {
         m.map?.dispose(); // texture de couleur
         m.normalMap?.dispose(); // texture de relief
@@ -532,6 +562,7 @@ export class DiceStage {
     this.clearDice(); // retire les dés
     this.disposeTemplates(); // libère les modèles
     for (const g of this.labelGeoCache.values()) g.dispose(); // libère les plans d'étiquette
+    this.env?.dispose(); // reflets
     this.shadowGeo.dispose(); // plan d'ombre
     this.shadowTex.dispose(); // texture d'ombre
     this.renderer.dispose(); // moteur de rendu
