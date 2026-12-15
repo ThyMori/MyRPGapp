@@ -1,7 +1,7 @@
 {
   "name": "myrpgapp",
   "private": true,
-  "version": "0.49.0",
+  "version": "0.50.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -19,6 +19,7 @@
     "@fontsource/source-sans-3": "^5.3.1",
     "d3-geo": "^3.1.2",
     "i18n-iso-countries": "^7.14.0",
+    "pdfjs-dist": "^6.5.438",
     "three": "^0.187.0",
     "topojson-client": "^3.1.0",
     "world-atlas": "^2.0.2"
