@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.57.1 — 2026-12-15
+- Table de jeu : la barre d'encre ne chevauche plus la barre de sélection (empilées, retour à la ligne)
+
 ## 0.57.0 — 2026-12-15
 - Table de jeu : le stylet écrit directement sur les cartes (réglage pour le désactiver)
 

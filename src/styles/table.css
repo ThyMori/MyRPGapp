@@ -182,7 +182,7 @@
 .tb-selection {
   position: absolute;
   left: 50%;
-  bottom: calc(12px + var(--safe-bottom));
+  bottom: calc(12px + var(--safe-bottom) + var(--tb-bas, 0px)); /* au-dessus de la barre d'encre quand elle est ouverte */
   z-index: 3000;
   display: flex;
   flex-wrap: wrap;
@@ -777,14 +777,18 @@
 .tb-encre-actif .tb-carte-img { cursor: crosshair; }
 .tb-encre-barre {
   position: absolute;
-  left: 8px;
-  bottom: 8px;
+  left: 50%;
+  bottom: calc(8px + var(--safe-bottom));
   z-index: 3001;
   display: flex;
   flex-wrap: wrap;
+  justify-content: center;
   align-items: center;
   gap: 6px;
+  width: max-content;
   max-width: calc(100% - 16px);
+  box-sizing: border-box;
+  transform: translateX(-50%);
   padding: 6px;
   background: var(--bg-raised);
   border: 1px solid var(--line);
@@ -810,3 +814,12 @@
 .tb-radial-bouton[data-genre='encre'][data-teinte='bleu'] { background: var(--encre-bleu); color: var(--bg-raised); }
 .tb-radial-bouton[data-genre='encre'][data-teinte='vert'] { background: var(--encre-vert); color: var(--bg-raised); }
 .tb-radial-bouton[data-genre='encre'][data-teinte='jaune'] { background: var(--encre-jaune); color: var(--note-ink); }
+
+/* Dans la barre d'encre, les groupes de boutons ne se coupent pas au milieu : ils passent à la ligne entiers. */
+.tb-encre-barre > span {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+}
