@@ -3,7 +3,7 @@
 // local, les images des cartes dans IndexedDB) ; une table s'exporte et s'importe en fichier JSON, images comprises.
 // La logique (vue, objets, cartes, remise en ordre, fichier) est dans src/table/ ; ici il n'y a que le dessin et les gestes.
 import { loadCourante, loadTables, saveCourante, saveTables } from '../state/table'; // mémoire locale
-import { COULEURS, MAX_CARTES, MAX_NOM_PIN, PIN_COULEURS, nouvelId, type Carte, type CouleurNote, type CouleurPin, type ObjetTable, type Pin, type TableJeu } from '../table/model'; // modèle
+import { COULEURS, MAX_CARTES, MAX_NOM_PIN, PIN_COULEURS, nouvelId, type Carte, type CouleurNote, type FicheTable, type CouleurPin, type ObjetTable, type Pin, type TableJeu } from '../table/model'; // modèle
 import { cheminHexagones, echelleTexte, grilleDefaut, largeurKm, reglerGrille, TAILLE_GRILLE_MAX, TAILLE_GRILLE_MIN } from '../table/grille'; // grille d'hexagones et échelle
 import { DELAI_APPUI_LONG, aBouge } from '../table/radial'; // appui long
 import { fermerRadial, ouvrirRadial, radialOuvert, type EntreeRadial } from '../ui/menuRadial'; // menu radial
@@ -20,7 +20,10 @@ import { ajouterTable, dupliquerTable, renommerTable, supprimerTable } from '../
 import { borner, centrerSur, deplacer as glisser, facteurMolette, pasDeGrille, pincer, toutVoir, versCanevas, zoomerAutour, type Pt } from '../table/vue'; // vue
 import { FONDS, fondDe, tailleFond } from '../table/fond'; // fonds de la table
 import { byId } from '../ui/dom'; // éléments
-import { onScreenShown } from '../ui/nav'; // navigation
+import { onScreenShown, showScreen } from '../ui/nav'; // navigation
+import { brpListe, brpOuvrir } from './brp'; // fiches BRP
+import { characterListe, characterOuvrir } from './characters'; // fiches de l'écran Personnages
+import { actualiserFiches, creerFiche, ficheDeja, toutesLesEntrees, type EntreeFiche } from '../table/fiches'; // fiches posées sur la table
 import { showToast } from '../ui/toast'; // messages
 
 let tables: TableJeu[] = []; // toutes les tables
@@ -178,6 +181,34 @@ function remplirCarte(e: HTMLElement, o: Carte): void {
   e.append(zone, el('div', 'tb-coin')); // image et coin de redimensionnement
 }
 
+// Ouvre la fiche complète d'un personnage posé sur la table (Retour ramène à la table).
+function ouvrirFiche(o: FicheTable): void {
+  if (o.jeu === 'brp') {
+    const c = brpListe().find((x) => x.id === o.persoId); // la fiche BRP
+    if (!c) { showToast('Cette fiche n\'existe plus : tu peux retirer la carte de la table.', 'error'); return; } // supprimée
+    brpOuvrir(c); // l'ouvre dans l'éditeur
+    showScreen('fiche', 'table'); // affiche
+  } else {
+    if (!characterOuvrir(o.persoId)) { showToast('Cette fiche n\'existe plus : tu peux retirer la carte de la table.', 'error'); return; } // supprimée
+    showScreen('characters', 'table'); // affiche
+  }
+}
+
+// Remplit l'élément d'une fiche : nom dans la poignée, résumé, bouton pour ouvrir la fiche complète.
+function remplirFiche(e: HTMLElement, o: FicheTable): void {
+  e.classList.add('tb-fiche'); // fiche
+  e.dataset.jeu = o.jeu; // jeu d'origine (teinte)
+  const tete = e.querySelector('.tb-tete'); // poignée : elle porte le nom
+  if (tete) tete.textContent = o.nom || 'Sans nom'; // nom (texte brut)
+  const corps = el('div', 'tb-fiche-corps'); // résumé
+  for (const l of o.lignes) corps.append(el('p', 'tb-fiche-ligne', l)); // une ligne par info
+  const b = el('button', 'btn tb-fiche-ouvrir', 'Ouvrir la fiche'); // fiche complète
+  b.type = 'button'; // pas un envoi de formulaire
+  b.addEventListener('click', () => ouvrirFiche(o)); // ouvre
+  corps.append(b); // bouton
+  e.append(corps, el('div', 'tb-coin')); // résumé et coin de redimensionnement
+}
+
 // Fabrique l'élément d'un objet : poignée (en haut), contenu selon le type, coin pour redimensionner.
 function fabriquer(o: ObjetTable): HTMLElement {
   const e = el('div', 'tb-objet'); // objet
@@ -198,6 +229,8 @@ function fabriquer(o: ObjetTable): HTMLElement {
     e.append(el('div', 'tb-coin')); // coin de redimensionnement
   } else if (o.type === 'carte') {
     remplirCarte(e, o); // carte et ses pins
+  } else if (o.type === 'fiche') {
+    remplirFiche(e, o); // fiche de personnage en version carte
   } else {
     e.classList.add('tb-inconnu'); // objet d'un type inconnu
     e.append(el('p', 'tb-inconnu-texte', `Objet « ${o.typeOrigine} » : ta version de l'app ne sait pas encore l'afficher. Il est gardé tel quel.`)); // explication
@@ -237,6 +270,7 @@ function majSelection(): void {
   const carte = o?.type === 'carte'; // une carte est sélectionnée
   byId('tb-grille-ouvrir').hidden = !carte; // bouton « Grille »
   byId('tb-carte-nom').hidden = !carte; // bouton « Renommer »
+  byId('tb-dupliquer').hidden = o?.type === 'fiche'; // une fiche ne se duplique pas : un personnage = une carte
 }
 
 // Sélectionne un objet et le met dessus.
@@ -483,7 +517,7 @@ function initGestesFond(): (pointeur: number) => void {
     const cible = e.target as HTMLElement; // élément touché
     const imageCarte = cible.closest('.tb-carte-img') !== null && cible.closest('.tb-pin') === null; // l'image d'une carte (hors pins) : on y déplace la vue, comme sur le fond
     const surObjet = cible.closest('.tb-objet') !== null && !imageCarte; // le doigt est sur une note, une poignée ou un pin
-    if (cible.closest('.tb-selection, .tb-pin-panneau, .tb-grille-panneau, .tb-radial, .tb-outils')) return; // la barre de sélection et le panneau du pin gèrent leurs boutons
+    if (cible.closest('.tb-selection, .tb-pin-panneau, .tb-grille-panneau, .tb-radial, .tb-outils, .tb-pj')) return; // la barre de sélection et le panneau du pin gèrent leurs boutons
     if (doigts.size === 0) surImage = imageCarte; // départ d'un geste
     if (surObjet && doigts.size === 0) return; // un premier doigt sur une note : c'est la note qui répond ; un second doigt, lui, peut pincer
     if (e.pointerType === 'mouse' && e.button !== 0 && e.button !== 1) return; // clic droit : rien
@@ -530,6 +564,7 @@ function initGestesFond(): (pointeur: number) => void {
   // Molette : zoom autour du curseur (Ctrl + molette ou pincement du pavé tactile : plus sensible). Une note qui défile garde sa molette.
   surface.addEventListener('wheel', (e) => {
     const cible = e.target as HTMLElement; // élément sous le curseur
+    if (cible.closest('.tb-pj')) return; // la liste des personnages défile
     if (!e.ctrlKey && cible.tagName === 'TEXTAREA' && cible.scrollHeight > cible.clientHeight) return; // la note défile
     e.preventDefault(); // pas de défilement ni de zoom de la page
     const r = surface.getBoundingClientRect(); // position de la surface
@@ -564,7 +599,8 @@ function initGestesObjets(): void {
     if (pin) mode = 'pin'; // un pin : on le déplace (ou on l'ouvre d'un tap)
     else if (cible.closest('.tb-coin')) mode = 'taille'; // coin
     else if (cible.closest('.tb-tete, .tb-inconnu-texte')) mode = 'deplacer'; // poignée
-    else if (deplacementArme === id) mode = 'deplacer'; // déplacement choisi dans le menu radial : n'importe où sur l'objet
+    else if (deplacementArme === id) mode = 'deplacer';
+    else if (o?.type === 'fiche' && !cible.closest('button')) mode = 'deplacer'; // une fiche se saisit n'importe où (sauf son bouton) // déplacement choisi dans le menu radial : n'importe où sur l'objet
     choisir(id, mode === 'taille' || mode === 'deplacer'); // sélectionne ; seule une poignée met la carte devant (toucher l'image pour se déplacer ne doit pas la faire passer sur les notes)
     if (!mode) return; // le texte : la zone de texte gère (curseur, sélection) ; l'image : le fond déplace la vue
     e.preventDefault(); // pas de sélection de texte pendant le geste
@@ -652,6 +688,7 @@ function entreesRadial(id: string, pinId: string | undefined, clientX: number, c
     const couleurs: EntreeRadial[] = COULEURS.map((c) => ({ libelle: COULEUR_LIBELLE[c], signe: '', teinte: c, couleurNote: true, action: () => colorier(c) })); // une pastille par couleur
     return [{ libelle: 'Couleur', signe: '◐', sous: couleurs }, ...commun]; // couleur d'abord
   }
+  if (o.type === 'fiche') return [{ libelle: 'Ouvrir', signe: '📖', action: () => ouvrirFiche(o) }, ...commun.filter((x) => x.libelle !== 'Dupliquer')]; // fiche complète d'abord
   if (o.type === 'carte') {
     const zone = vuesEl.get(id)?.querySelector<HTMLElement>('.tb-carte-img'); // zone de l'image
     const r = zone?.getBoundingClientRect(); // sa place
@@ -682,7 +719,7 @@ function initAppuiLong(lacher: (pointeur: number) => void): void {
     const cible = e.target as HTMLElement; // élément touché
     if (deplacementArme && !cible.closest(`[data-id="${deplacementArme}"]`)) desarmerDeplacement(); // toucher ailleurs annule le déplacement choisi
     if (!e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) return; // un seul doigt, clic gauche
-    if (cible.closest('.tb-radial, .tb-selection, .tb-pin-panneau, .tb-grille-panneau, .tb-outils, .tb-coin, .tb-tete')) return; // pas sur l'interface, ni sur le coin ou la barre du haut (qui servent à déplacer tout de suite) ; le texte d'une note, lui, répond
+    if (cible.closest('.tb-radial, .tb-selection, .tb-pin-panneau, .tb-grille-panneau, .tb-outils, .tb-pj, .tb-coin, .tb-tete')) return; // pas sur l'interface, ni sur le coin ou la barre du haut (qui servent à déplacer tout de suite) ; le texte d'une note, lui, répond
     const objetEl = cible.closest<HTMLElement>('.tb-objet'); // objet touché
     const id = objetEl?.dataset.id; // son identifiant
     if (!id || deplacementArme === id) return; // pas un objet (ou déjà armé pour glisser)
@@ -772,6 +809,107 @@ function initOutils(): void {
     outil.addEventListener('pointerup', fini); // lâché
     outil.addEventListener('pointercancel', fini); // interrompu
   });
+}
+
+// ───────────── Liste des personnages à poser ─────────────
+
+// Les fiches proposées (celles de l'écran Personnages, puis les BRP).
+function entreesPerso(): EntreeFiche[] {
+  return toutesLesEntrees(brpListe(), characterListe()); // résumés
+}
+
+// Pose la fiche d'une entrée au point (cx, cy) du canevas ; si elle est déjà sur la table, la met devant.
+function poserFiche(e: EntreeFiche, cx: number, cy: number): void {
+  const deja = ficheDeja(table.objets, e.jeu, e.persoId); // déjà posée ?
+  if (deja) { choisir(deja.id); showToast(`${e.nom} est déjà sur la table.`, 'ok'); return; } // une seule carte par personnage
+  const f = creerFiche(table.objets, cx, cy, e); // fiche neuve
+  table.objets = [...table.objets, f]; // ajoutée
+  selection = f.id; // sélectionnée
+  rendre(); // redessine
+  sauver(); // enregistre
+}
+
+// Dessine la liste des personnages dans le panneau de gauche.
+function majPanneauPerso(): void {
+  const liste = byId('tb-pj-liste'); // zone
+  const entrees = entreesPerso(); // fiches
+  liste.replaceChildren(); // vide
+  if (!entrees.length) { liste.append(el('p', 'tb-pj-vide', 'Aucun personnage pour l\'instant. Crée une fiche dans « Personnages » : elle apparaîtra ici.')); return; } // rien à proposer
+  for (const e of entrees) {
+    const ligne = el('div', 'tb-pj-ligne'); // une ligne par fiche
+    ligne.dataset.jeu = e.jeu; // jeu d'origine
+    const poignee = el('span', 'tb-pj-poignee', '⠿'); // la poignée se saisit au doigt sans empêcher de faire défiler la liste
+    poignee.setAttribute('aria-hidden', 'true'); // décoratif
+    const texte = el('span', 'tb-pj-texte'); // nom et sous-titre
+    texte.append(el('strong', undefined, e.nom), el('small', undefined, e.sous)); // textes bruts
+    ligne.append(poignee, texte); // assemblé
+    ligne.title = `Glisse sur la table pour poser la fiche de ${e.nom}`; // aide
+    brancherGlisseFiche(ligne, e); // glisser-déposer
+    liste.append(ligne); // ajouté
+  }
+}
+
+// Glisser-déposer d'une ligne vers la table : à la souris n'importe où sur la ligne, au doigt par la poignée (le reste défile). Un simple toucher pose au milieu.
+function brancherGlisseFiche(ligne: HTMLElement, e: EntreeFiche): void {
+  let pose = 0; // heure de la dernière pose (évite de poser deux fois avec le clic qui suit)
+  ligne.addEventListener('click', () => { if (Date.now() - pose > 500) { const c = centreVu(); poserFiche(e, c.x, c.y); pose = Date.now(); } }); // toucher : au milieu
+  ligne.addEventListener('pointerdown', (ev) => {
+    if (ev.pointerType === 'mouse' && ev.button !== 0) return; // clic gauche seulement
+    if (ev.pointerType !== 'mouse' && !(ev.target as HTMLElement).closest('.tb-pj-poignee')) return; // au doigt : la poignée seule
+    ev.preventDefault(); // pas de sélection
+    ev.stopPropagation(); // la table ne bouge pas
+    ligne.setPointerCapture(ev.pointerId); // suit le pointeur partout
+    const fantome = el('div', 'tb-pj-fantome', e.nom); // étiquette qui suit le doigt
+    document.body.append(fantome); // au-dessus de tout
+    const x0 = ev.clientX; const y0 = ev.clientY; // départ
+    let parcouru = 0; // distance maximale
+    let sur = false; // au-dessus de la table
+    const surface = byId('tb-surface'); // table
+    const suivre = (m: PointerEvent): void => {
+      fantome.style.left = `${m.clientX}px`; // sous le pointeur
+      fantome.style.top = `${m.clientY}px`; // idem
+      parcouru = Math.max(parcouru, Math.hypot(m.clientX - x0, m.clientY - y0)); // distance
+      const r = surface.getBoundingClientRect(); // la table
+      const dessus = document.elementsFromPoint(m.clientX, m.clientY); // ce qui est sous le pointeur
+      sur = m.clientX >= r.left && m.clientX <= r.right && m.clientY >= r.top && m.clientY <= r.bottom && !dessus.some((n) => n.classList.contains('tb-pj')); // sur la table, hors panneau
+      surface.classList.toggle('tb-depot', sur && parcouru > 8); // la table s'éclaire
+    };
+    suivre(ev); // première place
+    const fini = (f: PointerEvent): void => {
+      if (f.pointerId !== ev.pointerId) return; // pas notre doigt
+      ligne.removeEventListener('pointermove', suivre); // retire
+      ligne.removeEventListener('pointerup', fini); // retire
+      ligne.removeEventListener('pointercancel', fini); // retire
+      fantome.remove(); // disparaît
+      surface.classList.remove('tb-depot'); // plus d'éclairage
+      if (f.type !== 'pointerup') return; // interrompu : rien
+      pose = Date.now(); // bloque le clic qui suit
+      if (parcouru <= 8) { const c = centreVu(); poserFiche(e, c.x, c.y); return; } // simple clic : au milieu
+      if (!sur) { showToast('Lâche la fiche sur la table.', 'error'); return; } // lâchée ailleurs
+      const r = surface.getBoundingClientRect(); // la table
+      const p = versCanevas(table.vue, f.clientX - r.left, f.clientY - r.top); // point du dépôt
+      poserFiche(e, p.x, p.y); // pose là
+    };
+    ligne.addEventListener('pointermove', suivre); // suit
+    ligne.addEventListener('pointerup', fini); // lâché
+    ligne.addEventListener('pointercancel', fini); // interrompu
+  });
+}
+
+// Remet à jour les résumés des fiches posées (les fiches complètes ont pu changer depuis).
+function rafraichirFiches(): void {
+  const avant = table.objets; // liste actuelle
+  table.objets = actualiserFiches(table.objets, entreesPerso()); // résumés à jour
+  if (table.objets !== avant) sauver(); // enregistre si quelque chose a changé
+}
+
+// Montre ou cache le panneau des personnages (ouvert par défaut quand l'écran est assez large).
+function initPanneauPerso(): void {
+  const panneau = byId('tb-pj'); // panneau
+  const bascule = byId('tb-pj-bascule'); // bouton de la barre
+  const regler = (ouvert: boolean): void => { panneau.hidden = !ouvert; bascule.setAttribute('aria-expanded', String(ouvert)); }; // applique
+  regler(window.matchMedia('(min-width: 700px)').matches); // ouvert sur grand écran, fermé sur téléphone
+  bascule.addEventListener('click', () => { regler(panneau.hidden !== false); if (panneau.hidden === false) majPanneauPerso(); }); // bascule
 }
 
 // ───────────── Grille d'hexagones et échelle ─────────────
@@ -1044,5 +1182,7 @@ export function initTable(): void {
   window.addEventListener('pagehide', sauverMaintenant); // enregistre en quittant
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') sauverMaintenant(); }); // et en passant en arrière-plan
 
-  onScreenShown('table', () => { placerSiNeuve(); table.vue = borner(table.vue); rendre(); }); // à l'affichage : centre une table neuve et dessine
+  initPanneauPerso(); // liste des personnages à poser
+  majPanneauPerso(); // première liste (l'écran peut déjà être affiché)
+  onScreenShown('table', () => { placerSiNeuve(); table.vue = borner(table.vue); rafraichirFiches(); rendre(); majPanneauPerso(); }); // à l'affichage : centre une table neuve et dessine
 }

@@ -643,3 +643,87 @@
 .tb-texte:focus {
   touch-action: pan-y;
 }
+
+/* Panneau de gauche : les personnages à glisser sur la table. */
+.tb-pj {
+  position: absolute;
+  left: 8px;
+  top: 84px;
+  z-index: 2900;
+  display: flex;
+  flex-direction: column;
+  width: min(230px, 62vw);
+  max-height: calc(100% - 92px);
+  padding: 8px;
+  background: var(--bg-raised);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 4px 14px var(--shade);
+  cursor: default;
+}
+.tb-pj[hidden] { display: none; }
+.tb-pj-titre { margin: 0 0 4px; font-size: 0.95rem; }
+.tb-pj-aide, .tb-pj-vide { margin: 0 0 6px; color: var(--text-dim); font-size: 0.8rem; }
+.tb-pj-liste { display: flex; flex-direction: column; gap: 6px; overflow-y: auto; min-height: 0; }
+.tb-pj-ligne {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--tap);
+  padding: 4px 8px 4px 0;
+  background: var(--bg-sunken);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  cursor: grab;
+  user-select: none;
+}
+.tb-pj-poignee {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  align-self: stretch;
+  width: 32px;
+  color: var(--text-dim);
+  touch-action: none; /* la poignée saisit ; le reste de la ligne laisse défiler la liste */
+}
+.tb-pj-texte { display: flex; flex-direction: column; min-width: 0; }
+.tb-pj-texte strong, .tb-pj-texte small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tb-pj-texte small { color: var(--text-dim); }
+.tb-pj-fantome {
+  position: fixed;
+  z-index: 10000;
+  padding: 6px 12px;
+  color: var(--text);
+  background: var(--bg-raised);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 4px 14px var(--shade);
+  pointer-events: none;
+  transform: translate(-50%, -120%);
+}
+.tb-surface.tb-depot { outline: 3px dashed var(--accent); outline-offset: -3px; }
+
+/* Fiche de personnage posée sur la table (version carte). */
+.tb-fiche {
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-raised);
+  border: 2px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 3px 10px var(--shade);
+}
+.tb-fiche .tb-tete {
+  height: auto;
+  min-height: 26px;
+  padding: 3px 10px;
+  overflow: hidden;
+  color: var(--text);
+  background: var(--bg-sunken);
+  font-weight: 600;
+  opacity: 1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tb-fiche-corps { display: flex; flex: 1; flex-direction: column; gap: 2px; min-height: 0; padding: 6px 10px 8px; overflow: hidden; }
+.tb-fiche-ligne { margin: 0; font-size: 0.85rem; color: var(--text); }
+.tb-fiche-ouvrir { margin-top: auto; align-self: flex-start; }

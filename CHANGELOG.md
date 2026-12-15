@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.51.0 — 2026-12-15
+- Table de jeu : liste des personnages dans un panneau de gauche, fiches à glisser sur la table en version carte (ouvre la fiche complète)
+
 ## 0.50.2 — 2026-12-15
 - Table de jeu : le déplacement tactile d'une note n'est plus coupé après quelques pixels (le navigateur annulait le glisser dans le texte) ; le menu radial ne se referme plus quand on lève le doigt
 

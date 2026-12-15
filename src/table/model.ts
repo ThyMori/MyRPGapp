@@ -68,6 +68,25 @@ export interface Carte extends ObjetBase {
   grille?: Grille; // grille d'hexagones et échelle (absente = jamais réglée)
 }
 
+// Le jeu dont vient une fiche posée sur la table : « tor » = écran Personnages, « brp » = Personnages BRP (GodHorizon).
+export const JEUX_FICHE = ['tor', 'brp'] as const;
+export type JeuFiche = (typeof JEUX_FICHE)[number]; // l'un des deux
+
+// Le genre d'une fiche : personnage joueur ou (plus tard) personnage non joueur.
+export const GENRES_FICHE = ['pj', 'pnj'] as const;
+export type GenreFiche = (typeof GENRES_FICHE)[number]; // l'un des deux
+
+// Une fiche de personnage posée sur la table, en version « carte » réduite. Elle garde le nom et quelques lignes de résumé
+// (copiés de la fiche au moment de la pose, remis à jour chaque fois qu'on rouvre la table) : la fiche complète reste dans son écran.
+export interface FicheTable extends ObjetBase {
+  type: 'fiche'; // type d'objet
+  jeu: JeuFiche; // d'où vient la fiche
+  genre: GenreFiche; // PJ ou PNJ
+  persoId: string; // identifiant de la fiche complète
+  nom: string; // nom du personnage
+  lignes: string[]; // résumé (quelques lignes courtes)
+}
+
 // Un objet d'un type inconnu de cette version : conservé tel quel pour ne rien perdre.
 export interface Inconnu extends ObjetBase {
   type: 'inconnu'; // marque de repli
@@ -76,10 +95,10 @@ export interface Inconnu extends ObjetBase {
 }
 
 // Tous les objets possibles.
-export type ObjetTable = Sticky | Carte | Inconnu;
+export type ObjetTable = Sticky | Carte | FicheTable | Inconnu;
 
 // Les types que cette version sait dessiner et modifier.
-export const TYPES_CONNUS = ['sticky', 'carte'] as const;
+export const TYPES_CONNUS = ['sticky', 'carte', 'fiche'] as const;
 
 // La vue sur le canevas : écran = canevas × zoom + (tx, ty).
 export interface Vue {
@@ -107,6 +126,8 @@ export const MAX_CARTES = 30; // cartes (images) par table
 export const MAX_PINS = 200; // pins par carte
 export const MAX_NOM_PIN = 80; // caractères du nom d'un pin ou d'une carte
 export const MAX_NOTE_PIN = 2000; // caractères de la note d'un pin
+export const MAX_LIGNES_FICHE = 6; // lignes de résumé d'une fiche
+export const MAX_LIGNE_FICHE = 80; // caractères par ligne de résumé
 export const MAX_NOM = 80; // caractères du nom d'une table
 export const COORD_MAX = 1_000_000; // les objets restent dans un carré de 2 millions de côté (évite les valeurs absurdes)
 
