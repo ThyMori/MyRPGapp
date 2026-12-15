@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.55.0 — 2026-12-15
+- Table de jeu : notes manuscrites au stylet (objet Écriture, encre sur les cartes, stylo, surligneur, gomme, annuler)
+
 ## 0.54.0 — 2026-12-15
 - Thèmes de dés (10 thèmes : matière, couleurs, sonorité), sons CC0 par thème, volume réglable
 

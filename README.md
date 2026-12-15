@@ -58,6 +58,7 @@ Fixe l'adresse AVANT d'installer l'app sur des téléphones.
 | 0.49.0 | **Table de jeu : menu radial, échelle et hexagones, pin à glisser, fonds** (voir « Table de jeu » plus bas) |
 | 0.51.0 | **Table de jeu : fiches de personnage à glisser sur la table** (panneau de gauche ; voir « Table de jeu » plus bas) |
 | 0.53.0 | Table de jeu : les fiches de personnage sont en sous-menu du menu de gauche (plus de panneau dans la table) |
+| 0.55.0 | **Table de jeu : notes manuscrites au stylet** (feuille d'écriture, encre sur les cartes, stylo, surligneur, gomme, annuler ; voir « Table de jeu » plus bas) |
 | 0.54.0 | **Thèmes de dés et sons** (10 thèmes : matière, couleurs, sonorité ; volume réglable ; voir « Table de jeu » plus bas) |
 | 0.52.0 | **Table de jeu : lancer des dés** (deux dés dans la barre d'outils, à glisser sur la table ; voir « Table de jeu » plus bas) |
 | 0.50.0 | **Table de jeu : un PDF devient une carte** (choix de la page ; voir « Table de jeu » plus bas) |
@@ -238,6 +239,17 @@ Quatrième écran du menu Lonelog (`Lonelog` → `Table de jeu`) : un **canevas 
 ### Fiches de personnage sur la table (0.51.0)
 
 Le menu de gauche liste, en sous-menu de « Table de jeu » (0.53.0), les fiches de personnage joueur (celles de l'écran Personnages et les fiches BRP). On **glisse** une ligne sur la table (souris ou doigt ; sur téléphone le tiroir se referme au début du glisser ; un toucher pose au milieu) : une **carte réduite** (nom, résumé) se pose. Une carte par personnage ; « Ouvrir la fiche » (ou le menu radial) ouvre la fiche complète, Retour ramène à la table. Le résumé est recopié dans la table (objet `fiche` : `jeu`, `genre` pj / pnj, `persoId`, `nom`, `lignes`) et remis à jour à chaque affichage de la table ; si la fiche est supprimée, la carte garde son dernier résumé. Le genre `pnj` est prévu dans le modèle, pas encore proposé (`src/table/fiches.ts`, testé).
+
+### Écriture au stylet (0.55.0)
+
+Objet **Écriture** (`type: 'ecriture'`, bouton « + Écriture ») : une feuille lignée où l'on écrit à l'encre vectorielle. L'encre peut aussi être écrite **directement sur une carte** (`Carte.encre`).
+
+- **Qui écrit** : le **stylet** (`pointerType: 'pen'`) écrit sur une feuille sans réglage, et sur une carte quand l'encre est allumée (bouton ✒ ou menu radial → Encre) ; la **souris** écrit seulement quand l'encre est allumée ; le **doigt** n'écrit jamais (déplacer / zoomer / menu radial intacts). Pendant un trait, les autres pointeurs sont ignorés (paume posée). Le bout « gomme » du stylet efface.
+- **Outils** : stylo (épaisseur selon la pression moyenne du trait), surligneur (large, translucide), gomme (efface les traits touchés), 5 couleurs (`--encre-*` dans `tokens.css`), 3 épaisseurs, Annuler (60 actions, aussi Ctrl+Z), Tout effacer (annulable). Barre en bas de la table et sous-menu « Encre » du menu radial.
+- **Données** : `Trait = { o, c, l, k, p: [x, y, …] }`, points allégés (Douglas-Peucker) et arrondis au dixième, lissés au dessin (courbes de Bézier). Unités : pixels de la feuille ; sur une carte, millièmes de sa largeur (l'encre suit le déplacement, le zoom et le redimensionnement). Plafonds : 3 000 traits, 1 500 points par trait, 60 000 points par objet. Pas de pression par point (une valeur par trait, pour rester léger).
+- **Fichier** : l'encre est dans l'export / import de la table (format passé à la version 3 : une app plus ancienne refuse le fichier plutôt que de perdre l'encre).
+- **Code** : logique pure testée dans `src/table/encre.ts` (`encre.test.ts`), gestes et dessin SVG dans `src/ui/encreTable.ts`. Pas de reconnaissance d'écriture (plus tard, éventuellement).
+- **Essayé** : stylet simulé par événements Pointer (`pointerType: 'pen'`), souris, doigt simulé, rechargement dans Chromium de bureau ; **pas** avec un vrai stylet ni un écran tactile.
 
 ## Carte : globe terrestre (0.27.0)
 **Biome, saison, heure (0.42.0)** : `src/globe/epoque.ts` déduit le climat de la seule latitude (polaire, taïga, tempéré, méditerranéen, subtropical, tropical : modèle simple, aucun désert reconnu), la température au niveau de la mer (27 − 0,0074 × lat² plus ou moins 0,16 × lat selon la saison), la limite des neiges (0 °C, baisse de 6,5 °C par 1 000 m), la saison et le moment de la journée. Effets : palette du sol par climat (`appliquerBiome` dans `sol.ts`) ; arbres selon le climat (conifères, feuillus, palmiers : `propsMesh.ts`, choix dans `majObjets`) ; feuillus nus l'hiver, roux à l'automne ; conifères enneigés et sol blanc au-dessus de la limite des neiges (shader du sol, altitude lue dans le relief) ; lumière (soleil, crépuscule, clair de lune) selon la date et l'heure. Le texte sous la carte donne par exemple « tempéré · été · matin ».

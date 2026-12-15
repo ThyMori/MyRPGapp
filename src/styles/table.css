@@ -703,3 +703,81 @@
 .tb-fiche-corps { display: flex; flex: 1; flex-direction: column; gap: 2px; min-height: 0; padding: 6px 10px 8px; overflow: hidden; }
 .tb-fiche-ligne { margin: 0; font-size: 0.85rem; color: var(--text); }
 .tb-fiche-ouvrir { margin-top: auto; align-self: flex-start; }
+
+/* ───── Encre : feuille d'écriture, traits, barre d'outils de l'encre ───── */
+.tb-ecriture {
+  color: var(--note-ink);
+  background-color: var(--ecriture-papier);
+  background-image: repeating-linear-gradient(to bottom, transparent 0 27px, var(--ecriture-ligne) 27px 28px); /* feuille lignée */
+  background-position: 0 22px;
+}
+.tb-encre-zone {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  touch-action: none; /* le stylet écrit, les doigts sont gérés par le code (déplacement, pincement) */
+}
+/* Le dessin de l'encre couvre sa zone sans jamais capter un geste. */
+.tb-encre {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  pointer-events: none;
+}
+.tb-carte-img > .tb-encre { z-index: 1; }
+.tb-trait {
+  fill: none;
+  stroke: var(--encre-noir);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.tb-trait[data-c='rouge'] { stroke: var(--encre-rouge); }
+.tb-trait[data-c='bleu'] { stroke: var(--encre-bleu); }
+.tb-trait[data-c='vert'] { stroke: var(--encre-vert); }
+.tb-trait[data-c='jaune'] { stroke: var(--encre-jaune); }
+.tb-trait[data-o='surligneur'] {
+  stroke-linecap: butt;
+  stroke-opacity: 0.4;
+  mix-blend-mode: multiply; /* le texte reste lisible sous le surligneur */
+}
+.tb-encre-actif .tb-encre-zone,
+.tb-encre-actif .tb-carte-img { cursor: crosshair; }
+.tb-encre-barre {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  z-index: 3001;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  max-width: calc(100% - 16px);
+  padding: 6px;
+  background: var(--bg-raised);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 4px 14px var(--shade);
+}
+.tb-encre-barre[hidden] { display: none; }
+.tb-encre-barre .btn[aria-pressed='true'],
+.tb-encre-barre .tb-pastille[aria-pressed='true'] {
+  outline: 3px solid var(--focus);
+  outline-offset: 1px;
+}
+.tb-pastille[data-encre='noir'] { background: var(--encre-noir); }
+.tb-pastille[data-encre='rouge'] { background: var(--encre-rouge); }
+.tb-pastille[data-encre='bleu'] { background: var(--encre-bleu); }
+.tb-pastille[data-encre='vert'] { background: var(--encre-vert); }
+.tb-pastille[data-encre='jaune'] { background: var(--encre-jaune); }
+.tb-outil-encre { cursor: pointer; font-size: 1.3rem; color: var(--text); }
+.tb-outil-encre[aria-pressed='true'] { outline: 3px solid var(--focus); outline-offset: 1px; }
+
+.tb-radial-bouton[data-genre='encre'][data-teinte='noir'] { background: var(--encre-noir); color: var(--bg-raised); }
+.tb-radial-bouton[data-genre='encre'][data-teinte='rouge'] { background: var(--encre-rouge); color: var(--bg-raised); }
+.tb-radial-bouton[data-genre='encre'][data-teinte='bleu'] { background: var(--encre-bleu); color: var(--bg-raised); }
+.tb-radial-bouton[data-genre='encre'][data-teinte='vert'] { background: var(--encre-vert); color: var(--bg-raised); }
+.tb-radial-bouton[data-genre='encre'][data-teinte='jaune'] { background: var(--encre-jaune); color: var(--note-ink); }
