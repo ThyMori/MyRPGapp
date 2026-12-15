@@ -110,9 +110,9 @@
   --die-ink: hsl(2 82% 42%); /* chiffres, œil et runes : rouge profond */
 }
 
-/* GodHorizon : thème neutre, style jeu de rôle générique. Gris froid à peine bleuté, accent bleu-gris discret, polices sans empattement.
+/* Générique : thème neutre, style jeu de rôle générique. Gris froid à peine bleuté, accent bleu-gris discret, polices sans empattement.
    Les valeurs sont écrites en entier (pas de calcul sur --h) pour que la lecture des couleurs par les dés et la barre du navigateur reste fiable. */
-:root[data-game='godhorizon'] {
+:root[data-game='generique'] {
   --bg: hsl(220 6% 9%); /* fond de l'app */
   --bg-raised: hsl(220 6% 13%); /* panneaux, tiroir, en-tête */
   --bg-sunken: hsl(220 7% 7%); /* zones en creux */
