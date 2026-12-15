@@ -16,6 +16,9 @@ export interface EntreeFiche {
   nom: string; // nom affiché
   sous: string; // petite ligne sous le nom
   lignes: string[]; // résumé posé sur la table
+  pnj: boolean; // personnage non joueur (se photocopie)
+  copie: boolean; // photocopie : ne vit que sur la table
+  copieDe?: string; // identifiant de l'original d'une photocopie
 }
 
 // Borne un texte.
@@ -25,7 +28,7 @@ const court = (t: string, n: number): string => t.trim().slice(0, n);
 export function entreeBrp(c: BrpChar): EntreeFiche {
   const sous = court(c.profession ?? '', 40); // métier
   return {
-    jeu: 'brp', genre: 'pj', persoId: c.id, nom: court(c.nom || 'Sans nom', MAX_NOM_PIN), sous: sous || 'BRP', // identité
+    jeu: 'brp', genre: c.pnj ? 'pnj' : 'pj', pnj: c.pnj === true, copie: c.copie === true, copieDe: c.copieDe, persoId: c.id, nom: court(c.nom || 'Sans nom', MAX_NOM_PIN), sous: sous || 'BRP', // identité
     lignes: [
       `PV ${c.pvActuels} / ${pvMax(c)} · PP ${c.ppActuels} / ${ppMax(c)}`, // points
       CARACS.map((x) => `${x.court} ${c.caracs[x.id]}`).join(' '), // caractéristiques
@@ -38,7 +41,7 @@ export function entreeTor(c: Character): EntreeFiche {
   const cv = [c.info.culture, c.info.vocation].map((x) => x.trim()).filter(Boolean).join(' · '); // culture et vocation
   const etats = [c.etats.epuise ? 'Épuisé' : '', c.etats.melancolique ? 'Mélancolique' : '', c.etats.blesse ? 'Blessé' : ''].filter(Boolean).join(', '); // états actifs
   return {
-    jeu: 'tor', genre: 'pj', persoId: c.id, nom: court(c.nom || 'Sans nom', MAX_NOM_PIN), sous: court(cv, 40) || 'Fiche', // identité
+    jeu: 'tor', genre: c.pnj ? 'pnj' : 'pj', pnj: c.pnj === true, copie: c.copie === true, copieDe: c.copieDe, persoId: c.id, nom: court(c.nom || 'Sans nom', MAX_NOM_PIN), sous: court(cv, 40) || 'Fiche', // identité
     lignes: [
       cv, // culture et vocation
       `Endurance ${c.endurance.actuelle} / ${c.endurance.max} · Espoir ${c.espoir.actuelle} / ${c.espoir.max}`, // compteurs

@@ -3,6 +3,7 @@
 import { bonusDegats, lignes, ppMax, pvMax } from '../brp/derive'; // calculs
 import { CARACS, FAMILLES, type BrpChar } from '../brp/model'; // modèle
 import { loadJson, saveJson } from '../state/storage'; // mémoire locale
+import { dansLaBoite } from '../boite/marques'; // photocopies exclues
 import { byId } from '../ui/dom'; // éléments
 import { onScreenShown, showScreen } from '../ui/nav'; // navigation
 import { brpEnregistrer, brpListe, brpOuvrir, lancer } from './brp'; // fiches BRP et lancer d'une compétence
@@ -19,7 +20,7 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, texte?: string, class
 
 // La fiche choisie (la première si le choix mémorisé n'existe plus).
 function courante(): BrpChar | null {
-  const liste = brpListe(); // fiches
+  const liste = brpListe().filter((c) => dansLaBoite(c)); // fiches (sans les photocopies de la table)
   const id = loadJson('perso.sel'); // choix mémorisé
   return liste.find((c) => c.id === id) ?? liste[0] ?? null; // choisie, sinon première
 }
@@ -45,7 +46,7 @@ function afficher(): void {
   const corps = byId('perso-corps'); // zone de contenu
   const haut = corps.scrollTop; // position avant
   sel.replaceChildren(); // vide
-  for (const x of brpListe()) sel.append(new Option(x.nom || 'Sans nom', x.id)); // un choix par fiche
+  for (const x of brpListe().filter((c) => dansLaBoite(c))) sel.append(new Option(x.nom || 'Sans nom', x.id)); // un choix par fiche
   sel.hidden = !c; // rien à choisir sans fiche
   byId('btn-perso-complete').hidden = !c; // pas de fiche complète sans fiche
   corps.replaceChildren(); // vide

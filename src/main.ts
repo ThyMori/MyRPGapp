@@ -27,6 +27,7 @@ import { initLonelog } from './screens/lonelog'; // écran des carnets Lonelog
 import { initPerso } from './screens/perso'; // écran « Fiche personnage »
 import { initOracles } from './screens/oracles'; // écran des oracles
 import { initTable } from './screens/table'; // écran « Table de jeu »
+import { initBoite } from './ui/boite'; // menu de gauche = boîte de choses
 import { initCharacters } from './screens/characters'; // écran des personnages
 import { initRoller } from './screens/roller'; // écran du lanceur
 import { initDialogs, openDialog } from './ui/dialogs'; // fenêtres
@@ -69,6 +70,7 @@ try {
   initPerso(); // écran « Fiche personnage »
   initOracles(); // écran des oracles
   initTable(); // écran « Table de jeu »
+  initBoite(); // sous-menus de la boîte de choses
   initNav(); // navigation (ouvre le dernier écran, pose la garde du bouton Retour)
   initInstall(); // installation
   void registerServiceWorker(); // mode hors ligne

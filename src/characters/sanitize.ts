@@ -1,4 +1,5 @@
 // Remise en ordre d'une fiche lue dans le stockage (qui peut être vide, ancienne ou abîmée). Logique pure.
+import { lireMarques } from '../boite/marques'; // PNJ et photocopies
 import { ATTRS, ATTR_MAX, ATTR_MIN, COMBAT_SKILLS, INFO_KEYS, NB_ARMES, NB_ARMURES, NB_DEFAUTS, NB_PARTICULARITES, NB_RAPPEL, RANG_MAX, SKILLS, type Arme, type Armure, type Character, type InfoKey } from './model'; // modèle
 
 // Texte : une chaîne, coupée à max caractères (vide sinon).
@@ -81,6 +82,7 @@ export function sanitizeCharacter(raw: unknown): Character | null {
   const cpt = (v: unknown) => entier(v, 0, NB_RAPPEL, 0); // compteur 0..99
   return {
     id: base.id,
+    ...lireMarques(r), // PNJ, photocopie
     creeLe: entier(r.creeLe, 0, Number.MAX_SAFE_INTEGER, 0),
     modifieLe: entier(r.modifieLe, 0, Number.MAX_SAFE_INTEGER, 0),
     nom: texte(r.nom, 80),

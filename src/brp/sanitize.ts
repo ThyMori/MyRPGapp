@@ -1,4 +1,5 @@
 // Remise en ordre des fiches BRP lues dans le stockage : une fiche abîmée est complétée, jamais perdue.
+import { lireMarques } from '../boite/marques'; // PNJ et photocopies
 import { CARACS, CARAC_DEFAUT, CARAC_MAX, CARAC_MIN, COMPETENCES, FAMILLES, type BrpChar, type CaracId, type CompEtat, type CompPerso } from './model'; // modèle
 
 // Ramène un nombre dans des bornes (entier ; valeur de repli si ce n'est pas un nombre).
@@ -36,6 +37,7 @@ export function sanitizeBrp(raw: unknown, repliId: string): BrpChar {
     ajout: borne(p?.ajout, -99, 99, 0), // ajout
     coche: p?.coche === true, // coche
   }));
+  Object.assign(base, lireMarques(o)); // PNJ, photocopie
   base.nom = texte(o.nom, 80); // nom
   base.profession = texte(o.profession, 80); // métier
   base.age = texte(o.age, 10); // âge

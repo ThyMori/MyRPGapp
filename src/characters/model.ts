@@ -1,6 +1,8 @@
 // Fiche de personnage : types et listes fixes. Logique pure, sans DOM ni stockage.
 // Les noms de champs suivent la fiche papier de référence ; aucun texte de règles n'est copié ici.
 
+import type { Marques } from '../boite/marques'; // PNJ et photocopies
+
 // Les trois attributs.
 export type AttrId = 'corps' | 'coeur' | 'esprit';
 
@@ -122,7 +124,7 @@ export interface Depart {
 export const SR_CHOIX = [20, 18] as const;
 
 // Une fiche de personnage complète.
-export interface Character {
+export interface Character extends Marques {
   id: string; // identifiant unique
   creeLe: number; // date de création (ms)
   modifieLe: number; // date de dernière modification (ms)

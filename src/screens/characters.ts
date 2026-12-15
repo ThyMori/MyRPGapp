@@ -1,6 +1,7 @@
 // Écran « Personnages » : liste des fiches, éditeur à sections repliables, lien avec le lanceur de dés.
 // Tout est gardé sur l'appareil (src/state/characters.ts). L'enregistrement est automatique à chaque modification.
 import { ATTRS, ATTR_MAX, ATTR_MIN, COMBAT_SKILLS, NB_DEFAUTS, NB_PARTICULARITES, RANG_MAX, SKILLS, type Character, type InfoKey } from '../characters/model'; // modèle
+import { dansLaBoite, nomDeCopie } from '../boite/marques'; // PNJ et photocopies
 import { CULTURES, GARANTS, NIVEAUX_VIE, RECOMPENSES_DEPART, VERTUS_COMMUNES, VOCATIONS, VOIES, defautsPour, findCulture, particularitesPour, reglagesCulture, reglagesVocation } from '../characters/lists'; // listes du livre
 import { rollSetup, seuilReussite, totalParade, totalProtection } from '../characters/derive'; // calculs
 import { COMPETENCES_VOCATION, appliquerAuto, appliquerCombat, appliquerFavorites, appliquerJeu, appliquerRangs, departDe, derivees, jeuActuel, libelleJeu, tresorDeDepart } from '../characters/depart'; // départ et calculs automatiques
@@ -47,6 +48,36 @@ export function characterOuvrir(id: string): boolean {
   ouvert = c; // fiche courante
   saveJson('character-open', c.id); // l'app rouvrira ici
   return true;
+}
+
+// Bascule une fiche entre PJ et PNJ (un PNJ se photocopie à chaque glissement sur la table). Rend le nouvel état.
+export function characterBasculerPnj(id: string): boolean {
+  const c = liste.find((x) => x.id === id); // la fiche
+  if (!c) return false; // supprimée
+  if (c.pnj) delete c.pnj; else c.pnj = true; // bascule
+  enregistrer(); // garde
+  return c.pnj === true;
+}
+
+// Photocopie d'un PNJ : une vraie fiche indépendante (« Nom #n ») qui ne vit que sur la table. Rend son identifiant.
+export function characterPhotocopier(id: string): string | null {
+  const o = liste.find((x) => x.id === id); // l'original
+  if (!o) return null; // supprimé
+  const nom = nomDeCopie(o.nom, liste.filter((x) => x.copieDe === o.id).map((x) => x.nom)); // « Nom #n »
+  const c = sanitizeCharacter({ ...JSON.parse(JSON.stringify(o)), id: newId(), nom: nom.slice(0, 80), pnj: true, copie: true, copieDe: o.id, creeLe: Date.now(), modifieLe: Date.now() }); // copie remise en ordre
+  if (!c) return null; // ne devrait pas arriver
+  liste = [c, ...liste]; // gardée
+  enregistrer(); // écrit
+  return c.id;
+}
+
+// Retire une fiche (photocopie dont la carte a quitté la table). Les fiches de la boîte, elles, ne se retirent que depuis leur écran.
+export function characterRetirerCopie(id: string): void {
+  const c = liste.find((x) => x.id === id); // la fiche
+  if (!c?.copie) return; // jamais un original
+  liste = liste.filter((x) => x.id !== id); // retire
+  if (ouvert === c) { ouvert = null; saveJson('character-open', null); } // éditeur fermé
+  enregistrer(); // écrit
 }
 
 // Une fiche est-elle ouverte dans l'éditeur ? (utilisé par le bouton Retour)
@@ -431,8 +462,8 @@ function afficher(): void {
     return;
   }
   const ul = byId('character-list'); // liste
-  ul.replaceChildren(...liste.map(carte)); // une carte par fiche
-  byId('character-empty').hidden = liste.length > 0; // état vide : dit quoi faire
+  ul.replaceChildren(...liste.filter((c) => dansLaBoite(c)).map(carte)); // une carte par fiche (les photocopies restent sur la table)
+  byId('character-empty').hidden = liste.some((c) => dansLaBoite(c)); // état vide : dit quoi faire
 }
 
 // Démarre l'écran.

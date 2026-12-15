@@ -18,6 +18,21 @@ let probaId: string = 'incertain'; // probabilité choisie
 let resultat: { titre: string; detail: string } | null = null; // dernier tirage de l'oracle ouvert
 let supprimerArme = false; // un premier appui sur « Supprimer » a eu lieu
 
+// Tous les oracles (départ puis les siens), pour la boîte de choses et la table.
+export function oraclesListe(): Oracle[] {
+  return tous(); // catalogue complet
+}
+
+// Ouvre l'oracle d'identifiant `id` (l'appelant affiche ensuite l'écran). Rend faux s'il n'existe plus.
+export function oracleOuvrir(id: string): boolean {
+  const o = tous().find((x) => x.id === id); // l'oracle
+  if (!o) return false; // supprimé
+  ouvert = o; // oracle courant
+  resultat = null; // pas de tirage affiché
+  supprimerArme = false; // pas de suppression en attente
+  return true;
+}
+
 // Un oracle est-il ouvert ? (utilisé par le bouton Retour)
 export function isOracleOpen(): boolean {
   return ouvert !== null; // état courant

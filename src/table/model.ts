@@ -112,6 +112,20 @@ export interface FicheTable extends ObjetBase {
   lignes: string[]; // résumé (quelques lignes courtes)
 }
 
+// D'où vient une page du classeur posée sur la table : un carnet Lonelog ou un oracle.
+export const SOURCES_PIECE = ['carnet', 'oracle'] as const;
+export type SourcePiece = (typeof SOURCES_PIECE)[number]; // l'une des deux
+
+// Une page du classeur (carnet ou oracle) posée sur la table, en version « carte » consultable : un titre et quelques lignes copiées
+// de l'original (remises à jour chaque fois qu'on rouvre la table). L'original reste dans son écran, un clic l'ouvre en gros plan.
+export interface PieceTable extends ObjetBase {
+  type: 'piece'; // type d'objet
+  source: SourcePiece; // carnet ou oracle
+  refId: string; // identifiant de l'original
+  nom: string; // titre affiché
+  lignes: string[]; // extrait (quelques lignes)
+}
+
 // Un objet d'un type inconnu de cette version : conservé tel quel pour ne rien perdre.
 export interface Inconnu extends ObjetBase {
   type: 'inconnu'; // marque de repli
@@ -120,10 +134,10 @@ export interface Inconnu extends ObjetBase {
 }
 
 // Tous les objets possibles.
-export type ObjetTable = Sticky | Carte | FicheTable | Ecriture | Inconnu;
+export type ObjetTable = Sticky | Carte | FicheTable | PieceTable | Ecriture | Inconnu;
 
 // Les types que cette version sait dessiner et modifier.
-export const TYPES_CONNUS = ['sticky', 'carte', 'fiche', 'ecriture'] as const;
+export const TYPES_CONNUS = ['sticky', 'carte', 'fiche', 'piece', 'ecriture'] as const;
 
 // La vue sur le canevas : écran = canevas × zoom + (tx, ty).
 export interface Vue {
@@ -153,6 +167,8 @@ export const MAX_NOM_PIN = 80; // caractères du nom d'un pin ou d'une carte
 export const MAX_NOTE_PIN = 2000; // caractères de la note d'un pin
 export const MAX_LIGNES_FICHE = 6; // lignes de résumé d'une fiche
 export const MAX_LIGNE_FICHE = 80; // caractères par ligne de résumé
+export const MAX_LIGNES_PIECE = 16; // lignes d'extrait d'une page du classeur
+export const MAX_LIGNE_PIECE = 120; // caractères par ligne d'extrait
 export const MAX_TRAITS = 3000; // traits par objet
 export const MAX_POINTS_TRAIT = 1500; // points par trait
 export const MAX_POINTS_ENCRE = 60000; // points d'encre par objet (le stockage local est petit)
