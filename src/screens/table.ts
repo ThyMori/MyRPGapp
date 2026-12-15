@@ -632,7 +632,7 @@ function initAppuiLong(lacher: (pointeur: number) => void): void {
     const cible = e.target as HTMLElement; // élément touché
     if (deplacementArme && !cible.closest(`[data-id="${deplacementArme}"]`)) desarmerDeplacement(); // toucher ailleurs annule le déplacement choisi
     if (!e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) return; // un seul doigt, clic gauche
-    if (cible.closest('.tb-radial, .tb-selection, .tb-pin-panneau, .tb-grille-panneau, .tb-outils, .tb-coin, textarea')) return; // pas sur l'interface, le coin ni la saisie
+    if (cible.closest('.tb-radial, .tb-selection, .tb-pin-panneau, .tb-grille-panneau, .tb-outils, .tb-coin, .tb-tete')) return; // pas sur l'interface, ni sur le coin ou la barre du haut (qui servent à déplacer tout de suite) ; le texte d'une note, lui, répond
     const objetEl = cible.closest<HTMLElement>('.tb-objet'); // objet touché
     const id = objetEl?.dataset.id; // son identifiant
     if (!id || deplacementArme === id) return; // pas un objet (ou déjà armé pour glisser)
@@ -643,6 +643,8 @@ function initAppuiLong(lacher: (pointeur: number) => void): void {
       dep.ouvert = true; // le menu prend la main
       lacher(dep.pointeur); // le fond ne suit plus ce doigt
       navigator.vibrate?.(15); // petit retour tactile (si l'appareil en a un)
+      if (document.activeElement instanceof HTMLTextAreaElement) document.activeElement.blur(); // une note : pas de clavier ni de curseur pendant le menu
+      window.getSelection()?.removeAllRanges(); // pas de texte sélectionné par l'appui long
       ouvrirMenuObjet(dep.id, dep.pinId, dep.x, dep.y, dep.pointeur); // ouvre
     }, DELAI_APPUI_LONG);
     appuiLong = dep; // retenu
@@ -662,9 +664,10 @@ function initAppuiLong(lacher: (pointeur: number) => void): void {
   window.addEventListener('pointerup', fin); // levé hors de la surface
   surface.addEventListener('contextmenu', (e) => { // clic droit à la souris : même menu
     const cible = e.target as HTMLElement; // élément touché
-    if (cible.closest('textarea, input, .tb-radial')) return; // la saisie garde son menu du navigateur
+    if (cible.closest('.tb-pin-panneau, .tb-grille-panneau, .tb-radial, .tb-selection')) return; // les panneaux gardent le menu du navigateur
+    e.preventDefault(); // pas le menu du navigateur sur la table (ni sur le texte d'une note : le menu radial le remplace)
+    if (radialOuvert()) return; // l'appui long l'a déjà ouvert (le navigateur tactile envoie aussi ce clic droit)
     const objetEl = cible.closest<HTMLElement>('.tb-objet'); // objet touché
-    e.preventDefault(); // pas le menu du navigateur sur la table
     if (!objetEl?.dataset.id) return; // fond : rien
     ouvrirMenuObjet(objetEl.dataset.id, cible.closest<HTMLElement>('.tb-pin')?.dataset.pin, e.clientX, e.clientY); // ouvre
   });
