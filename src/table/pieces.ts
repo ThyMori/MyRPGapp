@@ -4,8 +4,8 @@ import { tailleDe, type Oracle } from '../oracles/oracles'; // oracle
 import { COORD_MAX, MAX_LIGNES_PIECE, MAX_LIGNE_PIECE, MAX_NOM_PIN, nouvelId, type ObjetTable, type PieceTable, type SourcePiece } from './model'; // modèle
 import { zMax } from './objets'; // empilement
 
-export const PIECE_W = 300; // largeur d'une page neuve
-export const PIECE_H = 280; // hauteur d'une page neuve
+export const PIECE_W = 420; // largeur d'une page neuve
+export const PIECE_H = 400; // hauteur d'une page neuve
 
 // Ce que la boîte propose : une entrée par carnet ou oracle.
 export interface EntreePiece {

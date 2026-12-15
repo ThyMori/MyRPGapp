@@ -5,8 +5,8 @@ import type { Character } from '../characters/model'; // fiche de l'écran Perso
 import { COORD_MAX, MAX_LIGNES_FICHE, MAX_LIGNE_FICHE, MAX_NOM_PIN, nouvelId, type FicheTable, type GenreFiche, type JeuFiche, type ObjetTable } from './model'; // modèle
 import { zMax } from './objets'; // empilement
 
-export const FICHE_W = 230; // largeur d'une fiche neuve
-export const FICHE_H = 150; // hauteur d'une fiche neuve
+export const FICHE_W = 320; // largeur d'une fiche neuve
+export const FICHE_H = 220; // hauteur d'une fiche neuve
 
 // Ce que le panneau des personnages propose : une entrée par fiche.
 export interface EntreeFiche {

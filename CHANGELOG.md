@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.58.0 — 2026-12-15
+- Table de jeu en tête du menu, Générique et Anneau Unique se déplient sans quitter la table, zoom dans un élément (double-clic, Lire de près, menu radial), éléments posés plus grands et lisibles
+
 ## 0.57.0 — 2026-12-15
 - Table de jeu : le stylet écrit directement sur les cartes (réglage pour le désactiver)
 
