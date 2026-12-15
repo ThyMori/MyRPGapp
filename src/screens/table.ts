@@ -30,6 +30,7 @@ import { carnetOuvrir, carnetsListe } from './lonelog'; // carnets
 import { oracleOuvrir, oraclesListe } from './oracles'; // oracles
 import { actualiserPieces, creerPiece, entreeCarnet, entreeOracle, pieceDeja, type EntreePiece } from '../table/pieces'; // pages du classeur posées sur la table
 import { showToast } from '../ui/toast'; // messages
+import { estDoubleToucher, type Appui } from '../table/doubleToucher'; // double toucher
 import { encreAllumee, annulerEncre, choisirCouleur, choisirOutil, couleurEncre, fabriquerEncre, reglerStyletCartes, styletSurCartes, initEncre, oublierHistorique, redessinerEncre, toutEffacer } from '../ui/encreTable'; // encre (stylet)
 import { creerEcriture, traitsDe } from '../table/encre'; // encre : logique
 import { creerPion, etiquetteSure, initiale, modifierPion, prochainNumero, tailleApresTirage } from '../table/pions'; // pions
@@ -1345,16 +1346,25 @@ export function initTable(): void {
   byId('tb-ecriture').addEventListener('click', ajouterEcriture); // + Écriture
   byId('tb-supprimer').addEventListener('click', supprimerSelection); // supprimer la note
   byId('tb-dupliquer').addEventListener('click', dupliquerSelection); // dupliquer la note
-  let dernierPointeur = 'mouse'; // type du dernier appui (le stylet qui écrit ne doit pas zoomer)
-  byId('tb-surface').addEventListener('pointerdown', (e) => { dernierPointeur = e.pointerType; }, true); // retient souris, doigt ou stylet
-  byId('tb-surface').addEventListener('dblclick', (e) => { // double clic ou double toucher sur N'IMPORTE QUEL objet : on le cadre plein table (un second le ramène)
-    const cible = e.target as HTMLElement; // élément visé
-    if (cible.closest('button, textarea, input, select, [contenteditable], .tb-pin, .tb-coin, .tb-radial, .tb-selection, .tb-encre-barre, .tb-outils')) return; // les commandes et le texte en cours d'édition gardent leur geste
-    if (dernierPointeur === 'pen') return; // le stylet écrit
+  // Double clic / double toucher sur N'IMPORTE QUEL objet : on le cadre plein table (un second le ramène).
+  // On compte nous-mêmes les appuis : la capture du pointeur par la surface détourne le dblclick du navigateur (cartes, notes).
+  let appuiAvant: Appui | null = null; // appui précédent
+  let avaitFocus = false; // le champ visé avait-il déjà la main au premier appui (édition en cours)
+  byId('tb-surface').addEventListener('pointerdown', (e) => {
+    const cible = e.target as HTMLElement; // élément réellement touché (avant la capture)
+    const id = cible.closest<HTMLElement>('.tb-objet')?.dataset.id ?? null; // objet visé
+    const maintenant: Appui = { t: e.timeStamp, x: e.clientX, y: e.clientY, id }; // cet appui
+    const double = estDoubleToucher(appuiAvant, maintenant); // complète un double ?
+    const champ = cible.closest('textarea, input, [contenteditable]'); // champ de texte visé
+    const edition = !!champ && (double ? avaitFocus : document.activeElement === champ); // on édite déjà ce champ : le double clic reste celui du texte
+    appuiAvant = double ? null : maintenant; // un double consomme les deux appuis
+    if (!double) { avaitFocus = document.activeElement === champ && !!champ; return; } // premier appui : on retient
+    if (!id || !objet(id) || edition) return; // rien à cadrer, ou texte en cours d'édition
+    if (e.pointerType === 'pen') return; // le stylet écrit
+    if (cible.closest('button, select, .tb-pin, .tb-coin, .tb-radial, .tb-selection, .tb-encre-barre, .tb-outils')) return; // les commandes gardent leur geste
     if (encreAllumee() && cible.closest('.tb-encre-zone')) return; // l'encre est allumée : la souris écrit
-    const id = cible.closest<HTMLElement>('.tb-objet')?.dataset.id; // objet visé
-    if (id && objet(id)) zoomerDans(id); // cadre
-  });
+    window.setTimeout(() => zoomerDans(id), 0); // après les gestes déjà branchés sur cet appui
+  }, true);
   byId('tb-tout').addEventListener('click', () => { const { w, h } = taille(); table.vue = toutVoir(table.objets, w, h); appliquerVue(); sauver(); }); // tout voir
   byId('tb-zoom').addEventListener('click', () => { const { w, h } = taille(); const c = versCanevas(table.vue, w / 2, h / 2); table.vue = centrerSur(c.x, c.y, 1, w, h); appliquerVue(); sauver(); }); // retour à 100 %
   byId<HTMLSelectElement>('tb-liste').addEventListener('change', (e) => ouvrir((e.target as HTMLSelectElement).value)); // change de table

@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.59.3 — 2026-12-15
+- Table de jeu : le double-clic fonctionne aussi sur les notes et les cartes (comptage des appuis, la capture du pointeur détournait le dblclick)
+
 ## 0.59.2 — 2026-12-15
 - Table de jeu : double-clic ou double toucher sur n'importe quel objet pour le cadrer plein table, un second pour revenir
 

@@ -63,6 +63,7 @@ Fixe l'adresse AVANT d'installer l'app sur des téléphones.
 | 0.58.0 | Table de jeu : en tête du menu de gauche ; toucher « Générique » ou « L'Anneau Unique » plie / déplie seulement (la table reste) ; **zoom dans un élément** (double-clic ou double toucher sur une carte, fiche ou page, bouton « 🔍 Lire de près », menu radial → Zoomer) ; fiches et pages posées plus grandes, texte plus gros |
 | 0.59.1 | Table de jeu : le texte des fiches et pages posées grandit avec la carte (unités cqw) : zoomer ou agrandir une carte agrandit aussi son contenu |
 | 0.59.2 | Table de jeu : le double-clic (ou double toucher) cadre n'importe quel objet plein table ; un second double-clic revient à la vue d'avant (pas dans un texte en édition, ni au stylet, ni encre allumée) |
+| 0.59.3 | Table de jeu : le double-clic cadre aussi les notes et les cartes (image, PDF) : les appuis sont comptés à la main (`table/doubleToucher.ts`) car la capture du pointeur détournait le dblclick ; dans une note, le texte déjà en édition garde son double-clic |
 | 0.56.0 | **La boîte de choses** : le menu de gauche devient un classeur (fiches, carnets, oracles en sous-menus à ouvrir ou à glisser sur la table ; PNJ photocopiés « Nom #1 »)|
 | 0.55.0 | **Table de jeu : notes manuscrites au stylet** (feuille d'écriture, encre sur les cartes, stylo, surligneur, gomme, annuler ; voir « Table de jeu » plus bas) |
 | 0.54.0 | **Thèmes de dés et sons** (10 thèmes : matière, couleurs, sonorité ; volume réglable ; voir « Table de jeu » plus bas) |
