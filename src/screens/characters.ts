@@ -35,6 +35,20 @@ function newId(): string {
   return `c${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`; // date + hasard
 }
 
+// Les fiches en mémoire (la table de jeu y lit les résumés des personnages).
+export function characterListe(): Character[] {
+  return liste; // la liste vivante
+}
+
+// Ouvre la fiche d'identifiant `id` dans l'éditeur (l'appelant affiche ensuite l'écran). Rend faux si elle n'existe plus.
+export function characterOuvrir(id: string): boolean {
+  const c = liste.find((x) => x.id === id); // la fiche
+  if (!c) return false; // supprimée
+  ouvert = c; // fiche courante
+  saveJson('character-open', c.id); // l'app rouvrira ici
+  return true;
+}
+
 // Une fiche est-elle ouverte dans l'éditeur ? (utilisé par le bouton Retour)
 export function isCharacterOpen(): boolean {
   return ouvert !== null; // état courant

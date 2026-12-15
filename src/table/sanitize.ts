@@ -1,5 +1,5 @@
 // Remise en ordre des tables lues dans le stockage ou dans un fichier : tout ce qui est abîmé est complété, rien n'est jamais jeté sans raison.
-import { COORD_MAX, COULEURS, MAX_CARTES, MAX_NOM, MAX_NOM_PIN, MAX_NOTE_PIN, MAX_OBJETS, MAX_PINS, MAX_TABLES, MAX_TEXTE, PIN_COULEURS, TYPES_CONNUS, nouvelId, vueDepart, type CouleurNote, type CouleurPin, type ObjetTable, type Pin, type TableJeu, type Vue } from './model'; // modèle
+import { COORD_MAX, COULEURS, GENRES_FICHE, JEUX_FICHE, MAX_CARTES, MAX_LIGNES_FICHE, MAX_LIGNE_FICHE, MAX_NOM, MAX_NOM_PIN, MAX_NOTE_PIN, MAX_OBJETS, MAX_PINS, MAX_TABLES, MAX_TEXTE, PIN_COULEURS, TYPES_CONNUS, nouvelId, vueDepart, type CouleurNote, type CouleurPin, type GenreFiche, type JeuFiche, type ObjetTable, type Pin, type TableJeu, type Vue } from './model'; // modèle
 import { largeurCarte, ratioSur } from './cartes'; // proportions des cartes
 import { sanitizeGrille } from './grille'; // grille d'hexagones
 import { fondSur } from './fond'; // fond de la table
@@ -59,6 +59,13 @@ export function sanitizeObjet(raw: unknown): ObjetTable | null {
     const ratio = ratioSur(typeof o.ratio === 'number' ? o.ratio : 1); // proportions
     const w = largeurCarte(nombre(o.w, 0, 1e9, 640), ratio); // largeur bornée
     return { ...base, w, h: w / ratio, type: 'carte', imageId: typeof o.imageId === 'string' ? o.imageId.slice(0, 80) : '', nom: texte(o.nom, MAX_NOM_PIN), ratio, pins: sanitizePins(o.pins), ...(o.grille !== undefined ? { grille: sanitizeGrille(o.grille) } : {}) }; // carte (la hauteur suit les proportions)
+  }
+  if (o.type === 'fiche') {
+    const jeu = JEUX_FICHE.includes(o.jeu as JeuFiche) ? (o.jeu as JeuFiche) : null; // jeu connu
+    const persoId = typeof o.persoId === 'string' ? o.persoId.slice(0, 80) : ''; // fiche complète
+    if (!jeu || !persoId) return null; // sans lien, la fiche ne sert à rien
+    const lignes = (Array.isArray(o.lignes) ? o.lignes : []).filter((l): l is string => typeof l === 'string').slice(0, MAX_LIGNES_FICHE).map((l) => l.slice(0, MAX_LIGNE_FICHE)); // résumé
+    return { ...base, type: 'fiche', jeu, genre: GENRES_FICHE.includes(o.genre as GenreFiche) ? (o.genre as GenreFiche) : 'pj', persoId, nom: texte(o.nom, MAX_NOM_PIN), lignes }; // fiche
   }
   if ((TYPES_CONNUS as readonly unknown[]).includes(o.type)) return null; // type connu mais non géré ici : ne devrait pas arriver
   // Type inconnu (fichier plus récent) : on garde tous les champs. Un objet déjà mis à part garde son vrai type.
