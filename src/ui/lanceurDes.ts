@@ -10,6 +10,7 @@ import { byId } from './dom'; // éléments
 import { openDialog } from './dialogs'; // fenêtres
 import { figureDe } from './figuresDes'; // figures
 import { diceMode } from './prefs'; // mode des dés (application / réels)
+import { ouvrirThemes } from './themesDes'; // fenêtre des thèmes
 import { showToast } from './toast'; // messages
 
 let choix: Choix = {}; // dés choisis
@@ -65,6 +66,7 @@ function montrer(saisie: boolean): void {
   byId('des-saisie').hidden = !saisie; // champs
   byId('des-titre').textContent = saisie ? 'Tes dés' : 'Quels dés lancer ?'; // titre
   byId('btn-des-lancer').textContent = saisie ? 'Valider' : diceMode() === 'irl' ? 'Saisir mes dés' : 'Lancer'; // bouton principal
+  byId('btn-des-theme').addEventListener('click', ouvrirThemes); // thème des dés
   byId('btn-des-vider').hidden = saisie; // « Vider » seulement au choix
   byId('des-aide').textContent = saisie
     ? "Tape le résultat de chaque dé. D12 de l'Anneau : 1 à 10, O pour l'Œil, G pour Gandalf."

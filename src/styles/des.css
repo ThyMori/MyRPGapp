@@ -98,3 +98,26 @@
 .des-total { margin: 6px 0; font-size: 1.15rem; }
 .des-total strong { color: var(--accent-strong); font-size: 1.4rem; }
 .des-resultat-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* Fenêtre des thèmes : une vignette par thème, aux couleurs du thème (variables posées par data-apercu, voir tokens.css). */
+.des-themes { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin: 10px 0; }
+.des-theme {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 6px;
+  color: var(--text);
+  text-align: center;
+  background: var(--bg-sunken);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  cursor: pointer;
+}
+.des-theme:hover { background: var(--bg-hover); }
+.des-theme[aria-pressed='true'] { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+.des-theme-dessin { display: flex; }
+.des-theme-dessin .des-figure { width: 38px; height: 38px; }
+.des-theme-nom { font-weight: 700; }
+.des-theme-desc { font-size: 0.78rem; color: var(--text-dim); }
+.des-theme-lien { margin-top: 8px; }

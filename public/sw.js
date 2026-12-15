@@ -5,7 +5,7 @@ const VERSION = '0.53.0';
 // Nom du cache : change à chaque version, ce qui supprime automatiquement les anciens.
 const CACHE = 'myrpgapp-' + VERSION;
 // Fichiers au nom fixe à garder dès l'installation. Les fichiers au nom variable (assets/…) sont mis en cache au fil de l'eau.
-const COQUILLE = ['/', '/index.html', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/globe/terre-2048.jpg', '/table/bois.jpg', '/table/marbre.jpg', '/table/tapis-vert.jpg', '/table/tapis-bleu.jpg'];
+const COQUILLE = ['/', '/index.html', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/globe/terre-2048.jpg', '/table/bois.jpg', '/table/marbre.jpg', '/table/tapis-vert.jpg', '/table/tapis-bleu.jpg', '/sons/des/bois-1.ogg', '/sons/des/bois-2.ogg', '/sons/des/bois-3.ogg', '/sons/des/dur-1.ogg', '/sons/des/dur-2.ogg', '/sons/des/dur-3.ogg', '/sons/des/dur-4.ogg', '/sons/des/choc.ogg'];
 
 // À l'installation : on remplit le cache avec la coquille de l'app.
 self.addEventListener('install', (event) => {
