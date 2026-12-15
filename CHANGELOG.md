@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.59.1 — 2026-12-15
+- Table de jeu : le contenu des fiches et pages posées se met à l'échelle de la carte (texte lisible quand on agrandit ou zoome)
+
 ## 0.59.0 — 2026-12-15
 - Table de jeu : pions à prendre et à déplacer (rond, carré, hexagone, couleur, initiale ou numéro, lien vers une fiche)
 

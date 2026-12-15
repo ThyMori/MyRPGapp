@@ -913,3 +913,12 @@
 .tb-radial-bouton[data-genre='pion'][data-teinte='noir'] { background: var(--pion-noir); color: var(--pion-lettre); }
 .tb-radial-bouton[data-genre='pion'][data-teinte='blanc'] { background: var(--pion-blanc); color: var(--pion-lettre-sombre); }
 .tb-radial-bouton[data-genre='pion'][data-teinte='orange'] { background: var(--pion-orange); color: var(--pion-lettre-sombre); }
+
+/* Fiches et pages posées : tout le contenu se met à l'échelle de la carte (unités cqw = % de sa largeur).
+   Agrandir la carte ou zoomer la table grossit donc le texte, comme une vraie page qu'on agrandit. */
+.tb-fiche { container-type: inline-size; }
+.tb-fiche .tb-tete { min-height: 8cqw; padding: 1.2cqw 3cqw; font-size: 4.6cqw; line-height: 1.5; }
+.tb-fiche-corps { gap: 1.2cqw; padding: 2.6cqw 3.4cqw 3cqw; }
+.tb-fiche-ligne { font-size: 4.4cqw; line-height: 1.35; }
+.tb-fiche-pied { gap: 2cqw; }
+.tb-fiche-pied .btn, .tb-fiche-corps .btn { min-height: 0; padding: 1.4cqw 3cqw; font-size: 3.6cqw; }
