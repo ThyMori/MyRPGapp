@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.59.0 — 2026-12-15
+- Table de jeu : pions à prendre et à déplacer (rond, carré, hexagone, couleur, initiale ou numéro, lien vers une fiche)
+
 ## 0.58.0 — 2026-12-15
 - Table de jeu en tête du menu, Générique et Anneau Unique se déplient sans quitter la table, zoom dans un élément (double-clic, Lire de près, menu radial), éléments posés plus grands et lisibles
 
