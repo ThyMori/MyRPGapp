@@ -19,7 +19,7 @@ import { exporterTable, importerTable, nomDeFichier } from '../table/fichier'; /
 import { ajouterTable, dupliquerTable, renommerTable, supprimerTable } from '../table/tables'; // liste des tables
 import { initOutilDes } from '../ui/outilDes'; // dés de la barre d'outils
 import { initLanceurDes } from '../ui/lanceurDes'; // choix des dés
-import { borner, centrerSur, deplacer as glisser, facteurMolette, pasDeGrille, pincer, toutVoir, versCanevas, zoomerAutour, type Pt } from '../table/vue'; // vue
+import { borner, cadrer, centrerSur, deplacer as glisser, facteurMolette, pasDeGrille, pincer, toutVoir, versCanevas, zoomerAutour, type Pt } from '../table/vue'; // vue
 import { FONDS, fondDe, tailleFond } from '../table/fond'; // fonds de la table
 import { byId } from '../ui/dom'; // éléments
 import { onScreenShown, showScreen } from '../ui/nav'; // navigation
@@ -203,6 +203,19 @@ function ouvrirFiche(o: FicheTable): void {
   }
 }
 
+// Zoome DANS un objet : la vue le cadre pour qu'il remplisse la table (lecture et édition à une échelle confortable).
+function zoomerDans(id: string): void {
+  const o = objet(id); // l'objet
+  const { w, h } = taille(); // fenêtre
+  if (!o || w <= 0) return; // rien à cadrer
+  const m = byId('tb-monde'); // canevas
+  m.classList.add('tb-anim'); // glissement doux de la vue
+  window.setTimeout(() => m.classList.remove('tb-anim'), 350); // puis on le retire (le déplacement au doigt ne doit pas traîner)
+  table.vue = cadrer(o, w, h); // vue cadrée
+  appliquerVue(); // applique
+  sauver(); // retient
+}
+
 // Ouvre en gros plan l'original d'une page du classeur (Retour ramène à la table).
 function ouvrirPiece(o: PieceTable): void {
   if (o.source === 'carnet') {
@@ -225,7 +238,12 @@ function remplirPiece(e: HTMLElement, o: PieceTable): void {
   const b = el('button', 'btn tb-fiche-ouvrir', o.source === 'carnet' ? 'Ouvrir le carnet' : "Ouvrir l'oracle"); // gros plan
   b.type = 'button'; // pas un envoi de formulaire
   b.addEventListener('click', () => ouvrirPiece(o)); // ouvre
-  corps.append(b); // bouton
+  const z = el('button', 'btn tb-fiche-ouvrir tb-zoomer', '🔍 Lire de près'); // zoomer dans la page
+  z.type = 'button'; // pas un envoi de formulaire
+  z.addEventListener('click', () => zoomerDans(o.id)); // cadre la page
+  const pied = el('div', 'tb-fiche-pied'); // les deux boutons côte à côte
+  pied.append(z, b); // assemblés
+  corps.append(pied); // boutons
   e.append(corps, el('div', 'tb-coin')); // extrait et coin de redimensionnement
 }
 
@@ -751,6 +769,7 @@ function entreesRadial(id: string, pinId: string | undefined, clientX: number, c
     ];
   }
   const commun: EntreeRadial[] = [
+    { libelle: 'Zoomer', signe: '🔍', action: () => zoomerDans(id) }, // cadre l'objet
     { libelle: 'Déplacer', signe: '✥', action: () => armerDeplacement(id) }, // puis glisser
     { libelle: 'Dupliquer', signe: '⧉', action: dupliquerSelection }, // copie
     { libelle: 'Devant', signe: '⬆', action: () => { table.objets = mettreDevant(table.objets, id); rendre(); sauver(); } }, // au premier plan
@@ -1204,6 +1223,13 @@ export function initTable(): void {
   byId('tb-ecriture').addEventListener('click', ajouterEcriture); // + Écriture
   byId('tb-supprimer').addEventListener('click', supprimerSelection); // supprimer la note
   byId('tb-dupliquer').addEventListener('click', dupliquerSelection); // dupliquer la note
+  byId('tb-surface').addEventListener('dblclick', (e) => { // double clic ou double toucher sur une fiche, une page ou une carte : on zoome dedans
+    const cible = e.target as HTMLElement; // élément visé
+    if (cible.closest('button, textarea, input, select, .tb-pin')) return; // les commandes gardent leur geste
+    const id = cible.closest<HTMLElement>('.tb-objet')?.dataset.id; // objet visé
+    const o = id ? objet(id) : undefined; // son modèle
+    if (id && (o?.type === 'piece' || o?.type === 'fiche' || o?.type === 'carte')) zoomerDans(id); // cadre
+  });
   byId('tb-tout').addEventListener('click', () => { const { w, h } = taille(); table.vue = toutVoir(table.objets, w, h); appliquerVue(); sauver(); }); // tout voir
   byId('tb-zoom').addEventListener('click', () => { const { w, h } = taille(); const c = versCanevas(table.vue, w / 2, h / 2); table.vue = centrerSur(c.x, c.y, 1, w, h); appliquerVue(); sauver(); }); // retour à 100 %
   byId<HTMLSelectElement>('tb-liste').addEventListener('change', (e) => ouvrir((e.target as HTMLSelectElement).value)); // change de table

@@ -53,11 +53,20 @@ export function showScreen(id: ScreenId, retour: ScreenId | null = null): void {
   for (const t of all<HTMLElement>('[data-screens]')) t.hidden = !(t.dataset.screens ?? '').split(' ').includes(id); // actions propres à un écran
   const jeu = gameOfScreen(id); // jeu de cet écran
   applyGameTheme(jeu); // couleurs et polices du jeu
-  for (const l of all<HTMLElement>('[data-game-list]')) l.hidden = l.dataset.gameList !== jeu.id; // seul le jeu actif déplie ses écrans
+  if (id !== 'table') deplier(jeu.id, true); // on arrive dans un écran d'un jeu : sa liste est dépliée (la table ne déplie rien)
   for (const b of all<HTMLElement>('.nav-game')) b.setAttribute('aria-current', String(b.dataset.game === jeu.id)); // titre du jeu actif
   saveJson('screen', id); // mémorise pour la prochaine ouverture
   closeDrawer(); // referme le tiroir sur téléphone
   accroches.get(id)?.(); // prévient l'écran
+}
+
+// Plie ou déplie la liste d'écrans d'un jeu (sans changer d'écran), et retient le choix.
+function deplier(jeuId: string, ouvert: boolean): void {
+  for (const l of all<HTMLElement>('[data-game-list]')) if (l.dataset.gameList === jeuId) l.hidden = !ouvert; // montre ou cache la liste
+  for (const b of all<HTMLElement>('.nav-game')) if (b.dataset.game === jeuId) b.setAttribute('aria-expanded', String(ouvert)); // état pour les lecteurs d'écran
+  const lus = loadJson('nav.jeux'); // plis mémorisés
+  const plis = typeof lus === 'object' && lus !== null ? (lus as Record<string, unknown>) : {}; // objet sûr
+  saveJson('nav.jeux', { ...plis, [jeuId]: ouvert }); // écrit
 }
 
 // Tiroir : ouvert ou fermé.
@@ -197,7 +206,16 @@ export function initNav(): void {
   byId('backdrop').addEventListener('click', closeDrawer); // toucher le voile ferme
   grandEcran.addEventListener('change', closeDrawer); // rotation ou redimensionnement : remet l'état propre
   for (const b of all<HTMLElement>('.nav-item')) b.addEventListener('click', () => showScreen(b.dataset.screen as ScreenId)); // entrées du menu
-  for (const b of all<HTMLElement>('.nav-game')) b.addEventListener('click', () => showScreen(GAMES.find((g) => g.id === b.dataset.game)!.home)); // titre d'un jeu : ouvre son accueil
+  const lusJeux = loadJson('nav.jeux'); // plis mémorisés
+  const plisJeux = typeof lusJeux === 'object' && lusJeux !== null ? (lusJeux as Record<string, unknown>) : {}; // objet sûr
+  for (const g of GAMES) for (const l of all<HTMLElement>('[data-game-list]')) if (l.dataset.gameList === g.id) l.hidden = plisJeux[g.id] === false; // dépliés par défaut
+  for (const b of all<HTMLElement>('.nav-game')) {
+    b.setAttribute('aria-expanded', String(plisJeux[b.dataset.game ?? ''] !== false)); // état de départ
+    b.addEventListener('click', () => { // titre d'un jeu : plie ou déplie seulement, l'écran (la table) reste
+      const liste = all<HTMLElement>('[data-game-list]').find((l) => l.dataset.gameList === b.dataset.game); // sa liste
+      if (liste) deplier(b.dataset.game ?? '', !!liste.hidden); // inverse
+    });
+  }
   for (const b of all<HTMLElement>('[data-goto]')) b.addEventListener('click', () => showScreen(b.dataset.goto as ScreenId)); // boutons « retour au lanceur »
   const lien = new URLSearchParams(location.search).get('ecran'); // lien profond : ?ecran=oracles
   const cible = SCREENS.includes(lien as ScreenId) ? lien : loadJson('screen'); // priorité au lien, sinon dernier écran

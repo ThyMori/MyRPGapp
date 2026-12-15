@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.58.0 — 2026-12-15
+- Table de jeu en tête du menu, Générique et Anneau Unique se déplient sans quitter la table, zoom dans un élément (double-clic, Lire de près, menu radial), éléments posés plus grands et lisibles
+
 ## 0.57.1 — 2026-12-15
 - Table de jeu : la barre d'encre ne chevauche plus la barre de sélection (empilées, retour à la ligne)
 

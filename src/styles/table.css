@@ -729,8 +729,11 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.tb-fiche-corps { display: flex; flex: 1; flex-direction: column; gap: 2px; min-height: 0; padding: 6px 10px 8px; overflow: hidden; }
-.tb-fiche-ligne { margin: 0; font-size: 0.85rem; color: var(--text); }
+.tb-fiche-corps { display: flex; flex: 1; flex-direction: column; gap: 4px; min-height: 0; padding: 8px 12px 10px; overflow: hidden; }
+.tb-fiche-ligne { margin: 0; font-size: 1.05rem; line-height: 1.35; color: var(--text); }
+.tb-fiche-pied { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; }
+.tb-fiche-pied .tb-fiche-ouvrir { margin-top: 0; }
+.tb-anim { transition: transform 0.3s ease; } /* glissement doux quand on zoome dans un objet */
 .tb-fiche-ouvrir { margin-top: auto; align-self: flex-start; }
 
 /* ───── Encre : feuille d'écriture, traits, barre d'outils de l'encre ───── */

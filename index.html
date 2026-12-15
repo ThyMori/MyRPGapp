@@ -63,6 +63,10 @@
           <button class="btn sidebar-reload" type="button" id="btn-reload" aria-label="Forcer le rechargement" title="Forcer le rechargement">⇄</button>
         </div>
         <nav class="nav" id="nav">
+          <!-- La table de jeu, tout en haut : elle reste affichée quand on déplie un jeu -->
+          <ul class="nav-list nav-table">
+            <li><button class="nav-item nav-item-table" type="button" data-screen="table">Table de jeu</button></li>
+          </ul>
           <p class="nav-section">Jeux</p>
           <!-- Un titre par jeu : sa couleur est la teinte de toute l'interface quand il est actif -->
           <button class="nav-game" type="button" data-game="tor" style="--pastille: hsl(38 52% 60%)">L'Anneau Unique</button>
@@ -75,7 +79,6 @@
             <li><button class="nav-item" type="button" data-screen="lonelog">Carnets (Lonelog)</button></li>
             <li><button class="nav-item" type="button" data-screen="oracles">Oracles</button></li>
             <li><button class="nav-item" type="button" data-screen="perso">Fiche personnage</button></li>
-            <li><button class="nav-item" type="button" data-screen="table">Table de jeu</button></li>
             <li><button class="nav-item" type="button" data-screen="fiche">Personnages BRP</button></li>
             <li><button class="nav-item" type="button" data-screen="carte">Carte</button></li>
             <li><button class="nav-item" type="button" data-screen="archive">Archive</button></li>

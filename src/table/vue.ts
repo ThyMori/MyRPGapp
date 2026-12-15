@@ -63,6 +63,13 @@ export function centrerSur(x: number, y: number, zoom: number, largeur: number, 
   return borner({ zoom: z, tx: largeur / 2 - x * z, ty: hauteur / 2 - y * z }); // le point au milieu de la fenêtre
 }
 
+// Vue qui cadre UN objet : il remplit la fenêtre (à la marge près), pour le lire et l'éditer à l'aise.
+export function cadrer(o: { x: number; y: number; w: number; h: number }, largeur: number, hauteur: number, marge = 24): Vue {
+  const zx = (largeur - 2 * marge) / Math.max(1, o.w); // zoom pour la largeur
+  const zy = (hauteur - 2 * marge) / Math.max(1, o.h); // zoom pour la hauteur
+  return centrerSur(o.x + o.w / 2, o.y + o.h / 2, Math.min(zx, zy), largeur, hauteur); // centré sur l'objet
+}
+
 // Vue qui montre tous les objets (avec une marge en pixels). Sans objet : vue neutre centrée sur l'origine.
 export function toutVoir(objets: ObjetTable[], largeur: number, hauteur: number, marge = 40): Vue {
   if (!objets.length) return centrerSur(0, 0, 1, largeur, hauteur); // table vide
