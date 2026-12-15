@@ -4,7 +4,7 @@ import { estImageSure, imagesDe } from './images'; // images des cartes
 import { sanitizeTable } from './sanitize'; // remise en ordre
 
 export const FORMAT = 'myrpgapp-table'; // marque du fichier
-export const VERSION_FICHIER = 2; // numéro du format (1 = sans images, 2 = images des cartes dans `images` ; à monter si la structure change de façon incompatible)
+export const VERSION_FICHIER = 3; // numéro du format (1 = sans images, 2 = images des cartes dans `images`, 3 = encre des blocs d'écriture et des cartes ; à monter si la structure change de façon incompatible)
 export const TAILLE_MAX_FICHIER = 80_000_000; // 80 Mo (les images des cartes sont dans le fichier)
 
 // Le texte d'un fichier d'export pour une table. `images` = les images gardées à part (identifiant → data URL) ; seules celles que la table utilise sont écrites.

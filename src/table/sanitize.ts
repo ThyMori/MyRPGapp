@@ -2,6 +2,7 @@
 import { COORD_MAX, COULEURS, GENRES_FICHE, JEUX_FICHE, MAX_CARTES, MAX_LIGNES_FICHE, MAX_LIGNE_FICHE, MAX_NOM, MAX_NOM_PIN, MAX_NOTE_PIN, MAX_OBJETS, MAX_PINS, MAX_TABLES, MAX_TEXTE, PIN_COULEURS, TYPES_CONNUS, nouvelId, vueDepart, type CouleurNote, type CouleurPin, type GenreFiche, type JeuFiche, type ObjetTable, type Pin, type TableJeu, type Vue } from './model'; // modèle
 import { largeurCarte, ratioSur } from './cartes'; // proportions des cartes
 import { sanitizeGrille } from './grille'; // grille d'hexagones
+import { sanitizeTraits } from './encre'; // encre
 import { fondSur } from './fond'; // fond de la table
 import { TAILLE_MAX, TAILLE_MIN, NOTE_H, NOTE_W } from './objets'; // tailles
 import { borner } from './vue'; // vue bornée
@@ -58,8 +59,9 @@ export function sanitizeObjet(raw: unknown): ObjetTable | null {
   if (o.type === 'carte') {
     const ratio = ratioSur(typeof o.ratio === 'number' ? o.ratio : 1); // proportions
     const w = largeurCarte(nombre(o.w, 0, 1e9, 640), ratio); // largeur bornée
-    return { ...base, w, h: w / ratio, type: 'carte', imageId: typeof o.imageId === 'string' ? o.imageId.slice(0, 80) : '', nom: texte(o.nom, MAX_NOM_PIN), ratio, pins: sanitizePins(o.pins), ...(o.grille !== undefined ? { grille: sanitizeGrille(o.grille) } : {}) }; // carte (la hauteur suit les proportions)
+    return { ...base, w, h: w / ratio, type: 'carte', imageId: typeof o.imageId === 'string' ? o.imageId.slice(0, 80) : '', nom: texte(o.nom, MAX_NOM_PIN), ratio, pins: sanitizePins(o.pins), ...(o.grille !== undefined ? { grille: sanitizeGrille(o.grille) } : {}), ...(sanitizeTraits(o.encre).length ? { encre: sanitizeTraits(o.encre) } : {}) }; // carte (la hauteur suit les proportions)
   }
+  if (o.type === 'ecriture') return { ...base, type: 'ecriture', traits: sanitizeTraits(o.traits) }; // bloc d'écriture
   if (o.type === 'fiche') {
     const jeu = JEUX_FICHE.includes(o.jeu as JeuFiche) ? (o.jeu as JeuFiche) : null; // jeu connu
     const persoId = typeof o.persoId === 'string' ? o.persoId.slice(0, 80) : ''; // fiche complète

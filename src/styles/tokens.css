@@ -92,6 +92,13 @@
   --grille-trait: hsl(0 0% 100% / 0.85); /* trait de la grille d'hexagones : clair, lisible sur une carte sombre */
   --pin-bord: hsl(0 0% 100%); /* liseré clair des pins, lisible sur toute image */
   --note-ink: hsl(25 25% 14%); /* encre des notes */
+  --encre-noir: hsl(225 20% 12%); /* encre noire du stylo */
+  --encre-rouge: hsl(2 78% 46%); /* encre rouge */
+  --encre-bleu: hsl(220 80% 42%); /* encre bleue */
+  --encre-vert: hsl(135 60% 30%); /* encre verte */
+  --encre-jaune: hsl(52 100% 55%); /* encre jaune (surtout pour le surligneur) */
+  --ecriture-papier: hsl(45 30% 95%); /* feuille d'écriture */
+  --ecriture-ligne: hsl(210 40% 80% / 0.55); /* lignes de la feuille */
   --note-shadow: hsl(0 0% 0% / 0.4); /* ombre portée des notes */
 
   /* Carnets Lonelog : une couleur par famille de ligne (marge et symbole). */

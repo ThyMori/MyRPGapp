@@ -57,6 +57,24 @@ export interface Grille {
   dy: number; // décalage vertical, de 0 à 1
 }
 
+// Outils d'encre : le stylo (trait plein, sensible à la pression) et le surligneur (large, transparent). La gomme n'est pas un trait.
+export const OUTILS_ENCRE = ['stylo', 'surligneur'] as const;
+export type OutilEncre = (typeof OUTILS_ENCRE)[number]; // l'un des deux
+
+// Couleurs d'encre (les teintes réelles sont des variables CSS --encre-… de tokens.css).
+export const ENCRES = ['noir', 'rouge', 'bleu', 'vert', 'jaune'] as const;
+export type CouleurEncre = (typeof ENCRES)[number]; // l'une des couleurs
+
+// Un trait d'encre : une suite de points lissée au dessin. Léger : points entiers au dixième près, une seule valeur de pression.
+// Unités : celles de l'objet qui le porte (pixels d'une Écriture ; millièmes de la largeur d'une carte, pour que l'encre suive la carte).
+export interface Trait {
+  o: OutilEncre; // stylo ou surligneur
+  c: CouleurEncre; // couleur
+  l: number; // largeur de base, dans les unités de l'objet
+  k: number; // pression moyenne du stylet, de 0 à 100 (50 = souris ou doigt)
+  p: number[]; // x0, y0, x1, y1… (au moins un point)
+}
+
 // Une carte : une image posée sur la table, avec ses pins. L'image elle-même n'est PAS dans la table (trop lourde pour le
 // stockage local) : elle est gardée à part (IndexedDB, voir src/state/images.ts) et retrouvée par son identifiant.
 export interface Carte extends ObjetBase {
@@ -66,6 +84,13 @@ export interface Carte extends ObjetBase {
   ratio: number; // largeur / hauteur de l'image : la carte garde ses proportions
   pins: Pin[]; // pins posés
   grille?: Grille; // grille d'hexagones et échelle (absente = jamais réglée)
+  encre?: Trait[]; // encre écrite directement sur la carte (unités : millièmes de la largeur)
+}
+
+// Un bloc d'écriture : une feuille sur la table où l'on écrit au stylet. Les traits sont dans les pixels de la feuille.
+export interface Ecriture extends ObjetBase {
+  type: 'ecriture'; // type d'objet
+  traits: Trait[]; // encre
 }
 
 // Le jeu dont vient une fiche posée sur la table : « tor » = écran Personnages, « brp » = Personnages BRP (GodHorizon).
@@ -95,10 +120,10 @@ export interface Inconnu extends ObjetBase {
 }
 
 // Tous les objets possibles.
-export type ObjetTable = Sticky | Carte | FicheTable | Inconnu;
+export type ObjetTable = Sticky | Carte | FicheTable | Ecriture | Inconnu;
 
 // Les types que cette version sait dessiner et modifier.
-export const TYPES_CONNUS = ['sticky', 'carte', 'fiche'] as const;
+export const TYPES_CONNUS = ['sticky', 'carte', 'fiche', 'ecriture'] as const;
 
 // La vue sur le canevas : écran = canevas × zoom + (tx, ty).
 export interface Vue {
@@ -128,6 +153,9 @@ export const MAX_NOM_PIN = 80; // caractères du nom d'un pin ou d'une carte
 export const MAX_NOTE_PIN = 2000; // caractères de la note d'un pin
 export const MAX_LIGNES_FICHE = 6; // lignes de résumé d'une fiche
 export const MAX_LIGNE_FICHE = 80; // caractères par ligne de résumé
+export const MAX_TRAITS = 3000; // traits par objet
+export const MAX_POINTS_TRAIT = 1500; // points par trait
+export const MAX_POINTS_ENCRE = 60000; // points d'encre par objet (le stockage local est petit)
 export const MAX_NOM = 80; // caractères du nom d'une table
 export const COORD_MAX = 1_000_000; // les objets restent dans un carré de 2 millions de côté (évite les valeurs absurdes)
 

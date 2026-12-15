@@ -3,7 +3,7 @@
 // local, les images des cartes dans IndexedDB) ; une table s'exporte et s'importe en fichier JSON, images comprises.
 // La logique (vue, objets, cartes, remise en ordre, fichier) est dans src/table/ ; ici il n'y a que le dessin et les gestes.
 import { loadCourante, loadTables, saveCourante, saveTables } from '../state/table'; // mémoire locale
-import { COULEURS, MAX_CARTES, MAX_NOM_PIN, PIN_COULEURS, nouvelId, type Carte, type CouleurNote, type FicheTable, type CouleurPin, type ObjetTable, type Pin, type TableJeu } from '../table/model'; // modèle
+import { COULEURS, ENCRES, MAX_CARTES, MAX_NOM_PIN, PIN_COULEURS, nouvelId, type Carte, type CouleurNote, type FicheTable, type CouleurPin, type ObjetTable, type Pin, type TableJeu } from '../table/model'; // modèle
 import { cheminHexagones, echelleTexte, grilleDefaut, largeurKm, reglerGrille, TAILLE_GRILLE_MAX, TAILLE_GRILLE_MIN } from '../table/grille'; // grille d'hexagones et échelle
 import { DELAI_APPUI_LONG, aBouge } from '../table/radial'; // appui long
 import { fermerRadial, ouvrirRadial, radialOuvert, type EntreeRadial } from '../ui/menuRadial'; // menu radial
@@ -27,6 +27,8 @@ import { brpListe, brpOuvrir } from './brp'; // fiches BRP
 import { characterListe, characterOuvrir } from './characters'; // fiches de l'écran Personnages
 import { actualiserFiches, creerFiche, ficheDeja, toutesLesEntrees, type EntreeFiche } from '../table/fiches'; // fiches posées sur la table
 import { showToast } from '../ui/toast'; // messages
+import { annulerEncre, choisirCouleur, choisirOutil, couleurEncre, fabriquerEncre, initEncre, oublierHistorique, redessinerEncre, toutEffacer } from '../ui/encreTable'; // encre (stylet)
+import { creerEcriture, traitsDe } from '../table/encre'; // encre : logique
 
 let tables: TableJeu[] = []; // toutes les tables
 let table: TableJeu; // table ouverte
@@ -175,6 +177,8 @@ function remplirCarte(e: HTMLElement, o: Carte): void {
   zone.append(img); // image
   const g = fabriquerGrille(o); // grille d'hexagones
   if (g) zone.append(...g); // grille et échelle sous les pins
+  const encre = fabriquerEncre(o); // encre écrite sur la carte
+  if (encre) zone.append(encre); // sous les pins
   for (const p of o.pins) zone.append(fabriquerPin(p)); // pins
   void chargerImage(o.imageId).then((d) => {
     if (d) img.src = d; // image trouvée
@@ -233,6 +237,14 @@ function fabriquer(o: ObjetTable): HTMLElement {
     remplirCarte(e, o); // carte et ses pins
   } else if (o.type === 'fiche') {
     remplirFiche(e, o); // fiche de personnage en version carte
+  } else if (o.type === 'ecriture') {
+    e.classList.add('tb-ecriture'); // feuille d'écriture
+    const tete = e.querySelector('.tb-tete'); // poignée
+    if (tete) tete.textContent = 'Écriture'; // titre
+    const zone = el('div', 'tb-encre-zone'); // zone d'écriture
+    const encre = fabriquerEncre(o); // encre
+    if (encre) zone.append(encre); // dans la zone
+    e.append(zone, el('div', 'tb-coin')); // zone et coin de redimensionnement
   } else {
     e.classList.add('tb-inconnu'); // objet d'un type inconnu
     e.append(el('p', 'tb-inconnu-texte', `Objet « ${o.typeOrigine} » : ta version de l'app ne sait pas encore l'afficher. Il est gardé tel quel.`)); // explication
@@ -300,6 +312,18 @@ function ajouterNote(): void {
   rendre(); // redessine
   sauver(); // enregistre
   vuesEl.get(n.id)?.querySelector('textarea')?.focus({ preventScroll: true }); // prête à écrire
+}
+
+// Ajoute une feuille d'écriture au milieu de ce qu'on voit, et allume l'encre (la souris peut y écrire ; le stylet n'en a pas besoin).
+function ajouterEcriture(): void {
+  const c = centreVu(); // centre de la vue
+  const decalage = (table.objets.length % 6) * 18; // chaque feuille neuve est un peu décalée
+  const n = creerEcriture(table.objets, c.x + decalage, c.y + decalage); // feuille neuve
+  table.objets = [...table.objets, n]; // ajoutée
+  selection = n.id; // sélectionnée
+  rendre(); // redessine
+  sauver(); // enregistre
+  choisirOutil('stylo'); // l'encre est prête
 }
 
 // Couleur de la dernière note utilisée (jaune au départ), pour que les notes neuves se ressemblent si on le veut.
@@ -484,8 +508,8 @@ function renommerSelection(): void {
 function supprimerSelection(): void {
   const o = selection ? objet(selection) : undefined; // objet
   if (!o) return; // rien
-  const important = o.type === 'inconnu' || o.type === 'carte' || (o.type === 'sticky' && o.texte.trim() !== ''); // il y a quelque chose à perdre
-  const question = o.type === 'inconnu' ? 'Supprimer cet objet ? Ta version de l\'app ne sait pas le recréer.' : o.type === 'carte' ? `Supprimer la carte « ${o.nom || 'sans nom'} » et ses ${o.pins.length} pin(s) ? L'image sera effacée de l'appareil (pense à exporter la table avant).` : 'Supprimer cette note ?'; // texte de la question
+  const important = o.type === 'inconnu' || o.type === 'carte' || (o.type === 'ecriture' && o.traits.length > 0) || (o.type === 'sticky' && o.texte.trim() !== ''); // il y a quelque chose à perdre
+  const question = o.type === 'inconnu' ? 'Supprimer cet objet ? Ta version de l\'app ne sait pas le recréer.' : o.type === 'carte' ? `Supprimer la carte « ${o.nom || 'sans nom'} » et ses ${o.pins.length} pin(s) ? L'image sera effacée de l'appareil (pense à exporter la table avant).` : o.type === 'ecriture' ? 'Supprimer cette feuille et son écriture ?' : 'Supprimer cette note ?'; // texte de la question
   if (important && !window.confirm(question)) return; // refus
   table.objets = retirer(table.objets, o.id); // retirée
   if (o.type === 'carte') libererImages([o.imageId]); // son image n'a plus de raison d'être gardée (sauf copie ailleurs)
@@ -517,9 +541,9 @@ function initGestesFond(): (pointeur: number) => void {
 
   surface.addEventListener('pointerdown', (e) => {
     const cible = e.target as HTMLElement; // élément touché
-    const imageCarte = cible.closest('.tb-carte-img') !== null && cible.closest('.tb-pin') === null; // l'image d'une carte (hors pins) : on y déplace la vue, comme sur le fond
+    const imageCarte = cible.closest('.tb-carte-img, .tb-encre-zone') !== null && cible.closest('.tb-pin') === null; // l'image d'une carte (hors pins) : on y déplace la vue, comme sur le fond
     const surObjet = cible.closest('.tb-objet') !== null && !imageCarte; // le doigt est sur une note, une poignée ou un pin
-    if (cible.closest('.tb-selection, .tb-pin-panneau, .tb-grille-panneau, .tb-radial, .tb-outils')) return; // la barre de sélection et le panneau du pin gèrent leurs boutons
+    if (cible.closest('.tb-selection, .tb-pin-panneau, .tb-grille-panneau, .tb-radial, .tb-outils, .tb-encre-barre')) return; // la barre de sélection et le panneau du pin gèrent leurs boutons
     if (doigts.size === 0) surImage = imageCarte; // départ d'un geste
     if (surObjet && doigts.size === 0) return; // un premier doigt sur une note : c'est la note qui répond ; un second doigt, lui, peut pincer
     if (e.pointerType === 'mouse' && e.button !== 0 && e.button !== 1) return; // clic droit : rien
@@ -634,7 +658,7 @@ function initGestesObjets(): void {
     table.objets = geste.mode === 'deplacer' ? deplacer(table.objets, geste.id, dx, dy) : redimensionner(table.objets, geste.id, dx, dy); // applique
     const o = objet(geste.id); // objet modifié
     const el0 = vuesEl.get(geste.id); // élément
-    if (o && el0) placer(el0, o); // met à jour sans tout redessiner
+    if (o && el0) { placer(el0, o); if (o.type === 'ecriture' || o.type === 'carte') redessinerEncre(el0, o); } // met à jour sans tout redessiner (l'encre suit la taille)
     sauver(); // enregistre
   });
 
@@ -685,6 +709,17 @@ function entreesRadial(id: string, pinId: string | undefined, clientX: number, c
     { libelle: 'Devant', signe: '⬆', action: () => { table.objets = mettreDevant(table.objets, id); rendre(); sauver(); } }, // au premier plan
     { libelle: 'Supprimer', signe: '✖', danger: true, action: supprimerSelection }, // retire
   ];
+  const encreMenu = (): EntreeRadial => ({
+    libelle: 'Encre', signe: '✒', sous: [
+      { libelle: 'Stylo', signe: '✒', action: () => choisirOutil('stylo') }, // écrire
+      { libelle: 'Surligneur', signe: '🖍', action: () => choisirOutil('surligneur') }, // surligner
+      { libelle: 'Gomme', signe: '⌫', action: () => choisirOutil('gomme') }, // effacer des traits
+      { libelle: 'Couleur', signe: '◐', sous: ENCRES.map((c): EntreeRadial => ({ libelle: c[0].toUpperCase() + c.slice(1), signe: c === couleurEncre() ? '✓' : '', teinte: c, encre: true, action: () => choisirCouleur(c) })) }, // couleurs d'encre
+      { libelle: 'Annuler', signe: '↶', action: annulerEncre }, // dernier trait
+      { libelle: 'Tout effacer', signe: '✖', danger: true, action: () => { if (traitsDe(objet(id)).length && window.confirm('Effacer toute l\'encre de cet objet ? (tu pourras annuler)')) toutEffacer(id); } }, // vide
+    ],
+  }); // sous-menu de l'encre
+  if (o.type === 'ecriture') return [encreMenu(), ...commun]; // feuille d'écriture
   if (o.type === 'sticky') {
     const couleurs: EntreeRadial[] = COULEURS.map((c) => ({ libelle: COULEUR_LIBELLE[c], signe: '', teinte: c, couleurNote: true, action: () => colorier(c) })); // une pastille par couleur
     return [{ libelle: 'Couleur', signe: '◐', sous: couleurs }, ...commun]; // couleur d'abord
@@ -698,6 +733,7 @@ function entreesRadial(id: string, pinId: string | undefined, clientX: number, c
     if (surImage) haut.push({ libelle: 'Pin ici', signe: '📍', action: () => poserPin(id, clientX, clientY, true) }); // pin à l'endroit pressé
     haut.push({ libelle: 'Grille', signe: '⬡', action: () => ouvrirGrille(id) }); // échelle et hexagones
     haut.push({ libelle: 'Renommer', signe: '✎', action: renommerSelection }); // nom
+    haut.push(encreMenu()); // encre sur la carte
     return [...haut, ...commun]; // puis les actions communes
   }
   return commun.filter((e) => e.libelle !== 'Dupliquer'); // objet inconnu : on ne sait pas le copier proprement
@@ -720,7 +756,7 @@ function initAppuiLong(lacher: (pointeur: number) => void): void {
     const cible = e.target as HTMLElement; // élément touché
     if (deplacementArme && !cible.closest(`[data-id="${deplacementArme}"]`)) desarmerDeplacement(); // toucher ailleurs annule le déplacement choisi
     if (!e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) return; // un seul doigt, clic gauche
-    if (cible.closest('.tb-radial, .tb-selection, .tb-pin-panneau, .tb-grille-panneau, .tb-outils, .tb-coin, .tb-tete')) return; // pas sur l'interface, ni sur le coin ou la barre du haut (qui servent à déplacer tout de suite) ; le texte d'une note, lui, répond
+    if (cible.closest('.tb-radial, .tb-selection, .tb-pin-panneau, .tb-grille-panneau, .tb-outils, .tb-encre-barre, .tb-coin, .tb-tete')) return; // pas sur l'interface, ni sur le coin ou la barre du haut (qui servent à déplacer tout de suite) ; le texte d'une note, lui, répond
     const objetEl = cible.closest<HTMLElement>('.tb-objet'); // objet touché
     const id = objetEl?.dataset.id; // son identifiant
     if (!id || deplacementArme === id) return; // pas un objet (ou déjà armé pour glisser)
@@ -752,7 +788,7 @@ function initAppuiLong(lacher: (pointeur: number) => void): void {
   window.addEventListener('pointerup', fin); // levé hors de la surface
   surface.addEventListener('contextmenu', (e) => { // clic droit à la souris : même menu
     const cible = e.target as HTMLElement; // élément touché
-    if (cible.closest('.tb-pin-panneau, .tb-grille-panneau, .tb-radial, .tb-selection')) return; // les panneaux gardent le menu du navigateur
+    if (cible.closest('.tb-pin-panneau, .tb-grille-panneau, .tb-radial, .tb-selection, .tb-encre-barre')) return; // les panneaux gardent le menu du navigateur
     e.preventDefault(); // pas le menu du navigateur sur la table (ni sur le texte d'une note : le menu radial le remplace)
     if (radialOuvert()) return; // l'appui long l'a déjà ouvert (le navigateur tactile envoie aussi ce clic droit)
     const objetEl = cible.closest<HTMLElement>('.tb-objet'); // objet touché
@@ -1002,6 +1038,7 @@ function ouvrir(id: string): void {
   if (!t) return; // inconnue
   if (table) sauverMaintenant(); // enregistre l'ancienne
   table = t; // nouvelle table
+  oublierHistorique(); // on n'annule pas l'encre d'une autre table
   selection = null; // plus de sélection
   saveCourante(t.id); // mémorise
   remplirListe(); // liste
@@ -1132,6 +1169,7 @@ export function initTable(): void {
   byId('tb-carte-nom').addEventListener('click', renommerSelection); // renommer la carte
 
   byId('tb-ajouter').addEventListener('click', ajouterNote); // + Note
+  byId('tb-ecriture').addEventListener('click', ajouterEcriture); // + Écriture
   byId('tb-supprimer').addEventListener('click', supprimerSelection); // supprimer la note
   byId('tb-dupliquer').addEventListener('click', dupliquerSelection); // dupliquer la note
   byId('tb-tout').addEventListener('click', () => { const { w, h } = taille(); table.vue = toutVoir(table.objets, w, h); appliquerVue(); sauver(); }); // tout voir
@@ -1153,6 +1191,7 @@ export function initTable(): void {
   menuTables?.addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('.tb-tables-menu button')) menuTables.open = false; }); // se referme après un choix
   byId('tb-surface').addEventListener('pointerdown', () => { if (menuTables) menuTables.open = false; }); // et quand on touche la table
 
+  initEncre({ surface: byId('tb-surface'), objets: () => table.objets, remplacer: (o) => { table.objets = o; }, element: (id) => vuesEl.get(id), choisir: (id, devant) => choisir(id, devant), sauver }); // encre (avant les autres gestes : le stylet passe en premier)
   const lacher = initGestesFond(); // gestes sur le fond
   initAppuiLong(lacher); // appui long : menu radial
   initOutils(); // barre d'outils : pin à glisser
