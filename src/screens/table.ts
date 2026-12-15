@@ -3,7 +3,7 @@
 // local, les images des cartes dans IndexedDB) ; une table s'exporte et s'importe en fichier JSON, images comprises.
 // La logique (vue, objets, cartes, remise en ordre, fichier) est dans src/table/ ; ici il n'y a que le dessin et les gestes.
 import { loadCourante, loadTables, saveCourante, saveTables } from '../state/table'; // mémoire locale
-import { COULEURS, ENCRES, MAX_CARTES, MAX_NOM_PIN, PIN_COULEURS, nouvelId, type Carte, type CouleurNote, type FicheTable, type PieceTable, type CouleurPin, type ObjetTable, type Pin, type TableJeu } from '../table/model'; // modèle
+import { COULEURS, ENCRES, MAX_CARTES, MAX_NOM_PIN, PIN_COULEURS, nouvelId, type Carte, type CouleurNote, type FicheTable, type PieceTable, type CouleurPin, type ObjetTable, type Pin, type TableJeu, type Vue } from '../table/model'; // modèle
 import { cheminHexagones, echelleTexte, grilleDefaut, largeurKm, reglerGrille, TAILLE_GRILLE_MAX, TAILLE_GRILLE_MIN } from '../table/grille'; // grille d'hexagones et échelle
 import { DELAI_APPUI_LONG, aBouge } from '../table/radial'; // appui long
 import { fermerRadial, ouvrirRadial, radialOuvert, type EntreeRadial } from '../ui/menuRadial'; // menu radial
@@ -30,7 +30,7 @@ import { carnetOuvrir, carnetsListe } from './lonelog'; // carnets
 import { oracleOuvrir, oraclesListe } from './oracles'; // oracles
 import { actualiserPieces, creerPiece, entreeCarnet, entreeOracle, pieceDeja, type EntreePiece } from '../table/pieces'; // pages du classeur posées sur la table
 import { showToast } from '../ui/toast'; // messages
-import { annulerEncre, choisirCouleur, choisirOutil, couleurEncre, fabriquerEncre, reglerStyletCartes, styletSurCartes, initEncre, oublierHistorique, redessinerEncre, toutEffacer } from '../ui/encreTable'; // encre (stylet)
+import { encreAllumee, annulerEncre, choisirCouleur, choisirOutil, couleurEncre, fabriquerEncre, reglerStyletCartes, styletSurCartes, initEncre, oublierHistorique, redessinerEncre, toutEffacer } from '../ui/encreTable'; // encre (stylet)
 import { creerEcriture, traitsDe } from '../table/encre'; // encre : logique
 import { creerPion, etiquetteSure, initiale, modifierPion, prochainNumero, tailleApresTirage } from '../table/pions'; // pions
 import { PION_COULEURS, PION_FORMES, type CouleurPion, type FormePion, type Pion } from '../table/model'; // types des pions
@@ -206,6 +206,8 @@ function ouvrirFiche(o: FicheTable): void {
 }
 
 // Zoome DANS un objet : la vue le cadre pour qu'il remplisse la table (lecture et édition à une échelle confortable).
+let vueAvantZoom: Vue | null = null; // vue d'avant le dernier zoom dans un objet (pour y revenir)
+let objetZoome: string | null = null; // objet actuellement cadré
 function zoomerDans(id: string): void {
   const o = objet(id); // l'objet
   const { w, h } = taille(); // fenêtre
@@ -213,7 +215,10 @@ function zoomerDans(id: string): void {
   const m = byId('tb-monde'); // canevas
   m.classList.add('tb-anim'); // glissement doux de la vue
   window.setTimeout(() => m.classList.remove('tb-anim'), 350); // puis on le retire (le déplacement au doigt ne doit pas traîner)
-  table.vue = cadrer(o, w, h); // vue cadrée
+  const cadre = cadrer(o, w, h); // vue cadrée
+  const dejaCadre = objetZoome === id && vueAvantZoom !== null && Math.abs(table.vue.zoom - cadre.zoom) < 0.02 * cadre.zoom && Math.abs(table.vue.tx - cadre.tx) < 4 && Math.abs(table.vue.ty - cadre.ty) < 4; // on y est déjà
+  if (dejaCadre && vueAvantZoom) { table.vue = vueAvantZoom; vueAvantZoom = null; objetZoome = null; } // second double clic : retour à la vue d'avant
+  else { if (objetZoome !== id || !vueAvantZoom) vueAvantZoom = { ...table.vue }; objetZoome = id; table.vue = cadre; } // cadre l'objet en retenant d'où l'on vient
   appliquerVue(); // applique
   sauver(); // retient
 }
@@ -1340,12 +1345,15 @@ export function initTable(): void {
   byId('tb-ecriture').addEventListener('click', ajouterEcriture); // + Écriture
   byId('tb-supprimer').addEventListener('click', supprimerSelection); // supprimer la note
   byId('tb-dupliquer').addEventListener('click', dupliquerSelection); // dupliquer la note
-  byId('tb-surface').addEventListener('dblclick', (e) => { // double clic ou double toucher sur une fiche, une page ou une carte : on zoome dedans
+  let dernierPointeur = 'mouse'; // type du dernier appui (le stylet qui écrit ne doit pas zoomer)
+  byId('tb-surface').addEventListener('pointerdown', (e) => { dernierPointeur = e.pointerType; }, true); // retient souris, doigt ou stylet
+  byId('tb-surface').addEventListener('dblclick', (e) => { // double clic ou double toucher sur N'IMPORTE QUEL objet : on le cadre plein table (un second le ramène)
     const cible = e.target as HTMLElement; // élément visé
-    if (cible.closest('button, textarea, input, select, .tb-pin')) return; // les commandes gardent leur geste
+    if (cible.closest('button, textarea, input, select, [contenteditable], .tb-pin, .tb-coin, .tb-radial, .tb-selection, .tb-encre-barre, .tb-outils')) return; // les commandes et le texte en cours d'édition gardent leur geste
+    if (dernierPointeur === 'pen') return; // le stylet écrit
+    if (encreAllumee() && cible.closest('.tb-encre-zone')) return; // l'encre est allumée : la souris écrit
     const id = cible.closest<HTMLElement>('.tb-objet')?.dataset.id; // objet visé
-    const o = id ? objet(id) : undefined; // son modèle
-    if (id && (o?.type === 'piece' || o?.type === 'fiche' || o?.type === 'carte')) zoomerDans(id); // cadre
+    if (id && objet(id)) zoomerDans(id); // cadre
   });
   byId('tb-tout').addEventListener('click', () => { const { w, h } = taille(); table.vue = toutVoir(table.objets, w, h); appliquerVue(); sauver(); }); // tout voir
   byId('tb-zoom').addEventListener('click', () => { const { w, h } = taille(); const c = versCanevas(table.vue, w / 2, h / 2); table.vue = centrerSur(c.x, c.y, 1, w, h); appliquerVue(); sauver(); }); // retour à 100 %

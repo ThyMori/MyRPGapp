@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.59.2 — 2026-12-15
+- Table de jeu : double-clic ou double toucher sur n'importe quel objet pour le cadrer plein table, un second pour revenir
+
 ## 0.59.1 — 2026-12-15
 - Table de jeu : le contenu des fiches et pages posées se met à l'échelle de la carte (texte lisible quand on agrandit ou zoome)
 
