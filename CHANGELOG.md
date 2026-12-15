@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.47.0 — 2026-12-15
+- Table de jeu (phase 2) : cartes (images réduites, IndexedDB) avec pins déplaçables, export / import avec images
+
 ## 0.46.0 — 2026-12-15
 - Table de jeu (phase 1) : canevas infini, notes collantes, plusieurs tables, export / import
 

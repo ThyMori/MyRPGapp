@@ -26,6 +26,31 @@ export interface Sticky extends ObjetBase {
   couleur: CouleurNote; // couleur du papier
 }
 
+// Couleurs des pins posés sur une carte (les teintes réelles sont des variables CSS --pin-… de tokens.css).
+export const PIN_COULEURS = ['rouge', 'bleu', 'vert', 'jaune', 'violet', 'noir'] as const;
+export type CouleurPin = (typeof PIN_COULEURS)[number]; // l'une des couleurs
+
+// Un pin posé sur une carte. Sa place est RELATIVE à l'image (0 = bord gauche / haut, 1 = bord droit / bas) :
+// il reste au bon endroit quand on déplace ou qu'on redimensionne la carte.
+export interface Pin {
+  id: string; // identifiant (unique dans la carte)
+  x: number; // abscisse relative, de 0 à 1
+  y: number; // ordonnée relative, de 0 à 1
+  nom: string; // nom affiché à côté du pin
+  note: string; // petit texte libre
+  couleur: CouleurPin; // couleur de la tête
+}
+
+// Une carte : une image posée sur la table, avec ses pins. L'image elle-même n'est PAS dans la table (trop lourde pour le
+// stockage local) : elle est gardée à part (IndexedDB, voir src/state/images.ts) et retrouvée par son identifiant.
+export interface Carte extends ObjetBase {
+  type: 'carte'; // type d'objet
+  imageId: string; // identifiant de l'image dans la banque d'images ('' = image absente)
+  nom: string; // nom de la carte (« Lannion », « Donjon niveau 2 »…)
+  ratio: number; // largeur / hauteur de l'image : la carte garde ses proportions
+  pins: Pin[]; // pins posés
+}
+
 // Un objet d'un type inconnu de cette version : conservé tel quel pour ne rien perdre.
 export interface Inconnu extends ObjetBase {
   type: 'inconnu'; // marque de repli
@@ -34,10 +59,10 @@ export interface Inconnu extends ObjetBase {
 }
 
 // Tous les objets possibles.
-export type ObjetTable = Sticky | Inconnu;
+export type ObjetTable = Sticky | Carte | Inconnu;
 
 // Les types que cette version sait dessiner et modifier.
-export const TYPES_CONNUS = ['sticky'] as const;
+export const TYPES_CONNUS = ['sticky', 'carte'] as const;
 
 // La vue sur le canevas : écran = canevas × zoom + (tx, ty).
 export interface Vue {
@@ -60,6 +85,10 @@ export interface TableJeu {
 export const MAX_TABLES = 50; // nombre de tables
 export const MAX_OBJETS = 1000; // objets par table
 export const MAX_TEXTE = 5000; // caractères par note
+export const MAX_CARTES = 30; // cartes (images) par table
+export const MAX_PINS = 200; // pins par carte
+export const MAX_NOM_PIN = 80; // caractères du nom d'un pin ou d'une carte
+export const MAX_NOTE_PIN = 2000; // caractères de la note d'un pin
 export const MAX_NOM = 80; // caractères du nom d'une table
 export const COORD_MAX = 1_000_000; // les objets restent dans un carré de 2 millions de côté (évite les valeurs absurdes)
 

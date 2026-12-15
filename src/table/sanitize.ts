@@ -1,5 +1,6 @@
 // Remise en ordre des tables lues dans le stockage ou dans un fichier : tout ce qui est abîmé est complété, rien n'est jamais jeté sans raison.
-import { COORD_MAX, COULEURS, MAX_NOM, MAX_OBJETS, MAX_TABLES, MAX_TEXTE, TYPES_CONNUS, nouvelId, vueDepart, type CouleurNote, type ObjetTable, type TableJeu, type Vue } from './model'; // modèle
+import { COORD_MAX, COULEURS, MAX_CARTES, MAX_NOM, MAX_NOM_PIN, MAX_NOTE_PIN, MAX_OBJETS, MAX_PINS, MAX_TABLES, MAX_TEXTE, PIN_COULEURS, TYPES_CONNUS, nouvelId, vueDepart, type CouleurNote, type CouleurPin, type ObjetTable, type Pin, type TableJeu, type Vue } from './model'; // modèle
+import { largeurCarte, ratioSur } from './cartes'; // proportions des cartes
 import { TAILLE_MAX, TAILLE_MIN, NOTE_H, NOTE_W } from './objets'; // tailles
 import { borner } from './vue'; // vue bornée
 
@@ -11,6 +12,29 @@ function nombre(v: unknown, min: number, max: number, repli: number): number {
 // Texte limité en longueur.
 function texte(v: unknown, max: number): string {
   return typeof v === 'string' ? v.slice(0, max) : ''; // texte ou vide
+}
+
+// Remet les pins d'une carte en ordre (identifiants uniques, places dans l'image, textes limités).
+function sanitizePins(raw: unknown): Pin[] {
+  if (!Array.isArray(raw)) return []; // pas de liste
+  const pins: Pin[] = []; // pins valides
+  const vus = new Set<string>(); // identifiants déjà pris
+  for (const r of raw.slice(0, MAX_PINS)) {
+    if (typeof r !== 'object' || r === null || Array.isArray(r)) continue; // abîmé
+    const p = r as Record<string, unknown>; // pin lu
+    let id = typeof p.id === 'string' && p.id ? p.id.slice(0, 80) : nouvelId(); // identifiant
+    if (vus.has(id)) id = nouvelId(); // doublon : nouvel identifiant
+    vus.add(id); // pris
+    pins.push({
+      id, // identifiant
+      x: nombre(p.x, 0, 1, 0.5), // place relative
+      y: nombre(p.y, 0, 1, 0.5), // idem
+      nom: texte(p.nom, MAX_NOM_PIN), // nom
+      note: texte(p.note, MAX_NOTE_PIN), // note
+      couleur: PIN_COULEURS.includes(p.couleur as CouleurPin) ? (p.couleur as CouleurPin) : 'rouge', // couleur connue
+    });
+  }
+  return pins;
 }
 
 // Remet un objet en ordre (null si ce n'est pas un objet).
@@ -28,6 +52,11 @@ export function sanitizeObjet(raw: unknown): ObjetTable | null {
   if (o.type === 'sticky') {
     const couleur = COULEURS.includes(o.couleur as CouleurNote) ? (o.couleur as CouleurNote) : 'jaune'; // couleur connue
     return { ...base, type: 'sticky', texte: texte(o.texte, MAX_TEXTE), couleur }; // note
+  }
+  if (o.type === 'carte') {
+    const ratio = ratioSur(typeof o.ratio === 'number' ? o.ratio : 1); // proportions
+    const w = largeurCarte(nombre(o.w, 0, 1e9, 640), ratio); // largeur bornée
+    return { ...base, w, h: w / ratio, type: 'carte', imageId: typeof o.imageId === 'string' ? o.imageId.slice(0, 80) : '', nom: texte(o.nom, MAX_NOM_PIN), ratio, pins: sanitizePins(o.pins) }; // carte (la hauteur suit les proportions)
   }
   if ((TYPES_CONNUS as readonly unknown[]).includes(o.type)) return null; // type connu mais non géré ici : ne devrait pas arriver
   // Type inconnu (fichier plus récent) : on garde tous les champs. Un objet déjà mis à part garde son vrai type.
@@ -52,9 +81,11 @@ export function sanitizeTable(raw: unknown, maintenant: number = Date.now()): Ta
   const o = raw as Record<string, unknown>; // table lue
   const objets: ObjetTable[] = []; // objets valides
   const vus = new Set<string>(); // identifiants déjà pris
+  let cartes = 0; // cartes gardées
   for (const r of (Array.isArray(o.objets) ? o.objets : []).slice(0, MAX_OBJETS)) {
     const obj = sanitizeObjet(r); // remise en ordre
     if (!obj) continue; // abîmé
+    if (obj.type === 'carte' && ++cartes > MAX_CARTES) continue; // trop de cartes : les suivantes sont laissées
     if (vus.has(obj.id)) obj.id = nouvelId(); // doublon : nouvel identifiant
     vus.add(obj.id); // pris
     objets.push(obj); // gardé
