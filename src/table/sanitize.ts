@@ -1,6 +1,7 @@
 // Remise en ordre des tables lues dans le stockage ou dans un fichier : tout ce qui est abîmé est complété, rien n'est jamais jeté sans raison.
-import { COORD_MAX, COULEURS, GENRES_FICHE, JEUX_FICHE, MAX_CARTES, MAX_LIGNES_FICHE, MAX_LIGNE_FICHE, MAX_LIGNES_PIECE, MAX_LIGNE_PIECE, SOURCES_PIECE, type SourcePiece, MAX_NOM, MAX_NOM_PIN, MAX_NOTE_PIN, MAX_OBJETS, MAX_PINS, MAX_TABLES, MAX_TEXTE, PIN_COULEURS, TYPES_CONNUS, nouvelId, vueDepart, type CouleurNote, type CouleurPin, type GenreFiche, type JeuFiche, type ObjetTable, type Pin, type TableJeu, type Vue } from './model'; // modèle
+import { MAX_ETIQUETTE, PION_COULEURS, PION_FORMES, type CouleurPion, type FormePion, COORD_MAX, COULEURS, GENRES_FICHE, JEUX_FICHE, MAX_CARTES, MAX_LIGNES_FICHE, MAX_LIGNE_FICHE, MAX_LIGNES_PIECE, MAX_LIGNE_PIECE, SOURCES_PIECE, type SourcePiece, MAX_NOM, MAX_NOM_PIN, MAX_NOTE_PIN, MAX_OBJETS, MAX_PIONS, MAX_PINS, MAX_TABLES, MAX_TEXTE, PIN_COULEURS, TYPES_CONNUS, nouvelId, vueDepart, type CouleurNote, type CouleurPin, type GenreFiche, type JeuFiche, type ObjetTable, type Pin, type TableJeu, type Vue } from './model'; // modèle
 import { largeurCarte, ratioSur } from './cartes'; // proportions des cartes
+import { PION_MAX, PION_MIN, PION_TAILLE } from './pions'; // taille des pions
 import { sanitizeGrille } from './grille'; // grille d'hexagones
 import { sanitizeTraits } from './encre'; // encre
 import { fondSur } from './fond'; // fond de la table
@@ -62,6 +63,13 @@ export function sanitizeObjet(raw: unknown): ObjetTable | null {
     return { ...base, w, h: w / ratio, type: 'carte', imageId: typeof o.imageId === 'string' ? o.imageId.slice(0, 80) : '', nom: texte(o.nom, MAX_NOM_PIN), ratio, pins: sanitizePins(o.pins), ...(o.grille !== undefined ? { grille: sanitizeGrille(o.grille) } : {}), ...(sanitizeTraits(o.encre).length ? { encre: sanitizeTraits(o.encre) } : {}) }; // carte (la hauteur suit les proportions)
   }
   if (o.type === 'ecriture') return { ...base, type: 'ecriture', traits: sanitizeTraits(o.traits) }; // bloc d'écriture
+  if (o.type === 'pion') {
+    const taille = nombre(o.w, PION_MIN, PION_MAX, PION_TAILLE); // un pion est carré
+    const lien = typeof o.lien === 'object' && o.lien !== null && !Array.isArray(o.lien) ? (o.lien as Record<string, unknown>) : null; // lien lu
+    const jeu = lien && JEUX_FICHE.includes(lien.jeu as JeuFiche) ? (lien.jeu as JeuFiche) : null; // jeu connu
+    const persoId = lien && typeof lien.persoId === 'string' ? lien.persoId.slice(0, 80) : ''; // fiche liée
+    return { ...base, w: taille, h: taille, type: 'pion', couleur: PION_COULEURS.includes(o.couleur as CouleurPion) ? (o.couleur as CouleurPion) : 'rouge', forme: PION_FORMES.includes(o.forme as FormePion) ? (o.forme as FormePion) : 'rond', etiquette: Array.from(texte(o.etiquette, 20)).slice(0, MAX_ETIQUETTE).join(''), nom: texte(o.nom, MAX_NOM_PIN), ...(jeu && persoId ? { lien: { jeu, persoId } } : {}) }; // pion
+  }
   if (o.type === 'fiche') {
     const jeu = JEUX_FICHE.includes(o.jeu as JeuFiche) ? (o.jeu as JeuFiche) : null; // jeu connu
     const persoId = typeof o.persoId === 'string' ? o.persoId.slice(0, 80) : ''; // fiche complète
@@ -99,11 +107,13 @@ export function sanitizeTable(raw: unknown, maintenant: number = Date.now()): Ta
   const o = raw as Record<string, unknown>; // table lue
   const objets: ObjetTable[] = []; // objets valides
   const vus = new Set<string>(); // identifiants déjà pris
+  let pions = 0; // pions gardés
   let cartes = 0; // cartes gardées
   for (const r of (Array.isArray(o.objets) ? o.objets : []).slice(0, MAX_OBJETS)) {
     const obj = sanitizeObjet(r); // remise en ordre
     if (!obj) continue; // abîmé
-    if (obj.type === 'carte' && ++cartes > MAX_CARTES) continue; // trop de cartes : les suivantes sont laissées
+    if (obj.type === 'carte' && ++cartes > MAX_CARTES) continue;
+    if (obj.type === 'pion' && ++pions > MAX_PIONS) continue; // trop de pions
     if (vus.has(obj.id)) obj.id = nouvelId(); // doublon : nouvel identifiant
     vus.add(obj.id); // pris
     objets.push(obj); // gardé

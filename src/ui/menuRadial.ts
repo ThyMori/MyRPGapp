@@ -13,6 +13,7 @@ export interface EntreeRadial {
   teinte?: string; // nom de couleur (data-couleur) pour les boutons de choix de couleur
   couleurNote?: boolean; // la teinte est celle d'une note (sinon celle d'un pin)
   encre?: boolean; // la teinte est celle d'une encre
+  pion?: boolean; // la teinte est celle d'un pion
 }
 
 let racine: HTMLElement | null = null; // menu ouvert
@@ -70,7 +71,7 @@ export function ouvrirRadial(surface: HTMLElement, clientX: number, clientY: num
       b.style.left = `${places[i].x - TAILLE_BOUTON_RADIAL / 2}px`; // place
       b.style.top = `${places[i].y - TAILLE_BOUTON_RADIAL / 2}px`; // place
       if (en.danger) b.classList.add('danger'); // rouge
-      if (en.teinte) { b.dataset.teinte = en.teinte; b.dataset.genre = en.encre ? 'encre' : en.couleurNote ? 'note' : 'pin'; } // pastille de couleur
+      if (en.teinte) { b.dataset.teinte = en.teinte; b.dataset.genre = en.encre ? 'encre' : en.pion ? 'pion' : en.couleurNote ? 'note' : 'pin'; } // pastille de couleur
       const signe = document.createElement('span'); // signe
       signe.className = 'tb-radial-signe'; // classe
       signe.textContent = en.teinte ? '' : en.signe; // texte sûr

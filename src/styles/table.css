@@ -826,3 +826,90 @@
   align-items: center;
   gap: 6px;
 }
+
+/* Pions : un socle épais (tranche sombre + dessus brillant) qui se soulève quand on le prend. Les couleurs viennent de --pion-… ; la forme = clip-path. */
+.tb-objet.tb-pion {
+  --c: var(--pion-rouge);
+  --lettre: var(--pion-lettre);
+  background: none;
+  box-shadow: none;
+  border-radius: 0;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+}
+.tb-pion[data-couleur='bleu'] { --c: var(--pion-bleu); }
+.tb-pion[data-couleur='vert'] { --c: var(--pion-vert); }
+.tb-pion[data-couleur='jaune'] { --c: var(--pion-jaune); --lettre: var(--pion-lettre-sombre); }
+.tb-pion[data-couleur='violet'] { --c: var(--pion-violet); }
+.tb-pion[data-couleur='noir'] { --c: var(--pion-noir); }
+.tb-pion[data-couleur='blanc'] { --c: var(--pion-blanc); --lettre: var(--pion-lettre-sombre); }
+.tb-pion[data-couleur='orange'] { --c: var(--pion-orange); --lettre: var(--pion-lettre-sombre); }
+.tb-pion-socle {
+  position: absolute;
+  inset: 0;
+  transition: transform 0.12s ease-out, filter 0.12s ease-out;
+  filter: drop-shadow(2px 5px 4px var(--note-shadow));
+}
+.tb-pion.tb-souleve { cursor: grabbing; z-index: 9000 !important; }
+.tb-pion.tb-souleve .tb-pion-socle {
+  transform: translateY(-8px) scale(1.08);
+  filter: drop-shadow(4px 14px 8px var(--note-shadow));
+}
+.tb-pion-tranche,
+.tb-pion-dessus {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  height: 88%;
+  clip-path: var(--forme, circle(50% at 50% 50%));
+}
+.tb-pion-tranche { top: 12%; background: color-mix(in srgb, var(--c) 55%, black); }
+.tb-pion-dessus {
+  top: 0;
+  background: radial-gradient(circle at 32% 26%, color-mix(in srgb, var(--c) 55%, white) 0%, var(--c) 48%, color-mix(in srgb, var(--c) 82%, black) 100%);
+}
+.tb-pion[data-forme='carre'], .tb-pion-fantome { --forme: inset(0 round 18%); }
+.tb-pion[data-forme='hexagone'] { --forme: polygon(25% 3%, 75% 3%, 100% 50%, 75% 97%, 25% 97%, 0 50%); }
+.tb-pion-etiquette {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  top: 0;
+  height: 88%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--lettre);
+  text-shadow: 0 1px 2px var(--note-shadow);
+  pointer-events: none;
+  overflow: hidden;
+}
+.tb-pion .tb-coin { width: 16px; height: 16px; opacity: 0; background: var(--focus); border-radius: 50%; }
+.tb-pion.selectionne .tb-coin { opacity: 0.8; }
+.tb-objet.tb-pion.selectionne { outline: none; }
+.tb-pion.selectionne .tb-pion-socle { filter: drop-shadow(0 0 0 transparent) drop-shadow(0 0 3px var(--focus)) drop-shadow(2px 5px 4px var(--note-shadow)); }
+.tb-pion-fantome {
+  --c: var(--pion-rouge);
+  position: fixed;
+  z-index: 10000;
+  width: 56px;
+  height: 56px;
+  margin: -28px 0 0 -28px;
+  pointer-events: none;
+  filter: drop-shadow(4px 12px 7px var(--note-shadow));
+}
+.tb-pion-mini { position: relative; display: block; width: 26px; height: 26px; --c: var(--pion-rouge); --forme: circle(50% at 50% 50%); filter: drop-shadow(1px 2px 2px var(--note-shadow)); }
+.tb-pion-mini::before, .tb-pion-mini::after { content: ''; position: absolute; left: 0; width: 100%; height: 88%; clip-path: var(--forme); }
+.tb-pion-mini::before { top: 12%; background: color-mix(in srgb, var(--c) 55%, black); }
+.tb-pion-mini::after { top: 0; background: radial-gradient(circle at 32% 26%, color-mix(in srgb, var(--c) 55%, white), var(--c) 50%, color-mix(in srgb, var(--c) 82%, black)); }
+.tb-radial-bouton[data-genre='pion'][data-teinte='rouge'] { background: var(--pion-rouge); color: var(--pion-lettre); }
+.tb-radial-bouton[data-genre='pion'][data-teinte='bleu'] { background: var(--pion-bleu); color: var(--pion-lettre); }
+.tb-radial-bouton[data-genre='pion'][data-teinte='vert'] { background: var(--pion-vert); color: var(--pion-lettre); }
+.tb-radial-bouton[data-genre='pion'][data-teinte='jaune'] { background: var(--pion-jaune); color: var(--pion-lettre-sombre); }
+.tb-radial-bouton[data-genre='pion'][data-teinte='violet'] { background: var(--pion-violet); color: var(--pion-lettre); }
+.tb-radial-bouton[data-genre='pion'][data-teinte='noir'] { background: var(--pion-noir); color: var(--pion-lettre); }
+.tb-radial-bouton[data-genre='pion'][data-teinte='blanc'] { background: var(--pion-blanc); color: var(--pion-lettre-sombre); }
+.tb-radial-bouton[data-genre='pion'][data-teinte='orange'] { background: var(--pion-orange); color: var(--pion-lettre-sombre); }
