@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.52.0 — 2026-12-15
+- Table de jeu : lancer des dés (D2 à D100, D12 de l'Anneau, D6 à symbole), glissés depuis la barre d'outils
+
 ## 0.51.0 — 2026-12-15
 - Table de jeu : liste des personnages dans un panneau de gauche, fiches à glisser sur la table en version carte (ouvre la fiche complète)
 
