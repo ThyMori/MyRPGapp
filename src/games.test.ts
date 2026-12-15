@@ -14,7 +14,8 @@ describe('GAMES', () => {
 
 describe('gameOfScreen', () => {
   it('retrouve le jeu d’un écran', () => {
-    expect(gameOfScreen('archive').id).toBe('godhorizon'); // l'archive est à GodHorizon
+    expect(gameOfScreen('archive').id).toBe('generique'); // l'archive est au Générique
+    expect(gameOfScreen('lonelog').id).toBe('generique'); // les carnets aussi
     expect(gameOfScreen('characters').id).toBe('tor'); // les fiches sont à L'Anneau Unique
   });
   it('replie sur le premier jeu pour un écran inconnu', () => {
