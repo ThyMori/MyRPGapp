@@ -32,6 +32,8 @@ import { actualiserPieces, creerPiece, entreeCarnet, entreeOracle, pieceDeja, ty
 import { showToast } from '../ui/toast'; // messages
 import { annulerEncre, choisirCouleur, choisirOutil, couleurEncre, fabriquerEncre, reglerStyletCartes, styletSurCartes, initEncre, oublierHistorique, redessinerEncre, toutEffacer } from '../ui/encreTable'; // encre (stylet)
 import { creerEcriture, traitsDe } from '../table/encre'; // encre : logique
+import { creerPion, etiquetteSure, initiale, modifierPion, prochainNumero, tailleApresTirage } from '../table/pions'; // pions
+import { PION_COULEURS, PION_FORMES, type CouleurPion, type FormePion, type Pion } from '../table/model'; // types des pions
 
 let tables: TableJeu[] = []; // toutes les tables
 let table: TableJeu; // table ouverte
@@ -262,12 +264,29 @@ function remplirFiche(e: HTMLElement, o: FicheTable): void {
   e.append(corps, el('div', 'tb-coin')); // résumé et coin de redimensionnement
 }
 
+// Remplit l'élément d'un pion : une tranche sombre (l'épaisseur), le dessus clair et brillant, l'étiquette, le coin pour le grossir.
+function remplirPion(e: HTMLElement, o: Pion): void {
+  e.classList.add('tb-pion'); // pion
+  e.dataset.couleur = o.couleur; // couleur du socle
+  e.dataset.forme = o.forme; // forme du socle
+  e.title = o.nom || (o.lien ? 'Pion lié à une fiche' : 'Pion'); // info-bulle (texte brut)
+  e.setAttribute('aria-label', o.nom ? `Pion ${o.nom}` : 'Pion'); // accessibilité
+  const socle = el('div', 'tb-pion-socle'); // ensemble qui porte l'ombre et se soulève
+  socle.append(el('div', 'tb-pion-tranche'), el('div', 'tb-pion-dessus')); // épaisseur puis dessus
+  const marque = el('span', 'tb-pion-etiquette', o.etiquette || initiale(o.nom)); // initiale ou numéro
+  marque.style.fontSize = `${Math.round(o.w * (Array.from(marque.textContent ?? '').length > 2 ? 0.28 : Array.from(marque.textContent ?? '').length > 1 ? 0.36 : 0.46))}px`; // le texte suit la taille du pion
+  socle.append(marque); // étiquette
+  e.append(socle, el('div', 'tb-coin')); // socle et coin de redimensionnement
+}
+
 // Fabrique l'élément d'un objet : poignée (en haut), contenu selon le type, coin pour redimensionner.
 function fabriquer(o: ObjetTable): HTMLElement {
   const e = el('div', 'tb-objet'); // objet
   e.dataset.id = o.id; // identifiant
-  e.append(el('div', 'tb-tete')); // poignée pour déplacer
-  if (o.type === 'sticky') {
+  if (o.type !== 'pion') e.append(el('div', 'tb-tete')); // poignée pour déplacer (un pion se saisit n'importe où)
+  if (o.type === 'pion') {
+    remplirPion(e, o); // socle, étiquette, coin
+  } else if (o.type === 'sticky') {
     e.classList.add('tb-note'); // note
     e.dataset.couleur = o.couleur; // couleur
     const t = el('textarea', 'tb-texte'); // zone de texte
@@ -586,6 +605,15 @@ function dupliquerSelection(): void {
     else showToast("L'original de ce PNJ n'existe plus.", 'error'); // supprimé
     return;
   }
+  if (sel?.type === 'pion') { // un pion se copie avec le numéro suivant (s'il en avait un)
+    const numerote = /^\d+$/.test(sel.etiquette); // étiquette numérique
+    const p = creerPion(table.objets, sel.x + sel.w / 2 + 24, sel.y + sel.h / 2 + 24, { couleur: sel.couleur, forme: sel.forme, etiquette: numerote ? prochainNumero(table.objets) : sel.etiquette, nom: sel.nom, lien: sel.lien }); // copie
+    if (!p) { showToast('Trop de pions sur cette table.', 'error'); return; } // plafond
+    table.objets = [...table.objets, { ...p, w: sel.w, h: sel.h }]; // même taille
+    selection = p.id; // sélectionnée
+    rendre(); sauver(); // redessine et enregistre
+    return;
+  }
   const copie = dupliquerObjet(table.objets, selection); // copie
   if (!copie) return; // inconnu
   table.objets = [...table.objets, copie]; // ajoutée
@@ -690,13 +718,14 @@ function initGestesObjets(): void {
     else if (cible.closest('.tb-coin')) mode = 'taille'; // coin
     else if (cible.closest('.tb-tete, .tb-inconnu-texte')) mode = 'deplacer'; // poignée
     else if (deplacementArme === id) mode = 'deplacer';
-    else if ((o?.type === 'fiche' || o?.type === 'piece') && !cible.closest('button')) mode = 'deplacer'; // une fiche ou une page se saisit n'importe où (sauf son bouton) // déplacement choisi dans le menu radial : n'importe où sur l'objet
+    else if ((o?.type === 'fiche' || o?.type === 'piece' || o?.type === 'pion') && !cible.closest('button')) mode = 'deplacer'; // une fiche ou une page se saisit n'importe où (sauf son bouton) // déplacement choisi dans le menu radial : n'importe où sur l'objet
     choisir(id, mode === 'taille' || mode === 'deplacer'); // sélectionne ; seule une poignée met la carte devant (toucher l'image pour se déplacer ne doit pas la faire passer sur les notes)
     if (!mode) return; // le texte : la zone de texte gère (curseur, sélection) ; l'image : le fond déplace la vue
     e.preventDefault(); // pas de sélection de texte pendant le geste
     e.stopPropagation(); // le fond ne doit pas bouger
     (document.activeElement as HTMLElement | null)?.blur?.(); // ferme le clavier
     cible.setPointerCapture(e.pointerId); // suit le pointeur
+    if (o?.type === 'pion' && mode === 'deplacer') e0.classList.add('tb-souleve'); // le pion est pris : il se soulève
     geste = { mode, id, x: e.clientX, y: e.clientY, pointeur: e.pointerId, moved: 0, pinId: pin?.id, x0: e.clientX, y0: e.clientY, px0: pin?.x ?? 0, py0: pin?.y ?? 0, doigt: e.pointerType !== 'mouse' }; // départ
   });
 
@@ -720,10 +749,11 @@ function initGestesObjets(): void {
       sauver(); // enregistre
       return;
     }
-    table.objets = geste.mode === 'deplacer' ? deplacer(table.objets, geste.id, dx, dy) : redimensionner(table.objets, geste.id, dx, dy); // applique
+    const pionTire = geste.mode === 'taille' ? objet(geste.id) : undefined; // un pion qu'on grossit reste carré
+    table.objets = geste.mode === 'deplacer' ? deplacer(table.objets, geste.id, dx, dy) : pionTire?.type === 'pion' ? modifierPion(table.objets, geste.id, { taille: tailleApresTirage(pionTire, dx, dy) }) : redimensionner(table.objets, geste.id, dx, dy); // applique
     const o = objet(geste.id); // objet modifié
     const el0 = vuesEl.get(geste.id); // élément
-    if (o && el0) { placer(el0, o); if (o.type === 'ecriture' || o.type === 'carte') redessinerEncre(el0, o); } // met à jour sans tout redessiner (l'encre suit la taille)
+    if (o && el0) { placer(el0, o); if (o.type === 'pion') { const m = el0.querySelector<HTMLElement>('.tb-pion-etiquette'); const n = Array.from(m?.textContent ?? '').length; if (m) m.style.fontSize = `${Math.round(o.w * (n > 2 ? 0.28 : n > 1 ? 0.36 : 0.46))}px`; } if (o.type === 'ecriture' || o.type === 'carte') redessinerEncre(el0, o); } // met à jour sans tout redessiner (l'encre suit la taille)
     sauver(); // enregistre
   });
 
@@ -731,10 +761,13 @@ function initGestesObjets(): void {
     if (!geste || e.pointerId !== geste.pointeur) return; // pas notre geste
     const g = geste; // geste terminé
     geste = null; // libre
+    vuesEl.get(g.id)?.classList.remove('tb-souleve'); // le pion est reposé
     if (appuiLong?.ouvert && appuiLong.pointeur === e.pointerId) return; // le menu radial a pris la main : ni tap ni pin ouvert
     if (g.mode === 'deplacer' && deplacementArme === g.id) desarmerDeplacement(); // le déplacement choisi est fait
     if (e.type !== 'pointerup' || g.moved >= 6) return; // interrompu ou glissé : rien de plus
     if (g.mode === 'pin' && g.pinId) selectionnerPin(g.id, g.pinId); // tap sur un pin : ouvre son panneau
+    const touche = objet(g.id); // objet touché
+    if (g.mode === 'deplacer' && touche?.type === 'pion' && touche.lien) ouvrirLien(touche); // tap sur un pion lié : ouvre sa fiche
   };
   monde.addEventListener('pointerup', fin); // fin
   monde.addEventListener('pointercancel', fin); // interrompu
@@ -768,6 +801,7 @@ function entreesRadial(id: string, pinId: string | undefined, clientX: number, c
       { libelle: 'Supprimer', signe: '✖', danger: true, action: () => { pinSel = { carteId: id, pinId }; supprimerPinOuvert(); } }, // retire
     ];
   }
+  if (o.type === 'pion') return entreesPion(o); // menu propre aux pions
   const commun: EntreeRadial[] = [
     { libelle: 'Zoomer', signe: '🔍', action: () => zoomerDans(id) }, // cadre l'objet
     { libelle: 'Déplacer', signe: '✥', action: () => armerDeplacement(id) }, // puis glisser
@@ -862,6 +896,89 @@ function initAppuiLong(lacher: (pointeur: number) => void): void {
     const objetEl = cible.closest<HTMLElement>('.tb-objet'); // objet touché
     if (!objetEl?.dataset.id) return; // fond : rien
     ouvrirMenuObjet(objetEl.dataset.id, cible.closest<HTMLElement>('.tb-pin')?.dataset.pin, e.clientX, e.clientY); // ouvre
+  });
+}
+
+// ───────────── Pions ─────────────
+
+const PION_LIBELLE: Record<CouleurPion, string> = { rouge: 'Rouge', bleu: 'Bleu', vert: 'Vert', jaune: 'Jaune', violet: 'Violet', noir: 'Noir', blanc: 'Blanc', orange: 'Orange' }; // noms lisibles
+const FORME_LIBELLE: Record<FormePion, { nom: string; signe: string }> = { rond: { nom: 'Rond', signe: '●' }, carre: { nom: 'Carré', signe: '■' }, hexagone: { nom: 'Hexagone', signe: '⬢' } }; // noms et signes
+
+// Pose un pion centré sur (cx, cy) du canevas et le sélectionne.
+function poserPion(cx: number, cy: number, reglages: Parameters<typeof creerPion>[3] = {}): void {
+  const p = creerPion(table.objets, cx, cy, reglages); // pion neuf
+  if (!p) { showToast('Trop de pions sur cette table.', 'error'); return; } // plafond
+  table.objets = [...table.objets, p]; // ajouté
+  selection = p.id; // sélectionné
+  rendre(); // redessine
+  sauver(); // enregistre
+}
+
+// Ouvre la fiche liée à un pion (le même chemin que le bouton d'une carte de fiche).
+function ouvrirLien(p: Pion): void {
+  if (!p.lien) return; // pas de lien
+  ouvrirFiche({ id: '', type: 'fiche', x: 0, y: 0, w: 0, h: 0, z: 0, jeu: p.lien.jeu, genre: 'pj', persoId: p.lien.persoId, nom: p.nom, lignes: [] }); // fiche complète
+}
+
+// Applique un changement au pion `id` et redessine.
+function changerPion(id: string, ch: Parameters<typeof modifierPion>[2]): void {
+  table.objets = modifierPion(table.objets, id, ch); // changé
+  rendre(); // redessine
+  sauver(); // enregistre
+}
+
+// Les boutons du menu radial d'un pion.
+function entreesPion(o: Pion): EntreeRadial[] {
+  const couleurs: EntreeRadial[] = PION_COULEURS.map((c) => ({ libelle: PION_LIBELLE[c], signe: c === o.couleur ? '✓' : '', teinte: c, pion: true, action: () => changerPion(o.id, { couleur: c }) })); // une pastille par couleur
+  const formes: EntreeRadial[] = PION_FORMES.map((f) => ({ libelle: FORME_LIBELLE[f].nom, signe: FORME_LIBELLE[f].signe, action: () => changerPion(o.id, { forme: f }) })); // formes
+  const fiches = table.objets.filter((x): x is FicheTable => x.type === 'fiche').slice(0, 6); // fiches posées sur la table
+  const liens: EntreeRadial[] = fiches.map((f) => ({ libelle: f.nom || 'Sans nom', signe: '📖', action: () => changerPion(o.id, { lien: { jeu: f.jeu, persoId: f.persoId }, nom: f.nom, etiquette: initiale(f.nom) || o.etiquette }) })); // lier à une fiche
+  if (o.lien) liens.push({ libelle: 'Délier', signe: '✖', action: () => changerPion(o.id, { lien: null }) }); // retire le lien
+  return [
+    { libelle: 'Nom', signe: '✎', action: () => { const n = window.prompt('Nom du pion (et initiale affichée si tu laisses l\'étiquette vide) :', o.nom); if (n !== null) changerPion(o.id, { nom: n }); } }, // nom
+    { libelle: 'Étiquette', signe: '#', action: () => { const t = window.prompt('Initiale ou numéro affiché sur le pion (3 caractères au plus) :', o.etiquette); if (t !== null) changerPion(o.id, { etiquette: etiquetteSure(t) }); } }, // étiquette
+    { libelle: 'Couleur', signe: '◐', sous: couleurs }, // couleurs
+    { libelle: 'Forme', signe: '⬢', sous: formes }, // formes
+    ...(liens.length ? [{ libelle: 'Fiche', signe: '📖', sous: liens } as EntreeRadial] : []), // liens possibles
+    ...(o.lien ? [{ libelle: 'Ouvrir', signe: '↗', action: () => ouvrirLien(o) } as EntreeRadial] : []), // ouvre la fiche liée
+    { libelle: 'Dupliquer', signe: '⧉', action: dupliquerSelection }, // copie
+    { libelle: 'Supprimer', signe: '✖', danger: true, action: supprimerSelection }, // retire
+  ];
+}
+
+// Le pion de la barre : on le saisit, on le glisse sur la table, on le lâche là où il doit être (un simple tap en pose un au milieu).
+function initOutilPion(): void {
+  const outil = byId('tb-outil-pion'); // le pion de la barre
+  outil.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return; // clic gauche seulement
+    e.preventDefault(); // pas de sélection
+    e.stopPropagation(); // la table ne bouge pas
+    outil.setPointerCapture(e.pointerId); // suit le doigt partout
+    const decalage = e.pointerType === 'mouse' ? 0 : -48; // au doigt, le pion est un peu au-dessus pour rester visible
+    const fantome = el('div', 'tb-pion-fantome'); // pion qui suit le doigt
+    fantome.append(el('div', 'tb-pion-tranche'), el('div', 'tb-pion-dessus')); // épaisseur et dessus
+    document.body.append(fantome); // au-dessus de tout
+    const x0 = e.clientX; const y0 = e.clientY; // départ
+    let parcouru = 0; // distance parcourue
+    const suivre = (ev: PointerEvent): void => {
+      fantome.style.left = `${ev.clientX}px`; // centré sous le doigt
+      fantome.style.top = `${ev.clientY + decalage}px`; // idem
+      parcouru = Math.max(parcouru, Math.hypot(ev.clientX - x0, ev.clientY - y0)); // distance max
+    };
+    suivre(e); // première place
+    const fini = (ev: PointerEvent): void => {
+      if (ev.pointerId !== e.pointerId) return; // pas notre doigt
+      outil.removeEventListener('pointermove', suivre); outil.removeEventListener('pointerup', fini); outil.removeEventListener('pointercancel', fini); // retire
+      fantome.remove(); // le fantôme disparaît
+      if (ev.type !== 'pointerup') return; // interrompu : rien n'est posé
+      const r = byId('tb-surface').getBoundingClientRect(); // la table
+      const x = ev.clientX; const y = ev.clientY + decalage; // point de dépôt
+      const dessus = parcouru > 12 && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom && !document.elementsFromPoint(ev.clientX, ev.clientY).some((n) => n.closest('.tb-outils, #sidebar')); // lâché sur la table
+      if (dessus) { const c = versCanevas(table.vue, x - r.left, y - r.top); poserPion(c.x, c.y); } // là où on l'a lâché
+      else if (parcouru <= 12) { const c = centreVu(); const n = table.objets.filter((o) => o.type === 'pion').length % 6 * 18; poserPion(c.x + n, c.y + n); } // tap : au milieu de la vue
+      else showToast('Lâche le pion sur la table.', 'error'); // lâché hors de la table
+    };
+    outil.addEventListener('pointermove', suivre); outil.addEventListener('pointerup', fini); outil.addEventListener('pointercancel', fini); // suit, lâché, interrompu
   });
 }
 
@@ -1253,6 +1370,7 @@ export function initTable(): void {
   const lacher = initGestesFond(); // gestes sur le fond
   initAppuiLong(lacher); // appui long : menu radial
   initOutils(); // barre d'outils : pin à glisser
+  initOutilPion(); // barre d'outils : pion à glisser
   initOutilDes(); // barre d'outils : dés à glisser
   initLanceurDes(); // fenêtre « Quels dés lancer ? »
   initGrille(); // panneau de la grille

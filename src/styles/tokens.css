@@ -90,6 +90,16 @@
   --pin-violet: hsl(280 55% 50%); /* pin violet */
   --pin-noir: hsl(0 0% 14%); /* pin noir */
   --grille-trait: hsl(0 0% 100% / 0.85); /* trait de la grille d'hexagones : clair, lisible sur une carte sombre */
+  --pion-rouge: hsl(2 72% 50%); /* pion rouge */
+  --pion-bleu: hsl(212 75% 50%); /* pion bleu */
+  --pion-vert: hsl(135 50% 38%); /* pion vert */
+  --pion-jaune: hsl(46 92% 54%); /* pion jaune */
+  --pion-violet: hsl(280 50% 52%); /* pion violet */
+  --pion-noir: hsl(0 0% 20%); /* pion noir */
+  --pion-blanc: hsl(45 25% 92%); /* pion blanc */
+  --pion-orange: hsl(26 90% 54%); /* pion orange */
+  --pion-lettre: hsl(0 0% 100%); /* lettre d'un pion sombre */
+  --pion-lettre-sombre: hsl(25 25% 14%); /* lettre d'un pion clair */
   --pin-bord: hsl(0 0% 100%); /* liseré clair des pins, lisible sur toute image */
   --note-ink: hsl(25 25% 14%); /* encre des notes */
   --encre-noir: hsl(225 20% 12%); /* encre noire du stylo */

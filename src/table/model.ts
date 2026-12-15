@@ -126,6 +126,25 @@ export interface PieceTable extends ObjetBase {
   lignes: string[]; // extrait (quelques lignes)
 }
 
+// Couleurs des pions (les teintes réelles sont des variables CSS --pion-… de tokens.css).
+export const PION_COULEURS = ['rouge', 'bleu', 'vert', 'jaune', 'violet', 'noir', 'blanc', 'orange'] as const;
+export type CouleurPion = (typeof PION_COULEURS)[number]; // l'une des couleurs
+
+// Formes d'un pion : rond (personnage), carré (objet, jeton), hexagone (unité, monstre).
+export const PION_FORMES = ['rond', 'carre', 'hexagone'] as const;
+export type FormePion = (typeof PION_FORMES)[number]; // l'une des formes
+
+// Un pion posé sur la table : un petit socle coloré avec une initiale ou un numéro, qu'on prend et qu'on déplace.
+// Il peut être lié à une fiche de personnage (jeu + persoId) : un tap l'ouvre, son nom vient de la fiche à la pose.
+export interface Pion extends ObjetBase {
+  type: 'pion'; // type d'objet
+  couleur: CouleurPion; // couleur du socle
+  forme: FormePion; // forme du socle
+  etiquette: string; // initiale ou numéro affiché (1 à 3 caractères)
+  nom: string; // nom lisible (info-bulle, accessibilité)
+  lien?: { jeu: JeuFiche; persoId: string }; // fiche de personnage liée
+}
+
 // Un objet d'un type inconnu de cette version : conservé tel quel pour ne rien perdre.
 export interface Inconnu extends ObjetBase {
   type: 'inconnu'; // marque de repli
@@ -134,10 +153,10 @@ export interface Inconnu extends ObjetBase {
 }
 
 // Tous les objets possibles.
-export type ObjetTable = Sticky | Carte | FicheTable | PieceTable | Ecriture | Inconnu;
+export type ObjetTable = Sticky | Carte | FicheTable | PieceTable | Ecriture | Pion | Inconnu;
 
 // Les types que cette version sait dessiner et modifier.
-export const TYPES_CONNUS = ['sticky', 'carte', 'fiche', 'piece', 'ecriture'] as const;
+export const TYPES_CONNUS = ['sticky', 'carte', 'fiche', 'piece', 'ecriture', 'pion'] as const;
 
 // La vue sur le canevas : écran = canevas × zoom + (tx, ty).
 export interface Vue {
@@ -172,6 +191,8 @@ export const MAX_LIGNE_PIECE = 120; // caractères par ligne d'extrait
 export const MAX_TRAITS = 3000; // traits par objet
 export const MAX_POINTS_TRAIT = 1500; // points par trait
 export const MAX_POINTS_ENCRE = 60000; // points d'encre par objet (le stockage local est petit)
+export const MAX_ETIQUETTE = 3; // caractères de l'étiquette d'un pion
+export const MAX_PIONS = 200; // pions par table
 export const MAX_NOM = 80; // caractères du nom d'une table
 export const COORD_MAX = 1_000_000; // les objets restent dans un carré de 2 millions de côté (évite les valeurs absurdes)
 
