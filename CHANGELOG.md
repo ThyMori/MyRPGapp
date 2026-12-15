@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.54.0 — 2026-12-15
+- Thèmes de dés (10 thèmes : matière, couleurs, sonorité), sons CC0 par thème, volume réglable
+
 ## 0.53.0 — 2026-12-15
 - Table de jeu : les fiches de personnage sont un sous-menu de « Table de jeu » dans le menu de gauche, à glisser sur la table (le tiroir se referme sur téléphone)
 
