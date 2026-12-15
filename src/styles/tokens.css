@@ -76,6 +76,16 @@
   --safe-left: env(safe-area-inset-left, 0px); /* gauche */
   --safe-right: env(safe-area-inset-right, 0px); /* droite */
 
+  /* Table de jeu : papier des notes collantes (clair quel que soit le thème, l'encre est foncée). */
+  --note-jaune: hsl(50 95% 78%); /* note jaune */
+  --note-rose: hsl(340 85% 83%); /* note rose */
+  --note-vert: hsl(110 55% 77%); /* note verte */
+  --note-bleu: hsl(205 80% 80%); /* note bleue */
+  --note-orange: hsl(28 92% 74%); /* note orange */
+  --note-blanc: hsl(45 25% 94%); /* note blanche */
+  --note-ink: hsl(25 25% 14%); /* encre des notes */
+  --note-shadow: hsl(0 0% 0% / 0.4); /* ombre portée des notes */
+
   /* Carnets Lonelog : une couleur par famille de ligne (marge et symbole). */
   --ll-structure: hsl(var(--h) 62% 70%); /* sessions et scènes */
   --ll-jeu: hsl(205 62% 70%); /* @ ? d: -> => */
