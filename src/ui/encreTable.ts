@@ -24,7 +24,25 @@ export interface ContexteEncre {
 export type OutilActif = OutilEncre | 'gomme'; // les trois outils de la barre
 
 // État de l'encre : outil, couleur, épaisseur (0 à 2), et « l'encre est allumée » (la souris peut écrire, le stylet écrit aussi sur les cartes).
-const etat: { actif: boolean; outil: OutilActif; couleur: CouleurEncre; epaisseur: number } = { actif: false, outil: 'stylo', couleur: 'noir', epaisseur: 1 };
+const CLE_STYLET = 'myrpgapp.table.styletCartes'; // réglage : le stylet écrit sur les cartes
+const etat: { actif: boolean; outil: OutilActif; couleur: CouleurEncre; epaisseur: number; styletCartes: boolean } = { actif: false, outil: 'stylo', couleur: 'noir', epaisseur: 1, styletCartes: lireStylet() };
+
+// Lit le réglage « le stylet écrit sur les cartes » (oui par défaut).
+function lireStylet(): boolean {
+  try { return localStorage.getItem(CLE_STYLET) !== '0'; } catch { return true; } // stockage inaccessible : oui
+}
+
+// Le stylet écrit-il sur les cartes ?
+export function styletSurCartes(): boolean {
+  return etat.styletCartes; // réglage actuel
+}
+
+// Règle et enregistre « le stylet écrit sur les cartes » (sinon il les déplace comme un doigt).
+export function reglerStyletCartes(oui: boolean): void {
+  etat.styletCartes = oui; // état
+  try { localStorage.setItem(CLE_STYLET, oui ? '1' : '0'); } catch { /* stockage plein : le réglage dure jusqu'à la fermeture */ } // mémorise
+  majBarre(); // montre
+}
 let ctx: ContexteEncre | null = null; // contexte de l'écran
 let ecrit = false; // un trait est en cours (les autres doigts sont ignorés : paume posée)
 let historique: Array<{ id: string; avant: Trait[] }> = []; // états d'avant, pour annuler
@@ -107,6 +125,7 @@ function majBarre(): void {
   byId('tb-encre-barre').hidden = !etat.actif; // visible quand l'encre est allumée
   byId('tb-outil-encre').setAttribute('aria-pressed', String(etat.actif)); // bouton de la barre
   byId('tb-surface').classList.toggle('tb-encre-actif', etat.actif); // curseur en croix
+  byId<HTMLInputElement>('tb-encre-stylet').checked = etat.styletCartes; // case à jour
   for (const b of Array.from(byId('tb-encre-outils').children) as HTMLElement[]) b.setAttribute('aria-pressed', String(b.dataset.outil === etat.outil)); // outil
   for (const b of Array.from(byId('tb-encre-couleurs').children) as HTMLElement[]) { b.setAttribute('aria-pressed', String(b.dataset.encre === etat.couleur)); b.hidden = etat.outil === 'gomme'; } // couleur
   for (const b of Array.from(byId('tb-encre-epaisseurs').children) as HTMLElement[]) { b.setAttribute('aria-pressed', String(b.dataset.ep === String(etat.epaisseur))); b.hidden = etat.outil === 'gomme'; } // épaisseur
@@ -157,7 +176,7 @@ export function brancherEcriture(): void {
     const cible = e.target as HTMLElement; // élément touché
     if (cible.closest(INTERFACE)) return; // une poignée ou un panneau
     const zoneFeuille = cible.closest<HTMLElement>('.tb-encre-zone'); // zone d'une feuille d'écriture
-    const zoneCarte = !zoneFeuille && etat.actif ? cible.closest<HTMLElement>('.tb-carte-img') : null; // zone d'une carte (encre allumée)
+    const zoneCarte = !zoneFeuille && (etat.actif || (stylet && etat.styletCartes)) ? cible.closest<HTMLElement>('.tb-carte-img') : null; // zone d'une carte (encre allumée, ou stylet quand le réglage le permet)
     const zone = zoneFeuille ?? zoneCarte; // zone où écrire
     const id = zone?.closest<HTMLElement>('.tb-objet')?.dataset.id; // son objet
     const o = id ? objetDe(id) : undefined; // l'objet
@@ -286,6 +305,9 @@ export function initEncre(contexte: ContexteEncre): void {
   byId('tb-encre-annuler').addEventListener('click', annulerEncre); // annuler
   byId('tb-encre-fermer').addEventListener('click', () => reglerEncre(false)); // éteindre l'encre
   byId('tb-outil-encre').addEventListener('click', () => reglerEncre(!etat.actif)); // allumer / éteindre
+  const sc = byId<HTMLInputElement>('tb-encre-stylet'); // case « le stylet écrit sur les cartes »
+  sc.checked = etat.styletCartes; // état enregistré
+  sc.addEventListener('change', () => reglerStyletCartes(sc.checked)); // règle
   majBarre(); // état de départ
   brancherEcriture(); // le stylet
 }
