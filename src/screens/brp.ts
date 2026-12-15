@@ -1,7 +1,8 @@
 // Écran « Personnages » de GodHorizon : liste des fiches BRP et éditeur. Tout est gardé sur l'appareil, enregistrement automatique.
 import { bonusDegats, issue, LIBELLES, lignes, ppMax, progresser, pvMax, reussi } from '../brp/derive'; // calculs
 import { CARACS, CARAC_MAX, CARAC_MIN, FAMILLES, type BrpChar } from '../brp/model'; // modèle
-import { neuve } from '../brp/sanitize'; // fiche neuve
+import { neuve, sanitizeBrp } from '../brp/sanitize'; // fiche neuve
+import { dansLaBoite, nomDeCopie } from '../boite/marques'; // PNJ et photocopies
 import { cryptoRng } from '../rules/rng'; // tirage sûr
 import { loadBrp, saveBrp } from '../state/brp'; // stockage
 import { loadJson, saveJson } from '../state/storage'; // dernière fiche ouverte
@@ -23,6 +24,35 @@ export function brpListe(): BrpChar[] {
 
 // Enregistre les fiches (appelé par l'écran « Fiche personnage » après une modification).
 export function brpEnregistrer(): void {
+  enregistrer(); // écrit
+}
+
+// Bascule une fiche entre PJ et PNJ. Rend le nouvel état.
+export function brpBasculerPnj(id: string): boolean {
+  const c = liste.find((x) => x.id === id); // la fiche
+  if (!c) return false; // supprimée
+  if (c.pnj) delete c.pnj; else c.pnj = true; // bascule
+  enregistrer(); // garde
+  return c.pnj === true;
+}
+
+// Photocopie d'un PNJ : une vraie fiche indépendante (« Nom #n ») qui ne vit que sur la table. Rend son identifiant.
+export function brpPhotocopier(id: string): string | null {
+  const o = liste.find((x) => x.id === id); // l'original
+  if (!o) return null; // supprimé
+  const nom = nomDeCopie(o.nom, liste.filter((x) => x.copieDe === o.id).map((x) => x.nom)); // « Nom #n »
+  const c = sanitizeBrp({ ...structuredClone(o), id: nouvelId(), nom, pnj: true, copie: true, copieDe: o.id, creeLe: Date.now() }, 'b?'); // copie remise en ordre
+  liste.unshift(c); // gardée
+  enregistrer(); // écrit
+  return c.id;
+}
+
+// Retire une photocopie dont la carte a quitté la table (jamais un original).
+export function brpRetirerCopie(id: string): void {
+  const c = liste.find((x) => x.id === id); // la fiche
+  if (!c?.copie) return; // jamais un original
+  liste = liste.filter((x) => x.id !== id); // retire
+  if (ouvert === c) { ouvert = null; saveJson('brp.open', null); } // éditeur fermé
   enregistrer(); // écrit
 }
 
@@ -233,8 +263,9 @@ function afficher(): void {
   if (ouvert) { dessinerFiche(); return; } // éditeur
   const ul = byId('brp-list'); // liste
   ul.replaceChildren(); // vide
-  byId('brp-empty').hidden = liste.length > 0; // message si aucune fiche
-  for (const c of liste) {
+  const visibles = liste.filter((c) => dansLaBoite(c)); // les photocopies restent sur la table
+  byId('brp-empty').hidden = visibles.length > 0; // message si aucune fiche
+  for (const c of visibles) {
     const li = el('li', undefined, 'brp-carte'); // carte
     const b = el('button', undefined, 'arch-item'); // bouton d'ouverture
     b.type = 'button';

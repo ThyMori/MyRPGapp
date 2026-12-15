@@ -2,6 +2,8 @@
 // Les noms suivent l'usage du jeu de rôle BRP ; aucun texte de règle n'est copié. Les valeurs de base sont écrites de mémoire :
 // À VÉRIFIER avec le livre de base (le livre fait foi), chaque base reste modifiable sur la fiche.
 
+import type { Marques } from '../boite/marques'; // PNJ et photocopies
+
 // Les sept caractéristiques.
 export type CaracId = 'for' | 'con' | 'tai' | 'dex' | 'int' | 'pou' | 'app';
 
@@ -87,7 +89,7 @@ export interface CompPerso {
 }
 
 // Une fiche BRP.
-export interface BrpChar {
+export interface BrpChar extends Marques {
   id: string; // identifiant unique
   nom: string; // nom du personnage
   profession: string; // métier d'avant

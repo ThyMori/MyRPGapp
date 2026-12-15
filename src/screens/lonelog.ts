@@ -23,6 +23,21 @@ let enAttente = false; // des changements ne sont pas encore enregistrés
 let aSupprimer: string | null = null; // carnet dont la suppression attend confirmation
 let formatExport: FormatExport = 'numerique'; // format choisi dans la fenêtre d'export
 
+// Les carnets en mémoire (la boîte de choses les range, la table en lit des extraits).
+export function carnetsListe(): Carnet[] {
+  return carnets; // la liste vivante
+}
+
+// Ouvre le carnet d'identifiant `id` (l'appelant affiche ensuite l'écran). Rend faux s'il n'existe plus.
+export function carnetOuvrir(id: string): boolean {
+  const c = carnets.find((x) => x.id === id); // le carnet
+  if (!c) return false; // supprimé
+  ouvert = c; // carnet courant
+  saveJson('lonelog.open', c.id); // le retrouvera au prochain lancement
+  saveJson('lonelog.last', c.id); // dernier carnet utilisé
+  return true;
+}
+
 // Un carnet est-il ouvert ? (utilisé par le bouton Retour)
 export function isLonelogOpen(): boolean {
   return ouvert !== null; // état courant

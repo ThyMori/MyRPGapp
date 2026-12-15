@@ -1,5 +1,5 @@
 // Remise en ordre des tables lues dans le stockage ou dans un fichier : tout ce qui est abîmé est complété, rien n'est jamais jeté sans raison.
-import { COORD_MAX, COULEURS, GENRES_FICHE, JEUX_FICHE, MAX_CARTES, MAX_LIGNES_FICHE, MAX_LIGNE_FICHE, MAX_NOM, MAX_NOM_PIN, MAX_NOTE_PIN, MAX_OBJETS, MAX_PINS, MAX_TABLES, MAX_TEXTE, PIN_COULEURS, TYPES_CONNUS, nouvelId, vueDepart, type CouleurNote, type CouleurPin, type GenreFiche, type JeuFiche, type ObjetTable, type Pin, type TableJeu, type Vue } from './model'; // modèle
+import { COORD_MAX, COULEURS, GENRES_FICHE, JEUX_FICHE, MAX_CARTES, MAX_LIGNES_FICHE, MAX_LIGNE_FICHE, MAX_LIGNES_PIECE, MAX_LIGNE_PIECE, SOURCES_PIECE, type SourcePiece, MAX_NOM, MAX_NOM_PIN, MAX_NOTE_PIN, MAX_OBJETS, MAX_PINS, MAX_TABLES, MAX_TEXTE, PIN_COULEURS, TYPES_CONNUS, nouvelId, vueDepart, type CouleurNote, type CouleurPin, type GenreFiche, type JeuFiche, type ObjetTable, type Pin, type TableJeu, type Vue } from './model'; // modèle
 import { largeurCarte, ratioSur } from './cartes'; // proportions des cartes
 import { sanitizeGrille } from './grille'; // grille d'hexagones
 import { sanitizeTraits } from './encre'; // encre
@@ -68,6 +68,13 @@ export function sanitizeObjet(raw: unknown): ObjetTable | null {
     if (!jeu || !persoId) return null; // sans lien, la fiche ne sert à rien
     const lignes = (Array.isArray(o.lignes) ? o.lignes : []).filter((l): l is string => typeof l === 'string').slice(0, MAX_LIGNES_FICHE).map((l) => l.slice(0, MAX_LIGNE_FICHE)); // résumé
     return { ...base, type: 'fiche', jeu, genre: GENRES_FICHE.includes(o.genre as GenreFiche) ? (o.genre as GenreFiche) : 'pj', persoId, nom: texte(o.nom, MAX_NOM_PIN), lignes }; // fiche
+  }
+  if (o.type === 'piece') {
+    const source = SOURCES_PIECE.includes(o.source as SourcePiece) ? (o.source as SourcePiece) : null; // source connue
+    const refId = typeof o.refId === 'string' ? o.refId.slice(0, 80) : ''; // original
+    if (!source || !refId) return null; // sans lien, la page ne sert à rien
+    const lignes = (Array.isArray(o.lignes) ? o.lignes : []).filter((l): l is string => typeof l === 'string').slice(0, MAX_LIGNES_PIECE).map((l) => l.slice(0, MAX_LIGNE_PIECE)); // extrait
+    return { ...base, type: 'piece', source, refId, nom: texte(o.nom, MAX_NOM_PIN), lignes }; // page du classeur
   }
   if ((TYPES_CONNUS as readonly unknown[]).includes(o.type)) return null; // type connu mais non géré ici : ne devrait pas arriver
   // Type inconnu (fichier plus récent) : on garde tous les champs. Un objet déjà mis à part garde son vrai type.

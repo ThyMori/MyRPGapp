@@ -644,7 +644,36 @@
   touch-action: pan-y;
 }
 
-/* Fiches de personnage dans le menu de gauche (sous « Table de jeu »), à glisser sur la table. */
+/* La boîte de choses : sous-menus du menu de gauche, lignes à ouvrir (toucher) ou à glisser sur la table. */
+.nav-ligne { display: flex; align-items: stretch; gap: 2px; }
+.nav-ligne .nav-item { flex: 1; min-width: 0; }
+.nav-plie {
+  flex: none;
+  width: var(--tap);
+  color: var(--text-dim);
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.nav-plie:hover { color: var(--text); background: var(--bg-sunken); }
+.nav-sous-liste[hidden] { display: none; }
+.nav-sous-liste { max-height: 40vh; overflow-y: auto; }
+.boite-ligne { cursor: pointer; }
+.boite-ligne:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.boite-ligne .tb-pj-texte { flex: 1; }
+.boite-pnj {
+  flex: none;
+  min-width: 40px;
+  padding: 2px 8px;
+  color: var(--text-dim);
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: 0.72rem;
+  cursor: pointer;
+}
+.boite-pnj[aria-pressed='true'] { color: var(--accent-ink, var(--text)); background: var(--accent); border-color: var(--accent); }
 .nav-sous[hidden] { display: none; }
 .nav-sous-liste { display: flex; flex-direction: column; gap: 4px; padding: 2px 0 6px 10px; }
 .tb-pj-vide { margin: 0; color: var(--text-dim); font-size: 0.8rem; }

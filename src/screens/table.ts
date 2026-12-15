@@ -3,7 +3,7 @@
 // local, les images des cartes dans IndexedDB) ; une table s'exporte et s'importe en fichier JSON, images comprises.
 // La logique (vue, objets, cartes, remise en ordre, fichier) est dans src/table/ ; ici il n'y a que le dessin et les gestes.
 import { loadCourante, loadTables, saveCourante, saveTables } from '../state/table'; // mémoire locale
-import { COULEURS, ENCRES, MAX_CARTES, MAX_NOM_PIN, PIN_COULEURS, nouvelId, type Carte, type CouleurNote, type FicheTable, type CouleurPin, type ObjetTable, type Pin, type TableJeu } from '../table/model'; // modèle
+import { COULEURS, ENCRES, MAX_CARTES, MAX_NOM_PIN, PIN_COULEURS, nouvelId, type Carte, type CouleurNote, type FicheTable, type PieceTable, type CouleurPin, type ObjetTable, type Pin, type TableJeu } from '../table/model'; // modèle
 import { cheminHexagones, echelleTexte, grilleDefaut, largeurKm, reglerGrille, TAILLE_GRILLE_MAX, TAILLE_GRILLE_MIN } from '../table/grille'; // grille d'hexagones et échelle
 import { DELAI_APPUI_LONG, aBouge } from '../table/radial'; // appui long
 import { fermerRadial, ouvrirRadial, radialOuvert, type EntreeRadial } from '../ui/menuRadial'; // menu radial
@@ -22,10 +22,13 @@ import { initLanceurDes } from '../ui/lanceurDes'; // choix des dés
 import { borner, centrerSur, deplacer as glisser, facteurMolette, pasDeGrille, pincer, toutVoir, versCanevas, zoomerAutour, type Pt } from '../table/vue'; // vue
 import { FONDS, fondDe, tailleFond } from '../table/fond'; // fonds de la table
 import { byId } from '../ui/dom'; // éléments
-import { closeDrawer, onScreenShown, showScreen } from '../ui/nav'; // navigation
-import { brpListe, brpOuvrir } from './brp'; // fiches BRP
-import { characterListe, characterOuvrir } from './characters'; // fiches de l'écran Personnages
+import { onScreenShown, showScreen } from '../ui/nav'; // navigation
+import { brpListe, brpOuvrir, brpPhotocopier, brpRetirerCopie } from './brp'; // fiches BRP
+import { characterListe, characterOuvrir, characterPhotocopier, characterRetirerCopie } from './characters'; // fiches de l'écran Personnages
 import { actualiserFiches, creerFiche, ficheDeja, toutesLesEntrees, type EntreeFiche } from '../table/fiches'; // fiches posées sur la table
+import { carnetOuvrir, carnetsListe } from './lonelog'; // carnets
+import { oracleOuvrir, oraclesListe } from './oracles'; // oracles
+import { actualiserPieces, creerPiece, entreeCarnet, entreeOracle, pieceDeja, type EntreePiece } from '../table/pieces'; // pages du classeur posées sur la table
 import { showToast } from '../ui/toast'; // messages
 import { annulerEncre, choisirCouleur, choisirOutil, couleurEncre, fabriquerEncre, initEncre, oublierHistorique, redessinerEncre, toutEffacer } from '../ui/encreTable'; // encre (stylet)
 import { creerEcriture, traitsDe } from '../table/encre'; // encre : logique
@@ -200,6 +203,32 @@ function ouvrirFiche(o: FicheTable): void {
   }
 }
 
+// Ouvre en gros plan l'original d'une page du classeur (Retour ramène à la table).
+function ouvrirPiece(o: PieceTable): void {
+  if (o.source === 'carnet') {
+    if (!carnetOuvrir(o.refId)) { showToast("Ce carnet n'existe plus : tu peux retirer la page de la table.", 'error'); return; } // supprimé
+    showScreen('lonelog', 'table'); // affiche
+  } else {
+    if (!oracleOuvrir(o.refId)) { showToast("Cet oracle n'existe plus : tu peux retirer la page de la table.", 'error'); return; } // supprimé
+    showScreen('oracles', 'table'); // affiche
+  }
+}
+
+// Remplit l'élément d'une page du classeur : titre dans la poignée, extrait à lire (on zoome pour lire de près), bouton pour l'ouvrir en gros plan.
+function remplirPiece(e: HTMLElement, o: PieceTable): void {
+  e.classList.add('tb-fiche', 'tb-piece'); // même carte que les fiches
+  e.dataset.source = o.source; // carnet ou oracle (teinte)
+  const tete = e.querySelector('.tb-tete'); // poignée : elle porte le titre
+  if (tete) tete.textContent = o.nom || 'Sans titre'; // titre (texte brut)
+  const corps = el('div', 'tb-fiche-corps'); // extrait
+  for (const l of o.lignes) corps.append(el('p', 'tb-fiche-ligne', l)); // une ligne par info
+  const b = el('button', 'btn tb-fiche-ouvrir', o.source === 'carnet' ? 'Ouvrir le carnet' : "Ouvrir l'oracle"); // gros plan
+  b.type = 'button'; // pas un envoi de formulaire
+  b.addEventListener('click', () => ouvrirPiece(o)); // ouvre
+  corps.append(b); // bouton
+  e.append(corps, el('div', 'tb-coin')); // extrait et coin de redimensionnement
+}
+
 // Remplit l'élément d'une fiche : nom dans la poignée, résumé, bouton pour ouvrir la fiche complète.
 function remplirFiche(e: HTMLElement, o: FicheTable): void {
   e.classList.add('tb-fiche'); // fiche
@@ -237,6 +266,8 @@ function fabriquer(o: ObjetTable): HTMLElement {
     remplirCarte(e, o); // carte et ses pins
   } else if (o.type === 'fiche') {
     remplirFiche(e, o); // fiche de personnage en version carte
+  } else if (o.type === 'piece') {
+    remplirPiece(e, o); // carnet ou oracle en version carte
   } else if (o.type === 'ecriture') {
     e.classList.add('tb-ecriture'); // feuille d'écriture
     const tete = e.querySelector('.tb-tete'); // poignée
@@ -284,7 +315,7 @@ function majSelection(): void {
   const carte = o?.type === 'carte'; // une carte est sélectionnée
   byId('tb-grille-ouvrir').hidden = !carte; // bouton « Grille »
   byId('tb-carte-nom').hidden = !carte; // bouton « Renommer »
-  byId('tb-dupliquer').hidden = o?.type === 'fiche'; // une fiche ne se duplique pas : un personnage = une carte
+  byId('tb-dupliquer').hidden = o?.type === 'piece' || (o?.type === 'fiche' && o.genre !== 'pnj'); // un PJ ou une page ne se duplique pas ; un PNJ se photocopie
 }
 
 // Sélectionne un objet et le met dessus.
@@ -512,15 +543,31 @@ function supprimerSelection(): void {
   const question = o.type === 'inconnu' ? 'Supprimer cet objet ? Ta version de l\'app ne sait pas le recréer.' : o.type === 'carte' ? `Supprimer la carte « ${o.nom || 'sans nom'} » et ses ${o.pins.length} pin(s) ? L'image sera effacée de l'appareil (pense à exporter la table avant).` : o.type === 'ecriture' ? 'Supprimer cette feuille et son écriture ?' : 'Supprimer cette note ?'; // texte de la question
   if (important && !window.confirm(question)) return; // refus
   table.objets = retirer(table.objets, o.id); // retirée
+  if (o.type === 'fiche') retirerPhotocopie(o); // une photocopie de PNJ disparaît avec sa carte
   if (o.type === 'carte') libererImages([o.imageId]); // son image n'a plus de raison d'être gardée (sauf copie ailleurs)
   selection = null; // plus de sélection
   rendre(); // redessine
   sauver(); // enregistre
 }
 
-// Duplique l'objet sélectionné.
+// Efface la fiche photocopiée d'un PNJ quand sa carte quitte la table (si aucune autre carte de cette table ne s'en sert).
+function retirerPhotocopie(o: FicheTable): void {
+  if (o.genre !== 'pnj' || table.objets.some((x) => x.type === 'fiche' && x.jeu === o.jeu && x.persoId === o.persoId)) return; // pas une photocopie, ou encore utilisée
+  if (o.jeu === 'brp') brpRetirerCopie(o.persoId); else characterRetirerCopie(o.persoId); // ne retire jamais un original (copie seulement)
+}
+
+// Duplique l'objet sélectionné (un PNJ est photocopié : nouvelle fiche indépendante).
 function dupliquerSelection(): void {
   if (!selection) return; // rien
+  const sel = objet(selection); // objet visé
+  if (sel?.type === 'fiche') {
+    if (sel.genre !== 'pnj') return; // un PJ n'a qu'une carte
+    const copie = entreesPerso().find((x) => x.jeu === sel.jeu && x.persoId === sel.persoId); // fiche photocopiée
+    const original = copie?.copieDe ? entreesPerso().find((x) => x.jeu === sel.jeu && x.persoId === copie.copieDe) : undefined; // son original
+    if (original) poserChose({ sorte: 'perso', e: original }, sel.x + sel.w / 2 + 24, sel.y + sel.h / 2 + 24); // nouvelle photocopie à côté
+    else showToast("L'original de ce PNJ n'existe plus.", 'error'); // supprimé
+    return;
+  }
   const copie = dupliquerObjet(table.objets, selection); // copie
   if (!copie) return; // inconnu
   table.objets = [...table.objets, copie]; // ajoutée
@@ -625,7 +672,7 @@ function initGestesObjets(): void {
     else if (cible.closest('.tb-coin')) mode = 'taille'; // coin
     else if (cible.closest('.tb-tete, .tb-inconnu-texte')) mode = 'deplacer'; // poignée
     else if (deplacementArme === id) mode = 'deplacer';
-    else if (o?.type === 'fiche' && !cible.closest('button')) mode = 'deplacer'; // une fiche se saisit n'importe où (sauf son bouton) // déplacement choisi dans le menu radial : n'importe où sur l'objet
+    else if ((o?.type === 'fiche' || o?.type === 'piece') && !cible.closest('button')) mode = 'deplacer'; // une fiche ou une page se saisit n'importe où (sauf son bouton) // déplacement choisi dans le menu radial : n'importe où sur l'objet
     choisir(id, mode === 'taille' || mode === 'deplacer'); // sélectionne ; seule une poignée met la carte devant (toucher l'image pour se déplacer ne doit pas la faire passer sur les notes)
     if (!mode) return; // le texte : la zone de texte gère (curseur, sélection) ; l'image : le fond déplace la vue
     e.preventDefault(); // pas de sélection de texte pendant le geste
@@ -724,7 +771,8 @@ function entreesRadial(id: string, pinId: string | undefined, clientX: number, c
     const couleurs: EntreeRadial[] = COULEURS.map((c) => ({ libelle: COULEUR_LIBELLE[c], signe: '', teinte: c, couleurNote: true, action: () => colorier(c) })); // une pastille par couleur
     return [{ libelle: 'Couleur', signe: '◐', sous: couleurs }, ...commun]; // couleur d'abord
   }
-  if (o.type === 'fiche') return [{ libelle: 'Ouvrir', signe: '📖', action: () => ouvrirFiche(o) }, ...commun.filter((x) => x.libelle !== 'Dupliquer')]; // fiche complète d'abord
+  if (o.type === 'fiche') return [{ libelle: 'Ouvrir', signe: '📖', action: () => ouvrirFiche(o) }, ...commun.filter((x) => x.libelle !== 'Dupliquer' || o.genre === 'pnj').map((x) => (x.libelle === 'Dupliquer' ? { ...x, libelle: 'Photocopier' } : x))]; // fiche complète d'abord ; un PNJ se photocopie
+  if (o.type === 'piece') return [{ libelle: 'Ouvrir', signe: '📖', action: () => ouvrirPiece(o) }, ...commun.filter((x) => x.libelle !== 'Dupliquer')]; // gros plan d'abord
   if (o.type === 'carte') {
     const zone = vuesEl.get(id)?.querySelector<HTMLElement>('.tb-carte-img'); // zone de l'image
     const r = zone?.getBoundingClientRect(); // sa place
@@ -848,96 +896,79 @@ function initOutils(): void {
   });
 }
 
-// ───────────── Liste des personnages à poser ─────────────
+// ───────────── Choses de la boîte posées sur la table ─────────────
 
-// Les fiches proposées (celles de l'écran Personnages, puis les BRP).
-function entreesPerso(): EntreeFiche[] {
+// Ce que la boîte peut déposer : la fiche d'un personnage ou une page du classeur (carnet, oracle).
+export type Chose = { sorte: 'perso'; e: EntreeFiche } | { sorte: 'piece'; e: EntreePiece };
+
+// Toutes les fiches connues, photocopies comprises (la boîte, elle, filtre les photocopies).
+export function entreesPerso(): EntreeFiche[] {
   return toutesLesEntrees(brpListe(), characterListe()); // résumés
 }
 
-// Pose la fiche d'une entrée au point (cx, cy) du canevas ; si elle est déjà sur la table, la met devant.
-function poserFiche(e: EntreeFiche, cx: number, cy: number): void {
-  const deja = ficheDeja(table.objets, e.jeu, e.persoId); // déjà posée ?
-  if (deja) { choisir(deja.id); showToast(`${e.nom} est déjà sur la table.`, 'ok'); return; } // une seule carte par personnage
-  const f = creerFiche(table.objets, cx, cy, e); // fiche neuve
-  table.objets = [...table.objets, f]; // ajoutée
-  selection = f.id; // sélectionnée
+// Toutes les pages du classeur connues (carnets puis oracles).
+export function entreesPieces(): EntreePiece[] {
+  return [...carnetsListe().map(entreeCarnet), ...oraclesListe().map(entreeOracle)]; // extraits
+}
+
+// La table est-elle affichée ? (on ne peut déposer que sur une table visible)
+export function tableVisible(): boolean {
+  return !byId('screen-table').hidden; // écran affiché
+}
+
+// Le point (clientX, clientY) de l'écran est-il sur la table (hors tiroir) ?
+export function surLaTable(clientX: number, clientY: number): boolean {
+  if (!tableVisible()) return false; // table cachée
+  const r = byId('tb-surface').getBoundingClientRect(); // la table
+  const dessus = document.elementsFromPoint(clientX, clientY); // ce qui est sous le pointeur
+  return clientX >= r.left && clientX <= r.right && clientY >= r.top && clientY <= r.bottom && !dessus.some((n) => n.closest('#sidebar') !== null); // sur la table, hors tiroir
+}
+
+// Éclaire la table pendant qu'on survole avec une chose.
+export function eclairerTable(oui: boolean): void {
+  byId('tb-surface').classList.toggle('tb-depot', oui); // contour de dépôt
+}
+
+// Pose une chose de la boîte au point (clientX, clientY) de l'écran, ou au milieu de la vue si le point est absent.
+export function poserChose(c: Chose, cx?: number, cy?: number): void {
+  let x = cx; let y = cy; // point du canevas
+  if (x === undefined || y === undefined) { const m = centreVu(); x = m.x; y = m.y; } // au milieu de ce qu'on voit
+  if (c.sorte === 'piece') {
+    const deja = pieceDeja(table.objets, c.e.source, c.e.refId); // déjà posée ?
+    if (deja) { choisir(deja.id); showToast(`« ${c.e.nom} » est déjà sur la table.`, 'ok'); return; } // une seule page par original
+    const p = creerPiece(table.objets, x, y, c.e); // page neuve
+    table.objets = [...table.objets, p]; // ajoutée
+    selection = p.id; // sélectionnée
+  } else if (c.e.genre === 'pnj') {
+    const id = c.e.jeu === 'brp' ? brpPhotocopier(c.e.persoId) : characterPhotocopier(c.e.persoId); // photocopie : une vraie fiche indépendante
+    const copie = id ? entreesPerso().find((e) => e.jeu === c.e.jeu && e.persoId === id) : undefined; // son résumé
+    if (!copie) { showToast("Impossible de photocopier ce personnage.", 'error'); return; } // original disparu
+    const f = creerFiche(table.objets, x, y, copie); // carte de la copie
+    table.objets = [...table.objets, f]; // ajoutée
+    selection = f.id; // sélectionnée
+    showToast(`${copie.nom} posé sur la table.`, 'ok'); // dit le nom de la copie
+  } else {
+    const deja = ficheDeja(table.objets, c.e.jeu, c.e.persoId); // déjà posée ?
+    if (deja) { choisir(deja.id); showToast(`${c.e.nom} est déjà sur la table.`, 'ok'); return; } // une seule carte par PJ
+    const f = creerFiche(table.objets, x, y, c.e); // fiche neuve
+    table.objets = [...table.objets, f]; // ajoutée
+    selection = f.id; // sélectionnée
+  }
   rendre(); // redessine
   sauver(); // enregistre
 }
 
-// Dessine la liste des personnages dans le panneau de gauche.
-function majPanneauPerso(): void {
-  const liste = byId('nav-pj'); // zone, dans le menu de gauche
-  const entrees = entreesPerso(); // fiches
-  liste.replaceChildren(); // vide
-  if (!entrees.length) { liste.append(el('p', 'tb-pj-vide', 'Aucune fiche : crée-en une dans « Personnages ».')); return; } // rien à proposer
-  for (const e of entrees) {
-    const ligne = el('div', 'tb-pj-ligne'); // une ligne par fiche
-    ligne.dataset.jeu = e.jeu; // jeu d'origine
-    const poignee = el('span', 'tb-pj-poignee', '⠿'); // repère de glisser
-    poignee.setAttribute('aria-hidden', 'true'); // décoratif
-    const texte = el('span', 'tb-pj-texte'); // nom et sous-titre
-    texte.append(el('strong', undefined, e.nom), el('small', undefined, e.sous)); // textes bruts
-    ligne.append(poignee, texte); // assemblé
-    ligne.title = `Glisse sur la table pour poser la fiche de ${e.nom}`; // aide
-    brancherGlisseFiche(ligne, e); // glisser-déposer
-    liste.append(ligne); // ajouté
-  }
-}
-
-// Glisser-déposer d'une ligne du menu vers la table (souris ou doigt, n'importe où sur la ligne). Un simple toucher pose au milieu. Sur téléphone le tiroir se referme dès que la fiche est saisie, et la fiche reste en main jusqu'au dépôt.
-function brancherGlisseFiche(ligne: HTMLElement, e: EntreeFiche): void {
-  let pose = 0; // heure de la dernière pose (évite de poser deux fois avec le clic qui suit)
-  ligne.addEventListener('click', () => { if (Date.now() - pose > 500) { const c = centreVu(); poserFiche(e, c.x, c.y); pose = Date.now(); closeDrawer(); } }); // toucher : au milieu, le tiroir se ferme
-  ligne.addEventListener('pointerdown', (ev) => {
-    if (ev.pointerType === 'mouse' && ev.button !== 0) return; // clic gauche seulement
-    ev.preventDefault(); // pas de sélection
-    ev.stopPropagation(); // la table ne bouge pas
-    ligne.setPointerCapture(ev.pointerId); // suit le pointeur partout
-    const fantome = el('div', 'tb-pj-fantome', e.nom); // étiquette qui suit le doigt
-    document.body.append(fantome); // au-dessus de tout
-    const x0 = ev.clientX; const y0 = ev.clientY; // départ
-    let parcouru = 0; // distance maximale
-    let sur = false; // au-dessus de la table
-    let fermeTiroir = false; // le tiroir a déjà été refermé pour ce glisser
-    const surface = byId('tb-surface'); // table
-    const suivre = (m: PointerEvent): void => {
-      if (!fermeTiroir && Math.hypot(m.clientX - x0, m.clientY - y0) > 8) { fermeTiroir = true; closeDrawer(); } // téléphone : le tiroir libère la table, la fiche reste saisie
-      fantome.style.left = `${m.clientX}px`; // sous le pointeur
-      fantome.style.top = `${m.clientY}px`; // idem
-      parcouru = Math.max(parcouru, Math.hypot(m.clientX - x0, m.clientY - y0)); // distance
-      const r = surface.getBoundingClientRect(); // la table
-      const dessus = document.elementsFromPoint(m.clientX, m.clientY); // ce qui est sous le pointeur
-      sur = m.clientX >= r.left && m.clientX <= r.right && m.clientY >= r.top && m.clientY <= r.bottom && !dessus.some((n) => n.closest('#sidebar') !== null); // sur la table, hors panneau
-      surface.classList.toggle('tb-depot', sur && parcouru > 8); // la table s'éclaire
-    };
-    suivre(ev); // première place
-    const fini = (f: PointerEvent): void => {
-      if (f.pointerId !== ev.pointerId) return; // pas notre doigt
-      ligne.removeEventListener('pointermove', suivre); // retire
-      ligne.removeEventListener('pointerup', fini); // retire
-      ligne.removeEventListener('pointercancel', fini); // retire
-      fantome.remove(); // disparaît
-      surface.classList.remove('tb-depot'); // plus d'éclairage
-      if (f.type !== 'pointerup') return; // interrompu : rien
-      pose = Date.now(); // bloque le clic qui suit
-      if (parcouru <= 8) { const c = centreVu(); poserFiche(e, c.x, c.y); closeDrawer(); return; } // simple clic : au milieu
-      if (!sur) { showToast('Lâche la fiche sur la table.', 'error'); return; } // lâchée ailleurs
-      const r = surface.getBoundingClientRect(); // la table
-      const p = versCanevas(table.vue, f.clientX - r.left, f.clientY - r.top); // point du dépôt
-      poserFiche(e, p.x, p.y); // pose là
-    };
-    ligne.addEventListener('pointermove', suivre); // suit
-    ligne.addEventListener('pointerup', fini); // lâché
-    ligne.addEventListener('pointercancel', fini); // interrompu
-  });
+// Pose une chose lâchée au point (clientX, clientY) de l'écran (converti dans le repère du canevas).
+export function poserChoseEcran(c: Chose, clientX: number, clientY: number): void {
+  const r = byId('tb-surface').getBoundingClientRect(); // la table
+  const p = versCanevas(table.vue, clientX - r.left, clientY - r.top); // point du dépôt
+  poserChose(c, p.x, p.y); // pose là
 }
 
 // Remet à jour les résumés des fiches posées (les fiches complètes ont pu changer depuis).
 function rafraichirFiches(): void {
   const avant = table.objets; // liste actuelle
-  table.objets = actualiserFiches(table.objets, entreesPerso()); // résumés à jour
+  table.objets = actualiserPieces(actualiserFiches(table.objets, entreesPerso()), entreesPieces()); // résumés et extraits à jour
   if (table.objets !== avant) sauver(); // enregistre si quelque chose a changé
 }
 
@@ -1216,6 +1247,5 @@ export function initTable(): void {
   window.addEventListener('pagehide', sauverMaintenant); // enregistre en quittant
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') sauverMaintenant(); }); // et en passant en arrière-plan
 
-  majPanneauPerso(); // première liste (l'écran peut déjà être affiché)
-  onScreenShown('table', () => { placerSiNeuve(); table.vue = borner(table.vue); rafraichirFiches(); rendre(); majPanneauPerso(); }); // à l'affichage : centre une table neuve et dessine
+  onScreenShown('table', () => { placerSiNeuve(); table.vue = borner(table.vue); rafraichirFiches(); rendre(); }); // à l'affichage : centre une table neuve et dessine
 }
