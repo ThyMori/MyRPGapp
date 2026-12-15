@@ -330,6 +330,8 @@
             <div class="tb-barre">
               <select id="tb-liste" aria-label="Table ouverte"></select>
               <button class="btn btn-primary" type="button" id="tb-ajouter">+ Note</button>
+              <button class="btn btn-primary" type="button" id="tb-carte" title="Poser une image (carte) sur la table : tu peux aussi la glisser-déposer ou la coller">+ Carte</button>
+              <input type="file" id="tb-image" accept="image/*" multiple hidden />
               <button class="btn" type="button" id="tb-tout" title="Tout voir">Tout voir</button>
               <button class="btn" type="button" id="tb-zoom" title="Revenir à 100 %" aria-label="Zoom : revenir à 100 %">100 %</button>
               <details class="tb-tables">
@@ -347,11 +349,22 @@
             </div>
             <div class="tb-surface" id="tb-surface">
               <div class="tb-monde" id="tb-monde"></div>
-              <p class="tb-vide" id="tb-vide" hidden>Table vide. Touche « + Note » pour poser un premier papier, puis glisse le fond pour te déplacer, pince ou utilise la molette pour zoomer.</p>
+              <p class="tb-vide" id="tb-vide" hidden>Table vide. Touche « + Note » pour poser un premier papier ou « + Carte » pour une image (tu peux aussi la glisser-déposer ou la coller), puis glisse le fond pour te déplacer, pince ou utilise la molette pour zoomer.</p>
               <div class="tb-selection" id="tb-selection" hidden>
                 <span class="tb-couleurs" id="tb-couleurs"></span>
+                <button class="btn btn-primary" type="button" id="tb-pin-poser" aria-pressed="false" hidden>Poser un pin</button>
+                <button class="btn" type="button" id="tb-carte-nom" hidden>Renommer</button>
                 <button class="btn" type="button" id="tb-dupliquer">Dupliquer</button>
                 <button class="btn" type="button" id="tb-supprimer">Supprimer</button>
+              </div>
+              <div class="tb-pin-panneau" id="tb-pin-panneau" hidden>
+                <input type="text" id="tb-pin-nom" maxlength="80" placeholder="Nom du pin" aria-label="Nom du pin" autocomplete="off" />
+                <textarea id="tb-pin-note" maxlength="2000" rows="3" placeholder="Note du pin…" aria-label="Note du pin" spellcheck="false"></textarea>
+                <div class="tb-pin-couleurs" id="tb-pin-couleurs"></div>
+                <div class="tb-pin-actions">
+                  <button class="btn" type="button" id="tb-pin-supprimer">Supprimer le pin</button>
+                  <button class="btn btn-primary" type="button" id="tb-pin-fermer">OK</button>
+                </div>
               </div>
             </div>
           </section>
@@ -437,8 +450,9 @@
         <p>Dans la roue crantée ⚙, <strong>Dés : lancés par l'application / lancés par moi</strong> choisit qui lance. En mode « par moi », l'app te demande le résultat de ton dé réel (de 1 à 100, 00 compte pour 100) pour les oracles et les jets d100 des fiches BRP ; le lanceur de L'Anneau Unique, lui, reste lancé par l'application.</p>
         <p>Notation Lonelog © Roberto Bisceglie, licence CC BY-SA 4.0 ; traduction française d'Eilir Mistwind.</p>
         <h3>10. Table de jeu</h3>
-        <p><strong>Lonelog → Table de jeu</strong> est une table de jeu <strong>infinie</strong> pour remplacer le papier posé devant toi. Pour l'instant on y pose des <strong>notes collantes</strong> ; les cartes avec pins, les dés, les fiches de personnage et les liens vers tes carnets viendront ensuite.</p>
+        <p><strong>Lonelog → Table de jeu</strong> est une table de jeu <strong>infinie</strong> pour remplacer le papier posé devant toi. On y pose des <strong>notes collantes</strong> et des <strong>cartes</strong> avec des pins ; les dés, les fiches de personnage et les liens vers tes carnets viendront ensuite.</p>
         <p><strong>Se déplacer</strong> : glisse le fond (souris, stylet ou doigt). <strong>Zoomer</strong> : molette (ou Ctrl + molette / pincement du pavé tactile), ou pince à deux doigts ; « 100 % » revient à la taille réelle, <strong>Tout voir</strong> cadre toutes les notes. <strong>+ Note</strong> pose un papier au milieu de ce que tu vois. Écris dedans ; la <strong>barre en haut de la note</strong> sert à la déplacer, le <strong>coin en bas à droite</strong> à l'agrandir. Touche une note : en bas, des pastilles changent sa couleur et les boutons la <strong>dupliquent</strong> ou la <strong>suppriment</strong> (Suppr au clavier ; une confirmation est demandée si elle contient du texte). Échap ou un tap sur le fond désélectionne.</p>
+        <p><strong>Cartes et pins</strong> : <strong>+ Carte</strong> choisit une image (plan, carte de région, illustration), ou glisse-la depuis un dossier, ou colle-la (Ctrl + V). Elle est réduite (2048 px au plus) puis gardée sur l'appareil. Déplace la carte par sa <strong>barre du haut</strong> (elle porte le nom), agrandis-la par le <strong>coin</strong> (elle garde ses proportions) ; glisser sur l'image elle-même déplace la vue. Touche la carte, puis <strong>Poser un pin</strong>, puis touche l'endroit voulu : un panneau s'ouvre pour donner un <strong>nom</strong>, une <strong>note</strong> et une <strong>couleur</strong>. Glisse un pin pour le déplacer ; touche-le pour relire sa note ; <strong>Supprimer le pin</strong> l'enlève. Un pin reste au bon endroit de l'image quand tu déplaces ou agrandis la carte. Supprimer une carte efface aussi son image de l'appareil : l'<strong>export</strong> d'une table contient ses images (fichier plus lourd).</p>
         <p>Le bouton <strong>Tables</strong> gère plusieurs tables : nouvelle, renommer, dupliquer, supprimer, <strong>Exporter</strong> (un fichier .json) et <strong>Importer</strong> (ajoute une nouvelle table, n'écrase rien). Tout est enregistré tout seul sur cet appareil, avec la vue où tu l'as laissée : sur téléphone, c'est surtout pour relire et corriger une note ; le gros du travail se fait sur l'ordinateur ou la tablette. Pour passer d'un appareil à l'autre, exporte puis importe le fichier.</p>
       </div>
       <div class="dialog-foot"><button class="btn btn-primary" type="button" data-close>Fermer</button></div>

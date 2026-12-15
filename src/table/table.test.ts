@@ -133,9 +133,9 @@ describe('sanitize', () => {
     expect(sanitizeObjet(null)).toBeNull(); expect(sanitizeObjet(3)).toBeNull(); expect(sanitizeObjet([])).toBeNull();
   });
   it('garde sans perte un objet d’un type inconnu, même après un aller-retour', () => {
-    const futur = { id: 'k', type: 'carte', x: 5, y: 6, w: 300, h: 200, z: 2, image: 'a.png', pins: [{ x: 1 }] };
+    const futur = { id: 'k', type: 'de-futur', x: 5, y: 6, w: 300, h: 200, z: 2, image: 'a.png', pins: [{ x: 1 }] };
     const o = sanitizeObjet(futur)!;
-    expect(o).toMatchObject({ type: 'inconnu', typeOrigine: 'carte', id: 'k', x: 5 });
+    expect(o).toMatchObject({ type: 'inconnu', typeOrigine: 'de-futur', id: 'k', x: 5 });
     expect((o as { donnees: unknown }).donnees).toEqual({ image: 'a.png', pins: [{ x: 1 }] });
     const relu = sanitizeObjet(JSON.parse(JSON.stringify(o)))!;
     expect(relu).toEqual(o); // stable

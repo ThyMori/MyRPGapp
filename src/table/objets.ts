@@ -1,5 +1,6 @@
 // Opérations sur les objets de la table : créer, déplacer, redimensionner, empiler, retrouver. Fonctions pures (rendent de nouveaux objets).
 import { COORD_MAX, COULEURS, nouvelId, type CouleurNote, type ObjetTable, type Sticky } from './model'; // types
+import { redimensionnerCarte } from './cartes'; // une carte garde ses proportions
 
 export const NOTE_W = 200; // largeur d'une note neuve
 export const NOTE_H = 160; // hauteur d'une note neuve
@@ -43,7 +44,7 @@ export function deplacer(objets: ObjetTable[], id: string, dx: number, dy: numbe
 
 // Change la taille d'un objet en tirant son coin bas droit de (dw, dh).
 export function redimensionner(objets: ObjetTable[], id: string, dw: number, dh: number): ObjetTable[] {
-  return changer(objets, id, (o) => ({ ...o, w: borne(o.w + dw, TAILLE_MIN.w, TAILLE_MAX), h: borne(o.h + dh, TAILLE_MIN.h, TAILLE_MAX) })); // nouvelle taille
+  return changer(objets, id, (o) => (o.type === 'carte' ? redimensionnerCarte(o, dw, dh) : { ...o, w: borne(o.w + dw, TAILLE_MIN.w, TAILLE_MAX), h: borne(o.h + dh, TAILLE_MIN.h, TAILLE_MAX) })); // nouvelle taille
 }
 
 // Met un objet au-dessus de tous les autres (inchangé s'il y est déjà).

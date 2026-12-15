@@ -83,6 +83,13 @@
   --note-bleu: hsl(205 80% 80%); /* note bleue */
   --note-orange: hsl(28 92% 74%); /* note orange */
   --note-blanc: hsl(45 25% 94%); /* note blanche */
+  --pin-rouge: hsl(2 78% 50%); /* pin rouge */
+  --pin-bleu: hsl(212 80% 50%); /* pin bleu */
+  --pin-vert: hsl(135 55% 36%); /* pin vert */
+  --pin-jaune: hsl(46 95% 52%); /* pin jaune */
+  --pin-violet: hsl(280 55% 50%); /* pin violet */
+  --pin-noir: hsl(0 0% 14%); /* pin noir */
+  --pin-bord: hsl(0 0% 100%); /* liseré clair des pins, lisible sur toute image */
   --note-ink: hsl(25 25% 14%); /* encre des notes */
   --note-shadow: hsl(0 0% 0% / 0.4); /* ombre portée des notes */
 
