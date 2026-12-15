@@ -249,6 +249,14 @@ export function rollPercentile(n: number, onDone: () => void): void {
   stage.roll({ kinds: ['tens', 'units'], faces: [tens, units], reduits: [false, false], sound: soundEnabled(), onDone }); // animation qui atterrit sur ces faces
 }
 
+// Lance des dés quelconques en 3D (table de jeu) : types et faces sont déjà tirés ; `onDone` est appelé à l'arrivée des dés (tout de suite sans 3D).
+export function lancerDesTable(kinds: DieKind[], faces: FeatFace[], onDone: () => void): void {
+  closeOmen(); // ferme un présage éventuel
+  if (!stage) { onDone(); return; } // sans 3D : résultat immédiat
+  if (stage.isRolling()) stage.finish(true); // un lancer en cours est terminé d'abord
+  stage.roll({ kinds, faces, reduits: kinds.map(() => false), sound: soundEnabled(), onDone }); // animation qui atterrit sur ces faces
+}
+
 // Prépare la scène 3D une fois la police des chiffres chargée (les dés l'utilisent pour écrire leurs faces).
 async function startStage(): Promise<void> {
   try {

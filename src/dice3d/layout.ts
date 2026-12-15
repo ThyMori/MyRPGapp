@@ -1,7 +1,8 @@
 // Disposition des dés posés sur l'écran. Fonctions pures : ne dépendent ni de Three.js ni du DOM.
 
-// Type de dé : le dé du Destin (d12), un dé de Maîtrise (d6), ou l'un des deux d10 d'un d100 (dizaines « 00 à 90 », unités « 0 à 9 »).
-export type DieKind = 'feat' | 'success' | 'tens' | 'units';
+// Type de dé : le dé du Destin (d12), un dé de Maîtrise (d6 à symbole sur le 6), l'un des deux d10 d'un d100 (dizaines « 00 à 90 », unités « 0 à 9 » ; « units » sert aussi de d10 seul),
+// ou un dé ordinaire de la table de jeu (d2, d4, d6 sans symbole, d8, d12 sans Œil, d20).
+export type DieKind = 'feat' | 'success' | 'tens' | 'units' | 'd2' | 'd4' | 'd6' | 'd8' | 'd12' | 'd20';
 // Point sur la table (x : gauche-droite, z : haut-bas de l'écran, z grandit vers le bas).
 export interface Point {
   x: number; // position horizontale
@@ -11,7 +12,7 @@ export interface Point {
 export type Random = () => number;
 
 // Rayon d'encombrement de chaque type de dé, en unités de la table (sert à éviter que deux dés se chevauchent).
-export const DIE_RADIUS: Record<DieKind, number> = { feat: 1.0, success: 1.05, tens: 0.95, units: 0.95 };
+export const DIE_RADIUS: Record<DieKind, number> = { feat: 1.0, success: 1.05, tens: 0.95, units: 0.95, d2: 0.9, d4: 1.1, d6: 1.05, d8: 1.1, d12: 1.0, d20: 1.15 };
 // Espace minimal entre deux dés posés.
 const ECART = 0.05;
 // Nombre d'essais par dé et par tentative.

@@ -10,8 +10,9 @@ import { startDiceSound, stopDiceSound, type SoundEvent } from '../audio/diceSou
 import { playHeartbeat, stopHeartbeat } from '../audio/heartSound'; // battements de cœur des dés flétris
 import type { FeatFace } from '../rules/tor'; // faces du dé du Destin
 import { readPalette, type DicePalette } from './colors'; // couleurs lues dans le CSS
-import { CUBE_VALUES, cubeFaces, dodecaFaces, featValuesForFaces, trapezoFaces, trapezoValues, type FaceInfo } from './faces'; // faces des dés
-import { makeLabelTextures } from './labels'; // étiquettes gravées des faces
+import { tetraCoins, tetraSommets, type FaceInfo } from './faces'; // faces des dés
+import { FORMES } from './formes'; // forme de chaque dé
+import { makeLabelTextures, type Coin } from './labels'; // étiquettes gravées des faces
 import { scatterDice, type DieKind } from './layout'; // répartition des dés posés
 import { roundedPolyhedron } from './rounded'; // formes arrondies
 import { quaternionForFace } from './orientation'; // orientation d'atterrissage
@@ -34,10 +35,6 @@ const CENDRE = new Color(0x2e2528);
 const CHAMP = 32;
 // Retrait des dés posés par rapport aux bords : la perspective grossit un peu les dés qui se trouvent près du bord.
 const RETRAIT = 0.45;
-// Dureté des angles des dés (plus la valeur est petite, plus les arêtes et les coins sont arrondis).
-const ARRONDI_D12 = 18;
-const ARRONDI_D6 = 12;
-const ARRONDI_D10 = 16;
 // Hauteur approximative du dessus d'un dé posé (sert à corriger l'effet de perspective sur les bords).
 const HAUTEUR_DES = 1.7;
 // Distance entre le centre d'un dé et le mur au moment du choc.
@@ -57,6 +54,8 @@ interface Template {
   scale: number; // échelle du dé
   restY: number; // hauteur du centre quand le dé est posé
   labelSize: number; // côté de l'étiquette
+  coins?: Coin[][]; // d4 : numéros des coins de chaque face
+  sommets?: { dir: Vector3; n: number }[]; // d4 : sommets numérotés (le résultat se lit au sommet du haut)
 }
 
 // Un dé affiché.
@@ -99,7 +98,7 @@ export class DiceStage {
   private scene = new Scene(); // scène
   private camera = new PerspectiveCamera(CHAMP, 1, 0.1, 200); // caméra
   private palette: DicePalette; // couleurs courantes
-  private templates!: Record<DieKind, Template>; // modèles des deux types de dés
+  private templates: Partial<Record<DieKind, Template>> = {}; // modèles des types de dés, fabriqués à la demande
   private dice: DieView[] = []; // dés affichés
   private shown: FeatFace[] = []; // faces finales
   private shadowTex: CanvasTexture; // texture de l'ombre
@@ -147,7 +146,6 @@ export class DiceStage {
     this.shadowGeo.rotateX(-Math.PI / 2); // l'ombre est couchée sur la table
     this.shadowTex = this.makeShadowTexture(); // texture d'ombre floue
     this.palette = readPalette(); // couleurs actuelles
-    this.templates = this.buildTemplates(); // modèles de dés
     this.observer = new ResizeObserver(() => this.onResize()); // réagit aux changements de taille (rotation du téléphone…)
     this.observer.observe(canvas); // surveille l'écran
     this.canvas.addEventListener('webglcontextrestored', () => this.render()); // redessine si le navigateur rend le contexte
@@ -168,40 +166,42 @@ export class DiceStage {
     return t; // texture prête
   }
 
-  // Fabrique les modèles de tous les types de dés.
-  private buildTemplates(): Record<DieKind, Template> {
-    return { feat: this.buildTemplate('feat'), success: this.buildTemplate('success'), tens: this.buildTemplate('tens'), units: this.buildTemplate('units') }; // un modèle par type
+  // Modèle d'un type de dé : fabriqué la première fois qu'on en a besoin (les dés ordinaires de la table ne coûtent rien tant qu'on ne les lance pas).
+  private modele(kind: DieKind): Template {
+    let t = this.templates[kind]; // déjà fabriqué ?
+    if (!t) { t = this.buildTemplate(kind); this.templates[kind] = t; } // sinon on le fabrique
+    return t; // modèle prêt
   }
 
   // Fabrique le modèle d'un type de dé.
   private buildTemplate(kind: DieKind): Template {
     const p = this.palette; // couleurs
-    const feat = kind === 'feat'; // dé du Destin ?
-    const d10 = kind === 'tens' || kind === 'units'; // l'un des d10 du d100 ?
-    const faces = d10 ? trapezoFaces() : feat ? dodecaFaces() : cubeFaces(); // faces
+    const forme = FORMES[kind]; // description de la forme
+    const faces = forme.faces(); // faces
     const dist = faces[0].normal.dot(faces[0].center); // distance du centre à chaque face (identique pour toutes)
-    const body = roundedPolyhedron(faces.map((f) => f.normal), dist, d10 ? ARRONDI_D10 : feat ? ARRONDI_D12 : ARRONDI_D6); // forme aux angles arrondis, faces plates
-    const values: FeatFace[] = d10 ? trapezoValues(faces) : feat ? featValuesForFaces(faces) : CUBE_VALUES; // valeurs des faces
-    const scale = d10 ? 1.45 : feat ? 1 : 1.5; // échelle (le cube et le d10 sont agrandis pour avoir une taille voisine du d12)
+    const body = roundedPolyhedron(faces.map((f) => f.normal), dist, forme.arrondi); // forme aux angles arrondis, faces plates
+    const scale = forme.echelle; // échelle
     return {
       body, // forme
       bodyMat: new MeshStandardMaterial({ color: p.body, roughness: 0.4, metalness: 0.05 }), // corps lisse (ombrage doux : les angles arrondis accrochent la lumière)
       faces, // faces
-      values, // valeurs
+      values: forme.valeurs(faces), // valeurs
       labels: new Map(), // matières d'étiquette (créées à la demande)
       scale, // échelle
       restY: dist * scale, // hauteur du centre posé sur une face
-      labelSize: d10 ? 0.62 : feat ? 0.98 : 0.96, // étiquette presque aussi grande que la face
+      labelSize: forme.etiquette, // côté de l'étiquette
+      coins: forme.sommets ? tetraCoins(faces).map((l) => l.map((c) => ({ x: c.x / forme.etiquette, y: c.y / forme.etiquette, n: c.n }))) : undefined, // d4 : numéros de coins
+      sommets: forme.sommets ? tetraSommets() : undefined, // d4 : sommets numérotés
     };
   }
 
   // Matière d'étiquette gravée pour une valeur (créée une fois puis réutilisée). Même matière que le corps du dé : la gravure se fond avec lui,
   // seul le creux (rouge) et ses parois (relief éclairé) se distinguent.
-  private labelMaterial(tpl: Template, kind: DieKind, value: FeatFace): MeshStandardMaterial {
-    const k = String(value); // clé de la valeur
+  private labelMaterial(tpl: Template, kind: DieKind, value: FeatFace, coins?: Coin[]): MeshStandardMaterial {
+    const k = String(value); // clé de la valeur (d4 : numéro de la face)
     let m = tpl.labels.get(k); // déjà créée ?
     if (!m) {
-      const t = makeLabelTextures(kind, value, this.palette); // couleur et relief
+      const t = makeLabelTextures(kind, value, this.palette, coins); // couleur et relief
       m = new MeshStandardMaterial({ map: t.map, normalMap: t.normal, roughness: 0.4, metalness: 0.05, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }); // étiquette posée sur la face
       tpl.labels.set(k, m); // on la garde
     }
@@ -211,7 +211,7 @@ export class DiceStage {
   // Crée à l'avance toutes les étiquettes (la fabrication des textures prend quelques millisecondes chacune : on évite l'à-coup pendant un lancer).
   private prepareLabels(): void {
     for (const kind of ['feat', 'success', 'tens', 'units'] as DieKind[]) {
-      const tpl = this.templates[kind]; // modèle de ce type de dé
+      const tpl = this.modele(kind); // modèle de ce type de dé
       for (const v of tpl.values) this.labelMaterial(tpl, kind, v); // une matière par valeur
     }
   }
@@ -228,14 +228,14 @@ export class DiceStage {
 
   // Construit un dé à partir de son modèle et l'ajoute à la scène.
   private createDie(kind: DieKind, reduit: boolean, fletri = false): DieView {
-    const tpl = this.templates[kind]; // modèle
+    const tpl = this.modele(kind); // modèle
     const group = new Group(); // objet 3D du dé
     const propres: MeshStandardMaterial[] = []; // copies de matières, seulement pour un dé flétri
     const corps = fletri ? tpl.bodyMat.clone() : tpl.bodyMat; // un dé flétri a sa propre matière (on le ternit seul)
     if (fletri) propres.push(corps); // à libérer plus tard
     group.add(new Mesh(tpl.body, corps)); // corps
     tpl.faces.forEach((f, i) => {
-      const mat = this.labelMaterial(tpl, kind, tpl.values[i]); // matière de l'étiquette
+      const mat = this.labelMaterial(tpl, kind, tpl.values[i], tpl.coins?.[i]); // matière de l'étiquette
       const propre = fletri ? mat.clone() : mat; // copie pour un dé flétri
       if (fletri) propres.push(propre); // à libérer plus tard
       const etiquette = new Mesh(this.labelGeo(tpl.labelSize), propre); // étiquette de la face
@@ -258,6 +258,12 @@ export class DiceStage {
 
   // Orientation qui montre la valeur demandée vers le haut.
   private quatFor(die: DieView, value: FeatFace, yaw: number): Quaternion {
+    if (die.tpl.sommets) { // d4 : le sommet portant ce numéro pointe vers le haut
+      const dir = (die.tpl.sommets.find((x) => x.n === value) ?? die.tpl.sommets[0]).dir; // direction du sommet
+      const ref = Math.abs(dir.y) > 0.9 ? new Vector3(1, 0, 0) : new Vector3(0, 1, 0); // vecteur de repère pas parallèle
+      const haut = ref.sub(dir.clone().multiplyScalar(ref.dot(dir))).normalize(); // « haut » perpendiculaire au sommet
+      return quaternionForFace(dir, haut, yaw); // le sommet va vers le haut
+    }
     const i = Math.max(0, die.tpl.values.findIndex((v) => v === value)); // face portant cette valeur
     const f = die.tpl.faces[i]; // la face
     return quaternionForFace(f.normal, f.up, yaw); // orientation correspondante
@@ -481,7 +487,7 @@ export class DiceStage {
     this.dismissNow(); // retire les dés
     this.disposeTemplates(); // libère les anciens modèles
     this.palette = readPalette(); // nouvelles couleurs
-    this.templates = this.buildTemplates(); // nouveaux modèles
+    this.templates = {}; // les modèles seront refaits aux nouvelles couleurs
     this.prepareLabels(); // fabrique les gravures aux nouvelles couleurs
   }
 
@@ -502,7 +508,7 @@ export class DiceStage {
 
   // Libère les ressources des modèles.
   private disposeTemplates(): void {
-    for (const t of Object.values(this.templates)) {
+    for (const t of Object.values(this.templates) as Template[]) {
       t.body.dispose(); // forme
       t.bodyMat.dispose(); // matière du corps
       for (const m of t.labels.values()) {

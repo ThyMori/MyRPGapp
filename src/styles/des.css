@@ -1,0 +1,100 @@
+/* Dés de la table de jeu : outil de la barre, fenêtre de choix, panneau de résultat. */
+.tb-outil-des { gap: 3px; flex-wrap: wrap; align-content: center; padding: 6px; }
+.tb-de {
+  width: 14px;
+  height: 14px;
+  box-sizing: border-box;
+  background: var(--die-body);
+  border: 2px solid var(--die-ink);
+  border-radius: 4px;
+}
+.des-fantome {
+  position: fixed;
+  z-index: 10000;
+  display: flex;
+  gap: 4px;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.des-fantome span {
+  width: 26px;
+  height: 26px;
+  box-sizing: border-box;
+  background: var(--die-body);
+  border: 2px solid var(--die-ink);
+  border-radius: 6px;
+  box-shadow: 0 3px 8px var(--shade);
+}
+.des-grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 8px; margin: 10px 0; }
+.des-cellule { position: relative; }
+.des-bouton {
+  padding-top: 14px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  min-height: var(--tap);
+  padding: 6px 4px;
+  color: var(--text);
+  background: var(--bg-sunken);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  cursor: pointer;
+  user-select: none;
+}
+.des-bouton:hover { background: var(--bg-hover); }
+.des-figure { width: 48px; height: 48px; }
+.des-contour { fill: var(--die-body); stroke: var(--die-ink); stroke-width: 2.5; }
+.des-chiffre { fill: var(--die-ink); font: 700 17px var(--font-body); }
+.des-glyphe { color: var(--die-ink); }
+.des-nom { font-size: 0.8rem; color: var(--text-dim); }
+.des-compte {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  min-width: 22px;
+  padding: 1px 5px;
+  font-weight: 700;
+  text-align: center;
+  color: var(--accent-ink);
+  background: var(--accent);
+  border-radius: 11px;
+}
+.des-moins {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  font-size: 1.2rem;
+  line-height: 1;
+  color: var(--text);
+  background: var(--bg-raised);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  cursor: pointer;
+}
+.des-choix { margin: 6px 0 0; font-weight: 600; color: var(--accent-strong); }
+.des-saisie { display: grid; gap: 6px; margin: 10px 0; }
+.des-ligne { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.des-champ { width: 6rem; }
+.des-resultat {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--safe-bottom) + 14px);
+  z-index: 9000;
+  max-width: min(92vw, 420px);
+  padding: 10px 14px;
+  background: var(--bg-raised);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 6px 20px var(--shade);
+  transform: translateX(-50%);
+}
+.des-resultat[hidden] { display: none; }
+.des-ligne-res { margin: 0 0 2px; }
+.des-total { margin: 6px 0; font-size: 1.15rem; }
+.des-total strong { color: var(--accent-strong); font-size: 1.4rem; }
+.des-resultat-actions { display: flex; flex-wrap: wrap; gap: 6px; }

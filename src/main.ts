@@ -17,6 +17,7 @@ import './styles/characters.css'; // fiches de personnages
 import './styles/archive.css'; // archive
 import './styles/lonelog.css'; // carnets Lonelog
 import './styles/table.css'; // table de jeu
+import './styles/des.css'; // dés de la table de jeu
 import { GAMES } from './games'; // liste des jeux
 import { registerServiceWorker, updateAndReload } from './pwa/register'; // mode hors ligne
 import { initArchive } from './screens/archive'; // écran de l'archive
