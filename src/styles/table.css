@@ -644,48 +644,24 @@
   touch-action: pan-y;
 }
 
-/* Panneau de gauche : les personnages à glisser sur la table. */
-.tb-pj {
-  position: absolute;
-  left: 8px;
-  top: 84px;
-  z-index: 2900;
-  display: flex;
-  flex-direction: column;
-  width: min(230px, 62vw);
-  max-height: calc(100% - 92px);
-  padding: 8px;
-  background: var(--bg-raised);
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  box-shadow: 0 4px 14px var(--shade);
-  cursor: default;
-}
-.tb-pj[hidden] { display: none; }
-.tb-pj-titre { margin: 0 0 4px; font-size: 0.95rem; }
-.tb-pj-aide, .tb-pj-vide { margin: 0 0 6px; color: var(--text-dim); font-size: 0.8rem; }
-.tb-pj-liste { display: flex; flex-direction: column; gap: 6px; overflow-y: auto; min-height: 0; }
+/* Fiches de personnage dans le menu de gauche (sous « Table de jeu »), à glisser sur la table. */
+.nav-sous[hidden] { display: none; }
+.nav-sous-liste { display: flex; flex-direction: column; gap: 4px; padding: 2px 0 6px 10px; }
+.tb-pj-vide { margin: 0; color: var(--text-dim); font-size: 0.8rem; }
 .tb-pj-ligne {
   display: flex;
   align-items: center;
   gap: 8px;
   min-height: var(--tap);
-  padding: 4px 8px 4px 0;
+  padding: 4px 8px;
   background: var(--bg-sunken);
   border: 1px solid var(--line);
   border-radius: 10px;
   cursor: grab;
+  touch-action: none; /* le doigt saisit la fiche au lieu de faire défiler */
   user-select: none;
 }
-.tb-pj-poignee {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  align-self: stretch;
-  width: 32px;
-  color: var(--text-dim);
-  touch-action: none; /* la poignée saisit ; le reste de la ligne laisse défiler la liste */
-}
+.tb-pj-poignee { color: var(--text-dim); }
 .tb-pj-texte { display: flex; flex-direction: column; min-width: 0; }
 .tb-pj-texte strong, .tb-pj-texte small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tb-pj-texte small { color: var(--text-dim); }
