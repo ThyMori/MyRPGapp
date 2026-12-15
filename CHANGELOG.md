@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.50.2 — 2026-12-15
+- Table de jeu : le déplacement tactile d'une note n'est plus coupé après quelques pixels (le navigateur annulait le glisser dans le texte) ; le menu radial ne se referme plus quand on lève le doigt
+
 ## 0.50.1 — 2026-12-15
 - Table de jeu : le menu radial répond sur toute la note (texte compris) ; la barre du haut et le coin déplacent tout de suite, sans menu surprise
 

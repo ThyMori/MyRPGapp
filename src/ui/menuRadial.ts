@@ -46,6 +46,8 @@ export function ouvrirRadial(surface: HTMLElement, clientX: number, clientY: num
   let visee: number | null = null; // bouton visé par le doigt posé
   let boutons: HTMLButtonElement[] = []; // boutons dessinés
   const pile: EntreeRadial[][] = []; // menus précédents
+  let ignorerJusqua = pointeur !== undefined ? Infinity : 0; // le doigt qui ouvre le menu est encore posé (puis 400 ms après : le clic que le navigateur tactile envoie au lever tombe sur le centre du menu et le fermerait)
+  const ignore = (): boolean => performance.now() < ignorerJusqua; // les clics sont-ils à ignorer ?
 
   // Active une entrée : sous-menu ou action (le menu se ferme avant l'action).
   const activer = (en: EntreeRadial): void => {
@@ -75,7 +77,7 @@ export function ouvrirRadial(surface: HTMLElement, clientX: number, clientY: num
       mot.className = 'tb-radial-mot'; // classe
       mot.textContent = en.libelle; // texte sûr
       b.append(signe, mot); // contenu
-      b.addEventListener('click', () => activer(en)); // toucher un bouton
+      b.addEventListener('click', () => { if (!ignore()) activer(en); }); // toucher un bouton
       menu.append(b); // ajoute
       return b;
     });
@@ -84,7 +86,7 @@ export function ouvrirRadial(surface: HTMLElement, clientX: number, clientY: num
     centre.className = 'tb-radial-centre'; // classe
     centre.textContent = pile.length ? '↩' : '✕'; // signe
     centre.setAttribute('aria-label', pile.length ? 'Retour' : 'Fermer le menu'); // nom lu
-    centre.addEventListener('click', () => { const avant = pile.pop(); if (avant) { courant = avant; dessiner(); } else fermerRadial(); }); // retour ou fermeture
+    centre.addEventListener('click', () => { if (ignore()) return; const avant = pile.pop(); if (avant) { courant = avant; dessiner(); } else fermerRadial(); }); // retour ou fermeture
     menu.append(centre); // ajoute
   };
   dessiner(); // première couronne
@@ -101,6 +103,7 @@ export function ouvrirRadial(surface: HTMLElement, clientX: number, clientY: num
   const leve = (e: PointerEvent): void => {
     if (e.pointerId !== pointeur) return; // pas le doigt qui a ouvert
     pointeur = undefined; // il est levé : plus de visée
+    ignorerJusqua = performance.now() + 400; // et on ignore le clic qui suit ce lever
     const v = visee; // bouton visé au moment de lever
     if (v !== null && courant[v]) activer(courant[v]); // glisser-lever choisit
   };

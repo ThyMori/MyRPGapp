@@ -53,6 +53,7 @@ Fixe l'adresse AVANT d'installer l'app sur des téléphones.
 | 0.27.3 | Le glissement vers la droite qui ouvre le menu latéral ne marche plus que depuis le bord gauche de l'écran (plus d'ouverture involontaire en naviguant sur la carte). |
 | 0.27.4 | Plus de zoom de la page (pincement, double-toucher) ni de rechargement en tirant vers le bas ; bouton ⇄ en haut du menu latéral pour forcer un rechargement. |
 | 0.45.0 | **Oracles** (Lonelog → Oracles, bouton Oracles de l'éditeur) : catalogue classé par thème avec recherche ; de départ Oui/Non (d100 contre une probabilité, « et… » / « mais… »), Action (100 verbes), Thème (100 noms), Définition (100 adjectifs) ; oracles personnels (table de 2 à 100 entrées) ; chaque tirage propose « Ajouter au carnet ». **Mode des dés** dans le menu ⚙ : lancés par l'application (3D) ou par moi (dés réels : l'app demande le résultat) ; appliqué aux oracles et aux jets d100 des fiches BRP. L'écran « Oracles » quitte L'Anneau Unique pour Lonelog. Code : `src/oracles/` (pur, 12 tests), `src/screens/oracles.ts`, `src/ui/d100.ts`, `src/ui/askRoll.ts`. |
+| 0.50.2 | Table de jeu : déplacement tactile des notes non coupé, menu radial qui reste ouvert au lever du doigt |
 | 0.49.1 | Table de jeu : le menu radial répond sur toute la note, la barre du haut ne l'ouvre plus en cours de glissement |
 | 0.49.0 | **Table de jeu : menu radial, échelle et hexagones, pin à glisser, fonds** (voir « Table de jeu » plus bas) |
 | 0.50.0 | **Table de jeu : un PDF devient une carte** (choix de la page ; voir « Table de jeu » plus bas) |
