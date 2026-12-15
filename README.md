@@ -58,6 +58,7 @@ Fixe l'adresse AVANT d'installer l'app sur des téléphones.
 | 0.49.0 | **Table de jeu : menu radial, échelle et hexagones, pin à glisser, fonds** (voir « Table de jeu » plus bas) |
 | 0.51.0 | **Table de jeu : fiches de personnage à glisser sur la table** (panneau de gauche ; voir « Table de jeu » plus bas) |
 | 0.53.0 | Table de jeu : les fiches de personnage sont en sous-menu du menu de gauche (plus de panneau dans la table) |
+| 0.55.0 | **Table de jeu : notes manuscrites au stylet** (feuille d'écriture, encre sur les cartes, stylo, surligneur, gomme, annuler ; voir « Table de jeu » plus bas) |
 | 0.54.0 | **Thèmes de dés et sons** (10 thèmes : matière, couleurs, sonorité ; volume réglable ; voir « Table de jeu » plus bas) |
 | 0.52.0 | **Table de jeu : lancer des dés** (deux dés dans la barre d'outils, à glisser sur la table ; voir « Table de jeu » plus bas) |
 | 0.50.0 | **Table de jeu : un PDF devient une carte** (choix de la page ; voir « Table de jeu » plus bas) |
@@ -239,7 +240,7 @@ Quatrième écran du menu Lonelog (`Lonelog` → `Table de jeu`) : un **canevas 
 
 Le menu de gauche liste, en sous-menu de « Table de jeu » (0.53.0), les fiches de personnage joueur (celles de l'écran Personnages et les fiches BRP). On **glisse** une ligne sur la table (souris ou doigt ; sur téléphone le tiroir se referme au début du glisser ; un toucher pose au milieu) : une **carte réduite** (nom, résumé) se pose. Une carte par personnage ; « Ouvrir la fiche » (ou le menu radial) ouvre la fiche complète, Retour ramène à la table. Le résumé est recopié dans la table (objet `fiche` : `jeu`, `genre` pj / pnj, `persoId`, `nom`, `lignes`) et remis à jour à chaque affichage de la table ; si la fiche est supprimée, la carte garde son dernier résumé. Le genre `pnj` est prévu dans le modèle, pas encore proposé (`src/table/fiches.ts`, testé).
 
-### Écriture au stylet (0.54.0)
+### Écriture au stylet (0.55.0)
 
 Objet **Écriture** (`type: 'ecriture'`, bouton « + Écriture ») : une feuille lignée où l'on écrit à l'encre vectorielle. L'encre peut aussi être écrite **directement sur une carte** (`Carte.encre`).
 
