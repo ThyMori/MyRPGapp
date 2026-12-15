@@ -1,0 +1,219 @@
+/* Écran « Table de jeu » : barre d'outils, canevas infini, notes collantes. Couleurs : variables de tokens.css uniquement. */
+
+/* Barre du haut. */
+.tb-barre {
+  position: relative; /* le menu Tables s'ancre sur la barre entière */
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  background: var(--bg-raised);
+  border-bottom: 1px solid var(--line);
+}
+.tb-barre select {
+  min-width: 0;
+  max-width: 14rem;
+  min-height: var(--tap);
+  padding: 0 10px;
+  color: var(--text);
+  background: var(--bg-sunken);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font: inherit;
+}
+.tb-tables {
+  position: static;
+}
+.tb-tables summary {
+  list-style: none;
+  cursor: pointer;
+}
+.tb-tables summary::-webkit-details-marker {
+  display: none;
+}
+.tb-tables-menu {
+  position: absolute;
+  top: calc(100% - 2px);
+  right: 12px;
+  z-index: 3000;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: min(16rem, calc(100vw - 24px));
+  padding: 8px;
+  background: var(--bg-raised);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 8px 24px var(--shade);
+}
+
+/* Surface : on n'y défile pas, on y déplace une vue. La grille se cale sur la vue (variables posées par le code). */
+.tb-surface {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  touch-action: none; /* les gestes sont gérés par le code (déplacement, pincement) */
+  user-select: none;
+  cursor: grab;
+  background-color: var(--bg-sunken);
+  background-image:
+    linear-gradient(var(--line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--line) 1px, transparent 1px);
+  background-size: var(--tb-pas, 40px) var(--tb-pas, 40px);
+  background-position: var(--tb-x, 0) var(--tb-y, 0);
+}
+.tb-surface.tb-attrape {
+  cursor: grabbing;
+}
+.tb-monde {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  transform-origin: 0 0;
+}
+.tb-vide {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  max-width: 24rem;
+  margin: 0;
+  padding: 16px;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  color: var(--text-dim);
+  pointer-events: none;
+}
+
+/* Un objet posé sur la table. */
+.tb-objet {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  border-radius: 4px;
+  box-shadow: 2px 4px 10px var(--note-shadow);
+  cursor: default;
+}
+.tb-objet.selectionne {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+.tb-note {
+  color: var(--note-ink);
+  background: var(--note-jaune);
+}
+.tb-note[data-couleur='rose'] { background: var(--note-rose); }
+.tb-note[data-couleur='vert'] { background: var(--note-vert); }
+.tb-note[data-couleur='bleu'] { background: var(--note-bleu); }
+.tb-note[data-couleur='orange'] { background: var(--note-orange); }
+.tb-note[data-couleur='blanc'] { background: var(--note-blanc); }
+
+/* Poignée : la barre du haut déplace la note. */
+.tb-tete {
+  flex: none;
+  height: 22px;
+  cursor: grab;
+  border-radius: 4px 4px 0 0;
+  background: var(--note-shadow);
+  opacity: 0.35;
+  touch-action: none;
+}
+.tb-tete:active {
+  cursor: grabbing;
+}
+.tb-texte {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  resize: none;
+  font-family: var(--font-hand);
+  font-size: 1.25rem;
+  line-height: 1.25;
+  user-select: text;
+  cursor: text;
+}
+.tb-texte:focus {
+  outline: none;
+}
+.tb-texte::placeholder {
+  color: var(--note-ink);
+  opacity: 0.4;
+}
+/* Coin pour agrandir : assez grand pour un doigt. */
+.tb-coin {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 28px;
+  height: 28px;
+  cursor: nwse-resize;
+  touch-action: none;
+  background: linear-gradient(135deg, transparent 50%, var(--note-shadow) 50%);
+  opacity: 0.45;
+  border-radius: 0 0 4px 0;
+}
+.tb-inconnu {
+  color: var(--text-dim);
+  background: var(--bg-raised);
+  border: 2px dashed var(--line);
+}
+.tb-inconnu-texte {
+  margin: 0;
+  padding: 10px;
+  font-size: 0.9rem;
+  cursor: grab;
+}
+
+/* Barre de sélection : en bas, sous le pouce. */
+.tb-selection {
+  position: absolute;
+  left: 50%;
+  bottom: calc(12px + var(--safe-bottom));
+  z-index: 3000;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100% - 16px);
+  padding: 8px 10px;
+  transform: translateX(-50%);
+  background: var(--bg-raised);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 8px 24px var(--shade);
+  cursor: default;
+}
+.tb-couleurs {
+  display: flex;
+  gap: 6px;
+}
+.tb-pastille {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 2px solid var(--line);
+  border-radius: 50%;
+  cursor: pointer;
+  background: var(--note-jaune);
+}
+.tb-pastille[data-couleur='rose'] { background: var(--note-rose); }
+.tb-pastille[data-couleur='vert'] { background: var(--note-vert); }
+.tb-pastille[data-couleur='bleu'] { background: var(--note-bleu); }
+.tb-pastille[data-couleur='orange'] { background: var(--note-orange); }
+.tb-pastille[data-couleur='blanc'] { background: var(--note-blanc); }
+.tb-pastille[aria-pressed='true'] {
+  border-color: var(--focus);
+}
+.tb-pastille[hidden] {
+  display: none;
+}

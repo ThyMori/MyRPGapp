@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.46.0 — 2026-12-15
+- Table de jeu (phase 1) : canevas infini, notes collantes, plusieurs tables, export / import
+
 ## 0.45.0 — 2026-12-12
 - Oracles (Oui/Non, Action, Thème, Définition en d100, recherche, thèmes, oracles perso) ; mode des dés : application ou dés réels
 

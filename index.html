@@ -81,6 +81,7 @@
             <li><button class="nav-item" type="button" data-screen="lonelog">Carnets</button></li>
             <li><button class="nav-item" type="button" data-screen="oracles">Oracles</button></li>
             <li><button class="nav-item" type="button" data-screen="perso">Fiche personnage</button></li>
+            <li><button class="nav-item" type="button" data-screen="table">Table de jeu</button></li>
           </ul>
         </nav>
         <!-- Pied du tiroir : toujours visible -->
@@ -324,6 +325,37 @@
             <div class="arch-scroll" id="perso-corps"></div>
           </section>
 
+          <!-- ÉCRAN : Table de jeu (canevas infini avec notes collantes ; d'autres objets viendront) -->
+          <section class="screen" id="screen-table" data-screen="table" aria-label="Table de jeu" hidden>
+            <div class="tb-barre">
+              <select id="tb-liste" aria-label="Table ouverte"></select>
+              <button class="btn btn-primary" type="button" id="tb-ajouter">+ Note</button>
+              <button class="btn" type="button" id="tb-tout" title="Tout voir">Tout voir</button>
+              <button class="btn" type="button" id="tb-zoom" title="Revenir à 100 %" aria-label="Zoom : revenir à 100 %">100 %</button>
+              <details class="tb-tables">
+                <summary class="btn">Tables</summary>
+                <div class="tb-tables-menu">
+                  <button class="btn" type="button" id="tb-nouvelle">Nouvelle table</button>
+                  <button class="btn" type="button" id="tb-renommer">Renommer</button>
+                  <button class="btn" type="button" id="tb-dupliquer-table">Dupliquer</button>
+                  <button class="btn" type="button" id="tb-exporter">Exporter (fichier)</button>
+                  <button class="btn" type="button" id="tb-importer">Importer un fichier</button>
+                  <button class="btn" type="button" id="tb-supprimer-table">Supprimer la table</button>
+                  <input type="file" id="tb-fichier" accept=".json,application/json" hidden />
+                </div>
+              </details>
+            </div>
+            <div class="tb-surface" id="tb-surface">
+              <div class="tb-monde" id="tb-monde"></div>
+              <p class="tb-vide" id="tb-vide" hidden>Table vide. Touche « + Note » pour poser un premier papier, puis glisse le fond pour te déplacer, pince ou utilise la molette pour zoomer.</p>
+              <div class="tb-selection" id="tb-selection" hidden>
+                <span class="tb-couleurs" id="tb-couleurs"></span>
+                <button class="btn" type="button" id="tb-dupliquer">Dupliquer</button>
+                <button class="btn" type="button" id="tb-supprimer">Supprimer</button>
+              </div>
+            </div>
+          </section>
+
           <!-- ÉCRAN : Oracles (classés par thème, avec recherche ; ils se lancent et se notent dans le carnet) -->
           <section class="screen" id="screen-oracles" data-screen="oracles" aria-label="Oracles" hidden>
             <!-- Vue liste -->
@@ -404,6 +436,10 @@
         <p>L'écran <strong>Lonelog → Oracles</strong> (et le bouton <strong>Oracles</strong> de l'éditeur) range tous les oracles <strong>par thème</strong>, avec une <strong>recherche</strong> (nom, thème, description et contenu des tables, sans tenir compte des accents). De départ : <strong>Oui / Non</strong> (d100 contre une probabilité de 10 à 90 % ; très bas ou très haut = « et… », près du seuil = « mais… »), <strong>Action</strong> (un verbe), <strong>Thème</strong> (un nom) et <strong>Définition</strong> (un adjectif), tous trois en d100. <strong>+ Oracle</strong> crée ta propre table (une entrée par ligne, le dé a autant de faces que d'entrées). Chaque tirage propose <strong>Ajouter au carnet</strong> (lignes <strong>?</strong>, <strong>-&gt;</strong>, <strong>tbl:</strong> puis <strong>=&gt;</strong> à compléter).</p>
         <p>Dans la roue crantée ⚙, <strong>Dés : lancés par l'application / lancés par moi</strong> choisit qui lance. En mode « par moi », l'app te demande le résultat de ton dé réel (de 1 à 100, 00 compte pour 100) pour les oracles et les jets d100 des fiches BRP ; le lanceur de L'Anneau Unique, lui, reste lancé par l'application.</p>
         <p>Notation Lonelog © Roberto Bisceglie, licence CC BY-SA 4.0 ; traduction française d'Eilir Mistwind.</p>
+        <h3>10. Table de jeu</h3>
+        <p><strong>Lonelog → Table de jeu</strong> est une table de jeu <strong>infinie</strong> pour remplacer le papier posé devant toi. Pour l'instant on y pose des <strong>notes collantes</strong> ; les cartes avec pins, les dés, les fiches de personnage et les liens vers tes carnets viendront ensuite.</p>
+        <p><strong>Se déplacer</strong> : glisse le fond (souris, stylet ou doigt). <strong>Zoomer</strong> : molette (ou Ctrl + molette / pincement du pavé tactile), ou pince à deux doigts ; « 100 % » revient à la taille réelle, <strong>Tout voir</strong> cadre toutes les notes. <strong>+ Note</strong> pose un papier au milieu de ce que tu vois. Écris dedans ; la <strong>barre en haut de la note</strong> sert à la déplacer, le <strong>coin en bas à droite</strong> à l'agrandir. Touche une note : en bas, des pastilles changent sa couleur et les boutons la <strong>dupliquent</strong> ou la <strong>suppriment</strong> (Suppr au clavier ; une confirmation est demandée si elle contient du texte). Échap ou un tap sur le fond désélectionne.</p>
+        <p>Le bouton <strong>Tables</strong> gère plusieurs tables : nouvelle, renommer, dupliquer, supprimer, <strong>Exporter</strong> (un fichier .json) et <strong>Importer</strong> (ajoute une nouvelle table, n'écrase rien). Tout est enregistré tout seul sur cet appareil, avec la vue où tu l'as laissée : sur téléphone, c'est surtout pour relire et corriger une note ; le gros du travail se fait sur l'ordinateur ou la tablette. Pour passer d'un appareil à l'autre, exporte puis importe le fichier.</p>
       </div>
       <div class="dialog-foot"><button class="btn btn-primary" type="button" data-close>Fermer</button></div>
     </dialog>
