@@ -11,7 +11,13 @@ import { openDialog } from './dialogs'; // fenêtres
 import { figureDe } from './figuresDes'; // figures
 import { diceMode } from './prefs'; // mode des dés (application / réels)
 import { ouvrirThemes } from './themesDes'; // fenêtre des thèmes
+import { texteModif, type Jet } from '../table/journal'; // journal des jets
 import { showToast } from './toast'; // messages
+
+// Liens avec le plateau de dés (qui dépend de ce fichier : on évite l'import circulaire) : modificateur à ajouter, et journal qui note le jet.
+let lireModif: () => number = () => 0; // modificateur du prochain jet
+let noterJet: (j: Jet) => void = () => {}; // note le jet dans le journal
+export function brancherJets(modif: () => number, noter: (j: Jet) => void): void { lireModif = modif; noterJet = noter; }
 
 let choix: Choix = {}; // dés choisis
 let derniers: Choix = {}; // dernier jet (pour « Relancer »)
@@ -103,12 +109,20 @@ function lireSaisie(): DeTire[] | null {
   return des;
 }
 
+// Texte « 2d6 + d20 » des dés tirés.
+function texteDesTires(des: DeTire[]): string {
+  return TYPES_DE.filter((t) => des.some((d) => d.type === t)).map((t) => { const n = des.filter((d) => d.type === t).length; return `${n > 1 ? n : ''}${LIBELLE_DE[t].toLowerCase()}`; }).join(' + '); // un groupe par type
+}
+
 // Montre le panneau de résultat.
 function afficherResultat(des: DeTire[]): void {
   const r = resumer(des); // résumé
+  const modif = lireModif(); // modificateur posé sur le plateau (remis à zéro par le journal après notre lecture)
+  if (modif) r.lignes.push(`Modificateur${texteModif(modif)}`); // visible dans le résultat
+  noterJet({ t: Date.now(), texte: `${texteDesTires(des)}${texteModif(modif)}`, detail: r.lignes.filter((l) => !l.startsWith('Modificateur')).join(' ; '), total: r.total + modif }); // journal
   const zone = byId('des-lignes'); // lignes
   zone.replaceChildren(...r.lignes.map((l) => el('p', 'des-ligne-res', l))); // une ligne par type (textContent)
-  byId('des-total').textContent = String(r.total); // total
+  byId('des-total').textContent = String(r.total + modif); // total
   byId('des-six').textContent = r.six === null ? '' : `${r.six} six`; // nombre de 6
   byId('des-six').hidden = r.six === null; // visible s'il y a des d6 ★
   byId('des-resultat').hidden = false; // montre
@@ -138,6 +152,13 @@ function valider(): void {
   if (diceMode() === 'irl') { preparerSaisie(); montrer(true); return; } // dés réels : on saisit
   byId<HTMLDialogElement>('dialog-des').close(); // ferme
   jouer(tirer(choix, cryptoRng), true); // tirage de l'appareil, puis animation
+}
+
+// Lance tout de suite un dé du plateau (avec le modificateur) ; en mode dés réels, ouvre la saisie.
+export function lancerRapide(type: TypeDe): void {
+  choix = { [type]: 1 }; // un seul dé
+  if (diceMode() === 'irl') { ouvrirLanceur(); return; } // dés réels : on saisit
+  jouer(tirer(choix, cryptoRng), true); // tirage puis animation
 }
 
 // Ouvre la fenêtre de choix des dés.

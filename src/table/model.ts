@@ -210,5 +210,5 @@ export function vueDepart(): Vue {
 
 // Une table vide.
 export function tableNeuve(nom: string, maintenant: number, id: string = nouvelId()): TableJeu {
-  return { id, nom: nom.slice(0, MAX_NOM), vue: vueDepart(), objets: [], creeLe: maintenant, modifieLe: maintenant }; // table prête
+  return { id, nom: nom.slice(0, MAX_NOM), vue: vueDepart(), objets: [], fond: 'bureau', creeLe: maintenant, modifieLe: maintenant }; // table prête
 }

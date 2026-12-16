@@ -51,6 +51,17 @@
   --font-title: 'Cormorant Garamond', Georgia, 'Times New Roman', serif; /* titres */
   --font-body: 'Source Sans 3', system-ui, -apple-system, 'Segoe UI', sans-serif; /* texte courant */
 
+  /* Bureau en bois (table façon Fantasy Grounds) : parchemin, or des boutons ronds, encre brune. */
+  --bureau-bois: hsl(24 38% 10%); /* fond du bureau avant la texture */
+  --parchemin: hsl(42 52% 80%); /* panneau de parchemin */
+  --parchemin-bord: hsl(36 34% 42%); /* cadre du parchemin */
+  --parchemin-encre: hsl(28 40% 14%); /* texte sur parchemin */
+  --parchemin-trait: hsl(36 30% 62%); /* lignes sur parchemin */
+  --or-clair: hsl(44 88% 66%); /* bouton rond doré, haut */
+  --or-fonce: hsl(30 78% 38%); /* bouton rond doré, bas */
+  --or-ombre: hsl(24 60% 14%); /* contour des boutons dorés */
+  --plateau-bois: hsl(22 36% 8% / 0.78); /* plateau de dés */
+
   /* Fiche de personnage : look de la fiche papier (parchemin crème, encre rouge). */
   --paper: hsl(50 55% 96%); /* papier */
   --paper-shade: hsl(48 35% 91%); /* papier un peu plus sombre (survol, champs) */

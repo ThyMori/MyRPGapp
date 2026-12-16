@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.60.0 — 2026-12-16
+- Table façon Fantasy Grounds : bureau en bois, parchemin, boutons dorés, plateau de dés avec modificateur, journal des jets
+
 ## 0.59.3 — 2026-12-15
 - Table de jeu : le double-clic fonctionne aussi sur les notes et les cartes (comptage des appuis, la capture du pointeur détournait le dblclick)
 
