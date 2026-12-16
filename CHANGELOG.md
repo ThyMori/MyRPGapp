@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.75.0 — 2026-12-16
+- Fiche : Endurance et Espoir actuels en grand avec − / +, maximum affiché, ⚠ Épuisé/Mélancolique
+
 ## 0.74.1 — 2026-12-16
 - Fiche : infobulles et menus lisibles (16 px à l'écran, indépendants du zoom de la feuille)
 

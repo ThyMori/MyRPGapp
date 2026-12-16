@@ -111,6 +111,7 @@ export function ouvrirFiche(o: OptionsFiche): Promise<void> {
     const nombre = (x: number, y: number, w: number, h: number, lire: () => number | string, ecrire: (v: number) => void, nom: string, max = 999, classe = 'fp-champ fp-num'): HTMLInputElement => {
       const i = el('input', classe); i.type = 'text'; i.inputMode = 'numeric'; i.maxLength = 4; i.value = String(lire()); i.setAttribute('aria-label', nom);
       i.addEventListener('input', () => { const n = Math.round(Number(i.value.replace(',', '.'))); if (i.value.trim() !== '' && Number.isFinite(n)) { ecrire(Math.min(max, Math.max(-99, n))); changer(); } else if (i.value.trim() === '') { ecrire(0); changer(); } });
+      i.addEventListener('keydown', (e) => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); const n = Math.min(max, Math.max(0, (Math.round(Number(i.value.replace(',', '.'))) || 0) + (e.key === 'ArrowUp' ? 1 : -1))); i.value = String(n); ecrire(n); changer(); } }); // ↑ ↓ : ±1 au clavier
       i.addEventListener('blur', () => { i.value = String(lire()); }); adapter(i, 9); return poser(i, x, y, w, h);
     };
     // Losange (cadre pivoté) autour d'un champ numérique placé en son centre.
@@ -277,8 +278,28 @@ export function ouvrirFiche(o: OptionsFiche): Promise<void> {
       const n = nombre(0, 0, 0, 0, lire, ecrire, lib, 9999); losange(cx + 22, 338, 56, lib, n);
     }
     aide(texteImprime('ENDURANCE ACTUELLE', 838, 372, 'fp-titre fp-titre-petit', 100), aideLibelle('ENDURANCE ACTUELLE')); aide(texteImprime('ESPOIR ACTUEL', 950, 372, 'fp-titre fp-titre-petit', 100), aideLibelle('ESPOIR ACTUEL'));
-    const ea = nombre(0, 0, 0, 0, () => f.enduranceActuelle, (v) => { f.enduranceActuelle = Math.max(0, v); }, 'Endurance actuelle', 200); losange(886, 450, 90, 'Endurance actuelle', ea);
-    const ha = nombre(0, 0, 0, 0, () => f.espoirActuel, (v) => { f.espoirActuel = Math.max(0, v); }, 'Espoir actuel', 200); losange(996, 450, 90, 'Espoir actuel', ha);
+    // Valeurs actuelles en grand, avec − / + juste sous le losange (un toucher = ±1, appui long = répétition ; de 0 au maximum).
+    const pas = (cx: number, y: number, lire: () => number, ecrire: (v: number) => void, max: () => number, saisie: HTMLInputElement, nom: string): void => {
+      const regler = (d: number): void => { const m = max(); const v = Math.min(m > 0 ? m : 999, Math.max(0, lire() + d)); ecrire(v); saisie.value = String(v); changer(); };
+      for (const [d, sym, dx] of [[-1, '−', -33], [1, '+', 3]] as const) {
+        const bt = poser(el('button', 'fp-pas', sym), cx + dx, y, 30, 30); bt.type = 'button'; bt.setAttribute('aria-label', `${d < 0 ? 'Diminuer' : 'Augmenter'} : ${nom}`);
+        let delai: number | undefined; let boucle: number | undefined; // appui long : répète
+        const stop = (): void => { window.clearTimeout(delai); window.clearInterval(boucle); };
+        bt.addEventListener('pointerdown', (e) => { e.preventDefault(); stop(); regler(d); delai = window.setTimeout(() => { boucle = window.setInterval(() => regler(d), 90); }, 450); });
+        for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) bt.addEventListener(ev, stop);
+        bt.addEventListener('click', (e) => { if (e.detail === 0) regler(d); }); // clavier (Entrée, Espace)
+        bt.addEventListener('contextmenu', (e) => e.preventDefault()); // pas de menu à l'appui long
+      }
+    };
+    const grandes = (cx: number, lire: () => number, ecrire: (v: number) => void, max: () => number, nom: string): void => { // un losange de valeur actuelle avec son maximum et ses boutons
+      const i = nombre(0, 0, 0, 0, lire, ecrire, nom, 200, 'fp-champ fp-num fp-num-grand'); losange(cx, 450, 90, nom, i);
+      i.style.top = `${450 - 22}px`; i.style.height = '38px'; // un peu plus haut pour la grande police
+      const mx = poser(el('span', 'fp-max'), cx - 22, 466, 44); mx.setAttribute('aria-hidden', 'true'); // « / 12 » imprimé sous la valeur
+      const maj = (): void => { mx.textContent = max() > 0 ? `/ ${max()}` : ''; }; rafraichir.push(maj); maj();
+      pas(cx, 518, lire, ecrire, max, i, nom);
+    };
+    grandes(886, () => f.enduranceActuelle, (v) => { f.enduranceActuelle = Math.max(0, v); }, () => f.enduranceMax, 'Endurance actuelle');
+    grandes(996, () => f.espoirActuel, (v) => { f.espoirActuel = Math.max(0, v); }, () => f.espoirMax, 'Espoir actuel');
     aide(texteImprime('CHARGE', 906, 400, 'fp-lib fp-lib-gras'), aideLibelle('CHARGE')); aide(texteImprime('FATIGUE', 904, 497, 'fp-lib fp-lib-gras'), aideLibelle('FATIGUE'));
     const charge = nombre(0, 0, 0, 0, () => (f.chargeManuelle !== '' ? f.chargeManuelle : chargeAttirail(f) + f.fatigue), () => { /* voir plus bas */ }, 'Charge', 999);
     charge.title = 'Calculée (armes, armure, casque, bouclier + fatigue) ; tape un nombre pour la fixer, vide pour revenir au calcul';
@@ -290,16 +311,15 @@ export function ouvrirFiche(o: OptionsFiche): Promise<void> {
     aide(texteImprime('OMBRE', 1022, 400, 'fp-lib fp-lib-gras'), aideLibelle('OMBRE')); aide(texteImprime('SÉQUELLES', 1010, 497, 'fp-lib fp-lib-gras'), aideLibelle('SÉQUELLES'));
     const om = nombre(0, 0, 0, 0, () => f.ombre, (v) => { f.ombre = Math.max(0, v); }, 'Ombre', 99); losange(1036, 432, 36, 'Ombre', om);
     const seq = champ(0, 0, 10, () => f.sequelles, (v) => { f.sequelles = v; }, 'Séquelles', 6); seq.classList.add('fp-sans-trait'); losange(1036, 476, 36, 'Séquelles', seq);
-    const avis = texteImprime('', 835, 521, 'fp-avis', 225); // rappel Épuisé / Mélancolique (petit texte imprimé gris, loin de la ligne et du titre)
-    rafraichir.push(() => {
-      const m: string[] = [];
-      if (f.enduranceMax > 0 && f.enduranceActuelle <= (f.chargeManuelle !== '' ? Number(f.chargeManuelle) : chargeAttirail(f) + f.fatigue)) m.push('Endurance ≤ Charge : Épuisé');
-      if (f.espoirMax > 0 && f.espoirActuel <= f.ombre) m.push('Espoir ≤ Ombre : Mélancolique');
-      avis.replaceChildren(...m.map((t) => el('div', '', t))); // une ligne par rappel
-    });
     trait(820, 560, 240, 2); texteImprime('ÉTATS', 915, 566, 'fp-titre');
-    caseCoche(835, 593, () => f.epuise, (v) => { f.epuise = v; }, 'Épuisé'); aide(texteImprime('Épuisé', 859, 594, 'fp-lib fp-lib-comp'), aideLibelle('Épuisé'));
-    caseCoche(835, 617, () => f.melancolique, (v) => { f.melancolique = v; }, 'Mélancolique'); aide(texteImprime('Mélancolique', 859, 618, 'fp-lib fp-lib-comp'), aideLibelle('Mélancolique'));
+    caseCoche(835, 593, () => f.epuise, (v) => { f.epuise = v; }, 'Épuisé'); const lEp = aide(texteImprime('Épuisé', 859, 594, 'fp-lib fp-lib-comp'), aideLibelle('Épuisé'));
+    caseCoche(835, 617, () => f.melancolique, (v) => { f.melancolique = v; }, 'Mélancolique'); const lMe = aide(texteImprime('Mélancolique', 859, 618, 'fp-lib fp-lib-comp'), aideLibelle('Mélancolique'));
+    rafraichir.push(() => { // un ⚠ rouge quand la règle s'applique (Endurance ≤ Charge, Espoir ≤ Ombre), au lieu d'un texte
+      const ep = f.enduranceMax > 0 && f.enduranceActuelle <= (f.chargeManuelle !== '' ? Number(f.chargeManuelle) : chargeAttirail(f) + f.fatigue);
+      const me = f.espoirMax > 0 && f.espoirActuel <= f.ombre;
+      lEp.textContent = ep ? 'Épuisé ⚠' : 'Épuisé'; lEp.classList.toggle('fp-alerte', ep); lEp.title = aideLibelle('Épuisé') + (ep ? ' (Endurance ≤ Charge : à cocher)' : '');
+      lMe.textContent = me ? 'Mélancolique ⚠' : 'Mélancolique'; lMe.classList.toggle('fp-alerte', me); lMe.title = aideLibelle('Mélancolique') + (me ? ' (Espoir ≤ Ombre : à cocher)' : '');
+    });
     caseCoche(835, 641, () => f.blesse, (v) => { f.blesse = v; }, 'Blessé'); aide(texteImprime('Blessé', 859, 642, 'fp-lib fp-lib-comp'), aideLibelle('Blessé'));
     texteImprime('Blessure', 948, 594, 'fp-lib fp-lib-ital'); poser(el('div', 'fp-boite'), 944, 612, 116, 40); champ(948, 619, 108, () => f.blessure, (v) => { f.blessure = v; }, 'Blessure', 40);
     trait(820, 668, 240, 2); texteImprime('ÉQUIPEMENT DE VOYAGE', 850, 676, 'fp-titre');
@@ -333,5 +353,6 @@ export function ouvrirFiche(o: OptionsFiche): Promise<void> {
     d.showModal();
     ajusterLargeur();
     for (const a of ajusteurs) a(); // tailles de départ ajustées au contenu
+    for (const r of rafraichir) r(); // valeurs calculées et rappels (⚠) à jour dès l’ouverture
   });
 }
