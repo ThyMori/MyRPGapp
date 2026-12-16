@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.66.0 — 2026-12-16
+- Carte en grand (zoom, déplacement), nom modifiable, grille d'hexagones N/S ou E/O avec échelle, décalage, couleur
+
 ## 0.65.0 — 2026-12-16
 - Menu Cartes : dossiers et sous-dossiers, import d'images et de PDF, renommer, déplacer, supprimer
 

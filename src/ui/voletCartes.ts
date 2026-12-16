@@ -6,10 +6,11 @@ import { estImageSure, type BanqueImages } from '../table/images'; // contrôle 
 import { estPdf } from '../table/pdf'; // reconnaissance des PDF
 import {
   MINI, ajouterCarte, ajouterDossier, cartesDe, chemin, deplacerCarte, deplacerDossier, dossiersDe, nettoyerBibliotheque, nomSansExtension,
-  renommerCarte, renommerDossier, supprimerCarte, supprimerDossier, type Bibliotheque,
+  renommerCarte, renommerDossier, reglerGrilleCarte, supprimerCarte, supprimerDossier, type Bibliotheque,
 } from '../table/cartes'; // bibliothèque
 import { byId } from './dom'; // recherche d'élément
-import { choisirAction, choisirDossier, choisirPages, confirmer, saisirTexte, voirImage } from './dialogue'; // boîtes
+import { choisirAction, choisirDossier, choisirPages, confirmer, saisirTexte } from './dialogue'; // boîtes
+import { ouvrirVisionneuse } from './visionneuseCarte'; // vue en grand
 import { miniature, reduireImage } from './imageReduite'; // réduction des images
 import { ouvrirPdf, pagePdfEnFichier } from './pdfCarte'; // lecture des PDF
 import { showToast } from './toast'; // messages
@@ -77,7 +78,7 @@ export function initVoletCartes(): void {
     if (!c) return; // disparue
     const a = await choisirAction(`Carte « ${c.nom} »`, ['Ouvrir', 'Renommer', 'Déplacer vers…', 'Supprimer']); // choix
     if (a === 0) await ouvrirCarte(id); // ouvrir
-    else if (a === 1) { const n = await saisirTexte('Renommer la carte', c.nom); if (n !== null) appliquer(renommerCarte(bib, id, n)); } // renommer
+    else if (a === 1) await renommerCarteUI(id); // renommer
     else if (a === 2) { const r = await choisirDossier(`Déplacer « ${c.nom} » vers…`, bib, null); if (r) appliquer(deplacerCarte(bib, id, r.id)); } // déplacer
     else if (a === 3) { // supprimer
       if (!(await confirmer('Supprimer la carte ?', `« ${c.nom} » sera supprimée. C'est définitif.`, 'Supprimer'))) return; // annulé
@@ -86,13 +87,24 @@ export function initVoletCartes(): void {
       await effacer(r.images); // image
     }
   };
+  // Renomme une carte (boîte de saisie).
+  const renommerCarteUI = async (id: string): Promise<void> => {
+    const c = bib.cartes.find((x) => x.id === id); // la carte
+    if (!c) return; // disparue
+    const n = await saisirTexte('Renommer la carte', c.nom); // nouveau nom
+    if (n !== null) appliquer(renommerCarte(bib, id, n)); // enregistre
+  };
   // Ouvre une carte en grand.
   const ouvrirCarte = async (id: string): Promise<void> => {
     const c = bib.cartes.find((x) => x.id === id); // la carte
     if (!c) return; // disparue
     const img = await (await obtenirBanque()).lire(c.imageId); // l'image
     if (!estImageSure(img)) { showToast("L'image de cette carte est introuvable (perdue ?).", 'error'); return; } // absente
-    voirImage(c.nom, img); // montre
+    await ouvrirVisionneuse({
+      nom: c.nom, image: img, w: c.w, h: c.h, grille: c.grille, // la carte
+      renommer: (n) => { const avant = bib.cartes.find((x) => x.id === id)?.nom ?? c.nom; appliquer(renommerCarte(bib, id, n)); return bib.cartes.find((x) => x.id === id)?.nom ?? avant; }, // renommage depuis le titre
+      enregistrerGrille: (g) => { bib = reglerGrilleCarte(bib, id, g); sauver(); }, // grille enregistrée (la liste n'a pas besoin d'être redessinée)
+    }); // vue en grand : zoom, hexagones, nom modifiable
   };
 
   // Dessine l'arbre (récursif).
@@ -126,7 +138,14 @@ export function initVoletCartes(): void {
         mini.className = 'cartes-mini'; // style
         nom.append(mini, document.createTextNode(c.nom)); // miniature + nom (texte)
         nom.addEventListener('click', () => void ouvrirCarte(c.id)); // ouvre en grand
-        ligne.append(nom, boutonActions(`Actions de la carte ${c.nom}`, () => void actionsCarte(c.id))); // ligne
+        const crayon = document.createElement('button'); // bouton « renommer » toujours visible
+        crayon.type = 'button'; // pas d'envoi
+        crayon.className = 'icon-btn cartes-plus'; // style
+        crayon.textContent = '✎'; // symbole
+        crayon.title = 'Renommer la carte'; // aide
+        crayon.setAttribute('aria-label', `Renommer la carte ${c.nom}`); // nom pour les lecteurs d'écran
+        crayon.addEventListener('click', (e) => { e.stopPropagation(); void renommerCarteUI(c.id); }); // renomme
+        ligne.append(nom, crayon, boutonActions(`Actions de la carte ${c.nom}`, () => void actionsCarte(c.id))); // ligne
         conteneur.append(ligne); // ajoute
         void obtenirBanque().then((b) => b.lire(c.imageId + MINI)).then((m) => { if (estImageSure(m)) mini.style.backgroundImage = `url(${m})`; }); // miniature chargée à part
       }

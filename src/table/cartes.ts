@@ -1,5 +1,7 @@
 // Bibliothèque de cartes : des dossiers (sous-catégories) et des cartes (image ou page de PDF). Pur, sans DOM : sérialisable, séparé de l'affichage.
 
+import { nettoyerGrille, type GrilleCarte } from './grilleCarte'; // grille d'hexagones
+
 export const VERSION_CARTES = 1; // à monter si la forme change
 export const NOM_MAX = 80; // longueur maximale d'un nom
 export const DOSSIERS_MAX = 500; // garde-fous
@@ -21,6 +23,7 @@ export interface Carte {
   w: number; // largeur de l'image en pixels
   h: number; // hauteur de l'image en pixels
   source: 'image' | 'pdf'; // d'où elle vient
+  grille?: GrilleCarte; // grille d'hexagones et échelle (absente = jamais réglée)
 }
 
 export const MINI = '.mini'; // suffixe de la miniature dans la banque
@@ -83,7 +86,7 @@ export function nettoyerBibliotheque(brut: unknown): Bibliotheque {
     idsCartes.add(c.id); // pris
     const dossier = typeof c.dossier === 'string' && connus.has(c.dossier) ? c.dossier : null; // dossier connu ou racine
     const dim = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.round(v) : 1); // dimension sûre
-    b.cartes.push({ id: c.id, nom: nomSur(c.nom, 'Carte'), dossier, imageId: c.imageId, w: dim(c.w), h: dim(c.h), source: c.source === 'pdf' ? 'pdf' : 'image' }); // carte
+    b.cartes.push({ id: c.id, nom: nomSur(c.nom, 'Carte'), dossier, imageId: c.imageId, w: dim(c.w), h: dim(c.h), source: c.source === 'pdf' ? 'pdf' : 'image', ...(c.grille !== undefined ? { grille: nettoyerGrille(c.grille) } : {}) }); // carte
   }
   return b; // propre
 }
@@ -161,6 +164,11 @@ export function ajouterCarte(b: Bibliotheque, carte: Carte): Bibliotheque {
 // Renomme une carte.
 export function renommerCarte(b: Bibliotheque, id: string, nom: string): Bibliotheque {
   return { ...b, cartes: b.cartes.map((c) => (c.id === id ? { ...c, nom: nomSur(nom, c.nom) } : c)) }; // renommée
+}
+
+// Enregistre la grille d'une carte.
+export function reglerGrilleCarte(b: Bibliotheque, id: string, grille: GrilleCarte): Bibliotheque {
+  return { ...b, cartes: b.cartes.map((c) => (c.id === id ? { ...c, grille: nettoyerGrille(grille) } : c)) }; // grille enregistrée
 }
 
 // Déplace une carte dans un dossier (null = racine).
