@@ -15,7 +15,7 @@ describe('fiches posées', () => {
     const o = poserFiche([], 'a', 'p1', { x: 0, y: 0 }, 1000, 0)[0];
     expect(deplacerFiche(o, 10, -5).x).toBeCloseTo(o.x + 10);
     expect(redimensionnerFiche(o, 100, 100).w).toBeGreaterThan(o.w);
-    expect(redimensionnerFiche(o, -1e9, -1e9).w).toBeGreaterThanOrEqual(300);
+    expect(redimensionnerFiche(o, -1e9, -1e9).w).toBeGreaterThanOrEqual(60);
     const p = pincerFiche(o, 2);
     expect(p.x + p.w / 2).toBeCloseTo(o.x + o.w / 2);
   });
@@ -28,6 +28,6 @@ describe('fiches posées', () => {
     expect(nettoyerFiches('x')).toEqual([]);
     const n = nettoyerFiches([{ id: 'a', type: 'fiche', jeu: 'anneau', persoId: 'p', x: 'zz', y: 1, w: 5, z: 0 }, { id: 'a', type: 'fiche', jeu: 'anneau', persoId: 'p' }, { id: 'c', type: 'carte' }, null]);
     expect(n).toHaveLength(1);
-    expect(n[0].x).toBe(0); expect(n[0].w).toBe(300);
+    expect(n[0].x).toBe(0); expect(n[0].w).toBe(60);
   });
 });

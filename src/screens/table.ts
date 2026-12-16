@@ -7,6 +7,9 @@ import { byId } from '../ui/dom'; // recherche d'élément
 import { initVolet } from '../ui/volet'; // volet de gauche
 import { initObjets, type ObjetsTable } from './objetsTable'; // cartes posées
 import { initFiches, type FichesTable } from './fichesTable'; // fiches posées
+import { initJetons, type JetonsTable } from './jetonsTable'; // jetons de personnages
+import { enregistrerFiche, ficheDe } from '../state/pjAnneau'; // bibliothèque des personnages
+import { ouvrirFiche } from '../ui/ficheAnneau'; // fiche en grand
 import { hauteurFiche } from '../table/fiches'; // hauteur d'une fiche
 import { hauteur as hauteurCarte } from '../table/objets'; // hauteur d'une carte
 import { vueSur, type Rect } from '../table/vueSur'; // cadrage d'un rectangle
@@ -22,6 +25,7 @@ export function initTable(): void {
   let minuteur: number | undefined; // sauvegarde différée
   let objets: ObjetsTable | undefined; // cartes posées (créées plus bas)
   let fiches: FichesTable | undefined; // fiches posées (créées plus bas)
+  let jetons: JetonsTable | undefined; // jetons de personnages (créés plus bas)
   let zoomeSur: string | null = null; // objet sur lequel un double-clic a zoomé
   let vueAvant: Vue | null = null; // vue avant ce zoom (pour y revenir)
   let cadrage = false; // vrai pendant qu'on cadre : ce n'est pas un réglage manuel
@@ -38,6 +42,7 @@ export function initTable(): void {
     monde.style.transform = `translate(${tx}px, ${ty}px) scale(${zoom})`; // les objets suivent la vue
     objets?.redessiner(); // les poignées suivent aussi
     fiches?.redessiner(); // et celles des fiches
+    jetons?.redessiner(); // et des jetons
     const fond = fondDe(etat.fond); // fond choisi
     if (fond.fichier) {
       const t = tailleFond(zoom); // taille d'une tuile à l'écran
@@ -106,7 +111,7 @@ export function initTable(): void {
     sauver(); // mémorise
   });
   // « Voir tout » : une seule logique pour le bouton du volet et le glyphe de la table.
-  const voirTout = (): void => { const r = table.getBoundingClientRect(); regler(vueTout(etat.objets, r.width, r.height, 0.08, etat.fiches.map((o) => ({ x: o.x, y: o.y, w: o.w, h: hauteurFiche(o) })))); };
+  const voirTout = (): void => { const r = table.getBoundingClientRect(); regler(vueTout(etat.objets, r.width, r.height, 0.08, [...etat.fiches.map((o) => ({ x: o.x, y: o.y, w: o.w, h: hauteurFiche(o) })), ...etat.jetons.map((o) => ({ x: o.x, y: o.y, w: o.w, h: o.w }))])); };
   byId('btn-recentrer').addEventListener('click', voirTout);
   byId('btn-voir-tout').addEventListener('click', voirTout);
   marquer(); // état initial
@@ -122,7 +127,8 @@ export function initTable(): void {
   // Rectangles de tous les objets de la table, par identifiant (pour le double-clic).
   const rectDe = (id: string): Rect | null => {
     const c = etat.objets.find((o) => o.id === id); if (c) return { x: c.x, y: c.y, w: c.w, h: hauteurCarte(c) }; // une carte
-    const f = etat.fiches.find((o) => o.id === id); return f ? { x: f.x, y: f.y, w: f.w, h: hauteurFiche(f) } : null; // une fiche
+    const j = etat.jetons.find((o) => o.id === id); // un jeton : on cadre la fiche de son personnage
+    const f = j ? etat.fiches.find((o) => o.persoId === j.persoId) : etat.fiches.find((o) => o.id === id); return f ? { x: f.x, y: f.y, w: f.w, h: hauteurFiche(f) } : null; // une fiche
   };
   // Cadre la vue sur un rectangle (sans compter comme un réglage manuel).
   const cadrer = (r: Rect): void => { const t = table.getBoundingClientRect(); // la table
@@ -130,10 +136,15 @@ export function initTable(): void {
     const cache = etat.volet ? Math.max(0, Math.min(t.width * 0.7, volet.right - t.left)) : 0; // largeur cachée à gauche
     const v = vueSur(r, t.width - cache, t.height); // cadrage dans la zone libre
     cadrage = true; regler({ ...v, tx: v.tx + cache }); cadrage = false; };
-  fiches = initFiches({
-    table, monde, etat, sauver, cadrer,
-    zExtremes: () => { const zs = [...etat.objets.map((o) => o.z), ...etat.fiches.map((o) => o.z), 0]; return { min: Math.min(...zs), max: Math.max(...zs) }; },
-  }); // fiches posées sur la table
+  const zExtremes = (): { min: number; max: number } => { const zs = [...etat.objets.map((o) => o.z), ...etat.fiches.map((o) => o.z), ...etat.jetons.map((o) => o.z), 0]; return { min: Math.min(...zs), max: Math.max(...zs) }; };
+  // Montre la fiche d'un personnage : cadre celle qui est posée sur la table, sinon l'ouvre en grand.
+  const voirFiche = (persoId: string): void => {
+    const p = etat.fiches.find((o) => o.persoId === persoId);
+    if (p) { cadrer({ x: p.x, y: p.y, w: p.w, h: hauteurFiche(p) }); return; }
+    const fi = ficheDe(persoId); if (fi) void ouvrirFiche({ fiche: fi, enregistrer: (x) => { enregistrerFiche(x, 'dialogue'); } });
+  };
+  fiches = initFiches({ table, monde, etat, sauver: () => { sauver(); jetons?.rafraichir(); }, cadrer, zExtremes }); // fiches posées sur la table
+  jetons = initJetons({ table, monde, bande: byId('jetons-bande'), etat, sauver, zExtremes, voirFiche }); // jetons et médaillons
   // Double-clic ou double-toucher sur un objet : la vue le cadre en grand ; un second sur le même objet ramène la vue d'avant.
   let dernier: { t: number; x: number; y: number } | null = null; // dernier toucher bref
   let debutToucher: { t: number; x: number; y: number } | null = null; // toucher en cours
@@ -148,12 +159,15 @@ export function initTable(): void {
     dernier = null; // deuxième tap
     const id = cible?.closest<HTMLElement>('[data-objet-id]')?.dataset.objetId; // objet touché
     if (!id) return; // le vide
-    const r = rectDe(id); if (!r) return; // objet inconnu
+    const r = rectDe(id); // zone à cadrer
+    if (!r) { const j = etat.jetons.find((o) => o.id === id); if (j) voirFiche(j.persoId); return; } // jeton sans fiche posée : la fiche s'ouvre en grand
     if (zoomeSur === id && vueAvant) { const v = vueAvant; zoomeSur = null; vueAvant = null; cadrage = true; regler(v); cadrage = false; return; } // retour à la vue d'avant
     const avant = etat.vue; cadrer(r); vueAvant = zoomeSur === null ? avant : vueAvant; zoomeSur = id; // cadre (on garde la toute première vue)
   }, true);
   table.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return; // clic droit : pas de déplacement (il ouvre le menu radial des objets)
     fiches?.deselectionner(); // idem pour les fiches
+    jetons?.deselectionner(); // et les jetons
     objets?.deselectionner(); // un clic dans le vide désélectionne (les cartes arrêtent l'événement avant)
     table.setPointerCapture(e.pointerId); // on suit le doigt même hors de la table
     pointeurs.set(e.pointerId, position(e)); // retient

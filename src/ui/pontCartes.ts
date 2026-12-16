@@ -19,7 +19,12 @@ export interface FicheGlissee {
   fiche: { jeu: 'anneau'; persoId: string }; // le personnage
   nom: string; // son nom (affiché sous le doigt)
 }
-export type Glissee = CarteGlissee | FicheGlissee; // une carte ou une fiche
+// Ce qu'on emporte en glissant le médaillon d'un personnage (un jeton sera posé sur la table).
+export interface JetonGlisse {
+  jeton: { persoId: string }; // le personnage
+  nom: string; // son nom (affiché sous le doigt)
+}
+export type Glissee = CarteGlissee | FicheGlissee | JetonGlisse; // une carte, une fiche ou un jeton
 
 type Depot = (c: Glissee, clientX: number, clientY: number) => void; // appelée quand on lâche sur la table (chaque module ignore ce qui n'est pas pour lui)
 const depots: Depot[] = []; // les modules de la table s'inscrivent ici
@@ -60,7 +65,7 @@ export function armerGlisser(el: HTMLElement, carte: () => Glissee, miniature: (
     let croix: HTMLElement | null = null; // zone « annuler » en bas de l'écran
     const surCroix = (ev: PointerEvent): boolean => croix !== null && dansRectangle(ev.clientX, ev.clientY, croix.getBoundingClientRect(), 16); // doigt sur la croix ?
     const fin = (ev: PointerEvent, deposer: boolean): void => {
-      el.removeEventListener('pointermove', bouger); el.removeEventListener('pointerup', lever); el.removeEventListener('pointercancel', annuler); // plus d'écoute
+      window.removeEventListener('pointermove', bouger); window.removeEventListener('pointerup', lever); window.removeEventListener('pointercancel', annuler); // plus d'écoute
       if (fant) { fant.removeEventListener('pointermove', bougerFantome); fant.removeEventListener('pointerup', leverFantome); fant.removeEventListener('pointercancel', annulerFantome); fant.remove(); } // retire le fantôme
       const annule = surCroix(ev); // lâché sur la croix : rien n'est posé
       croix?.remove(); croix = null; // retire la croix
@@ -100,9 +105,9 @@ export function armerGlisser(el: HTMLElement, carte: () => Glissee, miniature: (
       placer(ev); // première position
       if (window.matchMedia('(max-width: 699px)').matches) byId('btn-volet-fermer').click(); // téléphone : le volet cache la table, on le ferme
     };
-    const lever = (ev: PointerEvent): void => fin(ev, false); // levé sans avoir glissé : c'est un clic
-    const annuler = (ev: PointerEvent): void => fin(ev, false); // interrompu (défilement)
-    el.addEventListener('pointermove', bouger); el.addEventListener('pointerup', lever); el.addEventListener('pointercancel', annuler); // écoute le début
+    const lever = (ev: PointerEvent): void => { if (ev.pointerId === e.pointerId) fin(ev, false); }; // levé sans avoir glissé : c'est un clic
+    const annuler = (ev: PointerEvent): void => { if (ev.pointerId === e.pointerId) fin(ev, false); }; // interrompu (défilement)
+    window.addEventListener('pointermove', bouger); window.addEventListener('pointerup', lever); window.addEventListener('pointercancel', annuler); // écoute le début (sur la fenêtre : le doigt ou la souris peut quitter l'élément avant le seuil)
   });
   el.addEventListener('dragstart', (e) => e.preventDefault()); // pas de glisser natif
   return () => glisse; // a-t-on glissé ?

@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.77.0 — 2026-12-16
+- Jetons de personnages (médaillon discret, glisser pour poser, double-clic vers la fiche) ; fiche posée verrouillée sauf Endurance/Espoir/états ; réductible ; clic droit ne déplace plus la table
+
 ## 0.76.1 — 2026-12-16
 - Fiche posée sur la table : plus d'édition automatique à la pose, tous les champs restent modifiables
 

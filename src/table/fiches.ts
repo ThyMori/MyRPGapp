@@ -5,7 +5,7 @@ import { OBJETS_MAX } from './objets'; // plafond d'objets
 
 export const FICHE_L = 1100; // largeur de la feuille (unités de la feuille)
 export const FICHE_H = 851; // hauteur de la feuille
-export const FICHE_W_MIN = 300; // largeur minimale affichée (unités du canevas)
+export const FICHE_W_MIN = 60; // largeur minimale affichée (unités du canevas)
 export const FICHE_W_MAX = 20000; // largeur maximale affichée
 
 // Une fiche posée. (x, y) = coin haut gauche, w = largeur affichée (la hauteur s'en déduit).
