@@ -5,7 +5,7 @@ export type Orientation = (typeof ORIENTATIONS)[number]; // « ns » = côtés p
 export const UNITES = ['m', 'km', 'mi'] as const; // unités de l'échelle
 export type Unite = (typeof UNITES)[number]; // l'une des trois
 
-export const TAILLE_MIN = 0.02; // distance entre deux centres, en fraction de la largeur de la carte (plus petit : trop d'hexagones)
+export const TAILLE_MIN = 0.004; // distance entre deux centres, en fraction de la largeur de la carte (0,4 % : les hexagones restent dessinables grâce au plafond MAX_HEXAGONES)
 export const TAILLE_MAX = 0.5; // plus grand : deux hexagones sur la carte
 export const ECHELLE_MIN = 0.001; // valeur d'échelle minimale
 export const ECHELLE_MAX = 1_000_000; // valeur d'échelle maximale
@@ -33,6 +33,14 @@ function borne(n: unknown, min: number, max: number, repli: number): number {
   return typeof n === 'number' && Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : repli; // nombre sûr
 }
 
+// Ramène un décalage dans [0, 1[ en bouclant (le motif se répète : -0,1 = 0,9). Absurde : 0.
+export function cycle(n: unknown): number {
+  if (typeof n !== 'number' || !Number.isFinite(n)) return 0; // pas un nombre
+  const m = ((n % 1) + 1) % 1; // modulo positif
+  const r = Math.round(m * 1e6) / 1e6; // propre (évite 0,9999999)
+  return r >= 1 ? 0 : r; // 1 = 0 (le motif boucle)
+}
+
 // Une grille de départ (éteinte) : côtés plats N/S, un hexagone = un dixième de la carte, 10 km.
 export function grilleDefaut(): GrilleCarte {
   return { actif: false, orientation: 'ns', taille: 0.1, echelle: 10, unite: 'km', dx: 0, dy: 0, couleur: COULEUR_DEFAUT, opacite: 0.6, epaisseur: 1.5 }; // réglage neutre
@@ -49,8 +57,8 @@ export function nettoyerGrille(brut: unknown): GrilleCarte {
     taille: borne(g.taille, TAILLE_MIN, TAILLE_MAX, d.taille), // taille
     echelle: borne(g.echelle, ECHELLE_MIN, ECHELLE_MAX, d.echelle), // échelle
     unite: UNITES.includes(g.unite as Unite) ? (g.unite as Unite) : d.unite, // unité connue
-    dx: borne(g.dx, 0, 1, 0), // décalage
-    dy: borne(g.dy, 0, 1, 0), // décalage
+    dx: cycle(g.dx), // décalage (cyclique)
+    dy: cycle(g.dy), // décalage (cyclique)
     couleur: typeof g.couleur === 'string' && /^#[0-9a-fA-F]{6}$/.test(g.couleur) ? g.couleur.toLowerCase() : d.couleur, // forme stricte
     opacite: borne(g.opacite, 0.05, 1, d.opacite), // opacité
     epaisseur: borne(g.epaisseur, EPAISSEUR_MIN, EPAISSEUR_MAX, d.epaisseur), // épaisseur
@@ -112,4 +120,29 @@ export function cheminHexagones(ratio: number, g: GrilleCarte): string {
     }
   }
   return d; // tracé complet
+}
+
+// Périodes du motif (largeur et hauteur d'un motif qui se répète), en largeurs de carte.
+export function periodes(g: GrilleCarte): { px: number; py: number } {
+  const R = g.taille / Math.sqrt(3); // rayon d'un hexagone
+  return g.orientation === 'ns' ? { px: 3 * R, py: g.taille } : { px: g.taille, py: 3 * R }; // selon l'orientation
+}
+
+// Fait glisser la grille de (ex, ey) largeurs de carte (la grille suit le doigt).
+export function glisserGrille(g: GrilleCarte, ex: number, ey: number): GrilleCarte {
+  const { px, py } = periodes(g); // périodes
+  return modifierGrille(g, { dx: g.dx + ex / px, dy: g.dy + ey / py }); // décalages cycliques
+}
+
+// Change la taille d'un facteur en gardant fixe le point (cx, cy) (en largeurs de carte) : le hexagone sous le doigt ne bouge pas.
+export function redimensionnerGrille(g: GrilleCarte, facteur: number, cx: number, cy: number): GrilleCarte {
+  if (!Number.isFinite(facteur) || facteur <= 0) return g; // absurde
+  const n = modifierGrille(g, { taille: g.taille * facteur }); // nouvelle taille (bornée) ; l'échelle ne change pas : un hexagone vaut toujours autant
+  const a = periodes(g); // anciennes périodes
+  const b = periodes(n); // nouvelles périodes
+  const u = (cx - (g.dx * a.px - a.px)) / a.px; // position du point dans le motif (en périodes)
+  const v = (cy - (g.dy * a.py - a.py)) / a.py; // idem en hauteur
+  const ox = cx - u * b.px; // nouvelle origine
+  const oy = cy - v * b.py; // idem
+  return modifierGrille(n, { dx: (ox + b.px) / b.px, dy: (oy + b.py) / b.py }); // décalages recalculés
 }
