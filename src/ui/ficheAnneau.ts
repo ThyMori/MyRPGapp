@@ -147,8 +147,8 @@ export function ouvrirFiche(o: OptionsFiche): Promise<void> {
     nom.addEventListener('blur', () => { nom.value = f.nom; }); // jamais vide
 
     // — En-tête —
-    const decalageLib = (lib: string): number => Math.ceil(lib.length * 5 + 6); // place prise par le libellé imprimé
-    const ligneChamp = (lib: string, x: number, y: number, w: number, lire: () => string, ecrire: (v: string) => void): void => { texteImprime(lib, x, y + 8); const c = champ(x, y, w, lire, ecrire, lib); c.style.paddingLeft = `${decalageLib(lib)}px`; }; // libellé sur la ligne, écriture à sa droite
+    const decalageLib = (lib: string): number => Math.ceil(lib.length * 4.4 + 5); // place prise par le libellé imprimé (petit : 8,5 px)
+    const ligneChamp = (lib: string, x: number, y: number, w: number, lire: () => string, ecrire: (v: string) => void): void => { texteImprime(lib, x, y + 11, 'fp-lib fp-lib-petit'); const c = champ(x, y, w, lire, ecrire, lib); c.style.paddingLeft = `${decalageLib(lib)}px`; }; // libellé sur la ligne, écriture à sa droite
     // Champ à choix : saisie libre + bouton ▾ qui ouvre la liste (nom + rappel de règle) ; le texte libre reste enregistré tel quel.
     let menuOuvert: HTMLElement | null = null; // menu actuellement ouvert
     const fermerMenu = (): void => { menuOuvert?.remove(); menuOuvert = null; };
@@ -157,11 +157,11 @@ export function ouvrirFiche(o: OptionsFiche): Promise<void> {
     const CHEVRON = 'M1.5 3.5 6 8l4.5-4.5'; // petit chevron (tracé SVG 12 × 12)
     // haut : si donné, le champ est une zone de plusieurs lignes (le libellé sert d'alinéa de la première ligne).
     const ligneChoix = (lib: string, x: number, y: number, w: number, type: ChampChoix, lire: () => string, ecrire: (v: string) => void, multiple = false, apres?: (nom: string) => void, haut?: number): void => {
-      texteImprime(lib, x, y + 8);
+      texteImprime(lib, x, y + 11, 'fp-lib fp-lib-petit'); // libellé discret, petit
       let c: HTMLInputElement | HTMLTextAreaElement; // le champ
       if (haut === undefined) { c = champ(x, y, w, lire, ecrire, lib); c.style.paddingLeft = `${decalageLib(lib)}px`; }
       else {
-        c = zone(x, y, w, haut, lire, ecrire, lib); c.style.fontSize = '17px'; c.style.setProperty('--lh', '20px'); c.style.textIndent = `${decalageLib(lib)}px`; // départ 17 px sur lignes de 20
+        c = zone(x, y, w, haut, lire, ecrire, lib); c.style.fontSize = '18px'; c.style.setProperty('--lh', '20px'); c.style.textIndent = `${decalageLib(lib)}px`; // départ 17 px sur lignes de 20
         c.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); c.blur(); } }); // pas de retour à la ligne : on valide
       }
       c.style.paddingRight = '20px'; // la place du chevron
@@ -287,12 +287,12 @@ export function ouvrirFiche(o: OptionsFiche): Promise<void> {
     aide(texteImprime('OMBRE', 1022, 400, 'fp-lib fp-lib-gras'), aideLibelle('OMBRE')); aide(texteImprime('SÉQUELLES', 1010, 497, 'fp-lib fp-lib-gras'), aideLibelle('SÉQUELLES'));
     const om = nombre(0, 0, 0, 0, () => f.ombre, (v) => { f.ombre = Math.max(0, v); }, 'Ombre', 99); losange(1036, 432, 36, 'Ombre', om);
     const seq = champ(0, 0, 10, () => f.sequelles, (v) => { f.sequelles = v; }, 'Séquelles', 6); seq.classList.add('fp-sans-trait'); losange(1036, 476, 36, 'Séquelles', seq);
-    const avis = texteImprime('', 835, 528, 'fp-avis', 225); // rappel Épuisé / Mélancolique
+    const avis = texteImprime('', 835, 521, 'fp-avis', 225); // rappel Épuisé / Mélancolique (petit texte imprimé gris, loin de la ligne et du titre)
     rafraichir.push(() => {
       const m: string[] = [];
-      if (f.enduranceMax > 0 && f.enduranceActuelle <= (f.chargeManuelle !== '' ? Number(f.chargeManuelle) : chargeAttirail(f) + f.fatigue)) m.push('Endurance ≤ Charge : épuisé');
-      if (f.espoirMax > 0 && f.espoirActuel <= f.ombre) m.push('Espoir ≤ Ombre : mélancolique');
-      avis.textContent = m.join(' · ');
+      if (f.enduranceMax > 0 && f.enduranceActuelle <= (f.chargeManuelle !== '' ? Number(f.chargeManuelle) : chargeAttirail(f) + f.fatigue)) m.push('Endurance ≤ Charge : Épuisé');
+      if (f.espoirMax > 0 && f.espoirActuel <= f.ombre) m.push('Espoir ≤ Ombre : Mélancolique');
+      avis.replaceChildren(...m.map((t) => el('div', '', t))); // une ligne par rappel
     });
     trait(820, 560, 240, 2); texteImprime('ÉTATS', 915, 566, 'fp-titre');
     caseCoche(835, 593, () => f.epuise, (v) => { f.epuise = v; }, 'Épuisé'); aide(texteImprime('Épuisé', 859, 594, 'fp-lib fp-lib-comp'), aideLibelle('Épuisé'));

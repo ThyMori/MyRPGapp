@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.74.0 — 2026-12-16
+- Fiche : libellés plus petits, rappels Épuisé/Mélancolique en petit texte imprimé
+
 ## 0.73.0 — 2026-12-16
 - Fiche : Garant en liste, Particularités et Défauts sur 2 lignes, Connaissance des ennemis avec précision, particularité Arpenteur, chevron et libellés recalés
 

@@ -13,14 +13,14 @@
 .fiche-feuille { position: absolute; left: 0; top: 0; transform-origin: 0 0; color: var(--feuille-texte); font-family: var(--font-body); box-shadow: 0 2px 16px var(--shade);
   background: radial-gradient(ellipse at 50% 40%, var(--papier) 55%, var(--papier-bord) 100%); }
 :where(.fiche-feuille) :where(input, textarea, button) { font: inherit; color: inherit; } /* (faible priorité : les classes fp-* l'emportent) */
-.fp-lib { font-size: 11px; line-height: 14px; white-space: nowrap; }
+.fp-lib { font-size: 10px; line-height: 14px; white-space: nowrap; }
 .fp-lib-rouge, .fp-titre { color: var(--feuille-rouge); font-family: var(--font-title); font-weight: 600; letter-spacing: 0.06em; white-space: normal; }
 .fp-lib-rouge { font-size: 13px; }
 .fp-titre { font-size: 16px; line-height: 17px; }
 .fp-titre-grand { font-size: 30px; line-height: 32px; letter-spacing: 0.1em; width: 190px; text-align: center; }
-.fp-titre-petit { font-size: 11px; line-height: 12px; text-align: center; letter-spacing: 0.04em; }
+.fp-titre-petit { font-size: 10px; line-height: 12px; text-align: center; letter-spacing: 0.04em; }
 .fp-lib-gras { font-weight: 600; font-size: 10px; letter-spacing: 0.05em; }
-.fp-lib-comp { font-size: 15px; }
+.fp-lib-comp { font-size: 13px; }
 .fp-lib-ital { font-style: italic; }
 .fp-trait { background: var(--feuille-rouge); opacity: 0.85; }
 .fp-bandeau path { fill: none; stroke: var(--feuille-rouge); stroke-width: 2; }
@@ -46,7 +46,7 @@
 .fp-rang { width: 21px; height: 21px; padding: 0; display: grid; place-items: center; background: transparent; border: 0; cursor: pointer; }
 .fp-rang i { width: 12px; height: 12px; display: block; transform: rotate(45deg); border: 1.5px solid var(--feuille-rouge); background: transparent; }
 .fp-rang.plein i { background: var(--stylo); border-color: var(--stylo); }
-.fp-avis { font-family: var(--font-main); font-size: 15px; color: var(--stylo); white-space: normal; }
+.fp-avis { font-family: inherit; font-size: 9.5px; line-height: 12px; font-style: italic; color: var(--feuille-texte); opacity: 0.75; white-space: normal; max-height: 26px; overflow: hidden; pointer-events: none; } /* rappel de règle : imprimé, discret */
 
 /* Volet compact : une ligne avec le texte à gauche et de petites icônes à droite. */
 .cartes-tete { display: flex; align-items: center; gap: 2px; }
@@ -70,3 +70,5 @@
 .fp-bulle { z-index: 25; background: var(--papier); border: 2px solid var(--feuille-rouge); box-shadow: 0 4px 14px rgb(0 0 0 / 0.35); padding: 6px 10px; font-family: var(--font-main); font-size: 14px; line-height: 1.3; color: var(--feuille-texte); white-space: normal; box-sizing: border-box; }
 
 .fp-valeur { font-size: 9px; letter-spacing: 0.02em; } /* à droite du losange, sans toucher le trait de colonne */
+
+.fp-lib-petit { font-size: 8.5px; line-height: 10px; letter-spacing: 0.02em; opacity: 0.85; } /* libellés de l'en-tête : discrets, pour laisser la place à l'écriture */
