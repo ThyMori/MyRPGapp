@@ -22,6 +22,17 @@ let sortieArmee = false; // un premier « Retour » a prévenu qu'un second quit
 let minuteurSortie: number | undefined; // compte à rebours du premier avertissement
 const accroches = new Map<ScreenId, () => void>(); // actions à faire quand un écran apparaît
 
+const flottants = new Map<ScreenId, () => void>(); // écrans ouverts dans une fenêtre flottante de la table (et comment la fermer)
+
+// Un écran vit dans une fenêtre flottante : la navigation ne le cache plus, et si on le demande en plein écran, la fenêtre se ferme d'abord.
+export function declarerFlottant(id: ScreenId, fermer: () => void): void { flottants.set(id, fermer); }
+
+// L'écran n'est plus flottant.
+export function retirerFlottant(id: ScreenId): void { flottants.delete(id); }
+
+// Prévient un écran qu'il vient d'apparaître (il se redessine), sans changer d'écran.
+export function declencherEcran(id: ScreenId): void { accroches.get(id)?.(); }
+
 // Permet à un écran de réagir quand il devient visible.
 export function onScreenShown(id: ScreenId, fn: () => void): void {
   accroches.set(id, fn); // mémorise l'action
@@ -41,9 +52,11 @@ let retourVers: ScreenId | null = null; // écran où « Retour » ramène (ex. 
 
 // Affiche un écran, met à jour le titre, le menu actif et les actions de l'en-tête, et mémorise le choix.
 export function showScreen(id: ScreenId, retour: ScreenId | null = null): void {
+  flottants.get(id)?.(); // demandé en plein écran : sa fenêtre se ferme d'abord
+  if (id !== 'table') for (const fermer of [...flottants.values()]) fermer(); // hors de la table, plus de fenêtre qui flotte
   courant = id; // nouvel écran
   retourVers = retour; // écran d'origine : « Retour » y ramène (null si on arrive par le menu)
-  for (const s of all<HTMLElement>('.screen')) s.hidden = s.dataset.screen !== id; // montre celui-là, cache les autres
+  for (const s of all<HTMLElement>('.screen')) { if (flottants.has(s.dataset.screen as ScreenId)) continue; s.hidden = s.dataset.screen !== id; } // montre celui-là, cache les autres
   for (const b of all<HTMLElement>('.nav-item')) {
     if (b.dataset.screen === id) b.setAttribute('aria-current', 'page'); // entrée active
     else b.removeAttribute('aria-current'); // les autres ne le sont plus

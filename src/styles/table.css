@@ -1125,3 +1125,49 @@
   cursor: pointer;
 }
 .tb-rac-bouton:hover { filter: brightness(1.12); }
+
+/* Fenêtres flottantes : un écran (fiche, carnet, oracle) dans un cadre de parchemin au-dessus de la table. */
+.tb-fenetres { position: absolute; inset: 0; z-index: 5000; pointer-events: none; overflow: hidden; }
+.tb-fenetres:empty { display: none; }
+.tb-fenetre {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  pointer-events: auto;
+  background: var(--bg);
+  border: 3px double var(--parchemin-bord);
+  border-radius: 8px;
+  box-shadow: 0 10px 30px var(--shade);
+  overflow: hidden;
+}
+.tb-fenetre-pleine { inset: 0; width: auto; height: auto; border-radius: 0; }
+.tb-fenetre-barre {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 6px 0 12px;
+  color: var(--parchemin-encre);
+  background: var(--parchemin);
+  border-bottom: 1px solid var(--parchemin-bord);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.tb-fenetre-titre { flex: 1; overflow: hidden; font-family: var(--font-title); font-size: 1.15rem; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.tb-fenetre-x {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  font-size: 1.2rem;
+  line-height: 1;
+  color: var(--or-ombre);
+  background: radial-gradient(circle at 35% 28%, var(--or-clair), var(--or-fonce) 80%);
+  border: 2px solid var(--or-ombre);
+  border-radius: 50%;
+  cursor: pointer;
+}
+.tb-fenetre-corps { position: relative; flex: 1; min-height: 0; }
+.tb-fenetre-coin { position: absolute; right: 0; bottom: 0; width: 22px; height: 22px; cursor: nwse-resize; touch-action: none; background: linear-gradient(135deg, transparent 55%, var(--parchemin-bord) 55%, var(--parchemin-bord) 62%, transparent 62%, transparent 72%, var(--parchemin-bord) 72%, var(--parchemin-bord) 79%, transparent 79%); }
+.tb-fenetre-pleine .tb-fenetre-coin { display: none; }
