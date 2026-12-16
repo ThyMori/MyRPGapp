@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.78.0 — 2026-12-16
+- Jetons : plus jolis (vrai jeton de jeu de société) et beaucoup plus petits (un hexagone de la carte)
+
 ## 0.77.0 — 2026-12-16
 - Jetons de personnages (médaillon discret, glisser pour poser, double-clic vers la fiche) ; fiche posée verrouillée sauf Endurance/Espoir/états ; réductible ; clic droit ne déplace plus la table
 

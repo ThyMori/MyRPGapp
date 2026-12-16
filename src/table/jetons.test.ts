@@ -1,5 +1,7 @@
+import type { ObjetCarte } from './objets'; // carte
+import { grilleDefaut } from './grilleCarte'; // grille
 import { describe, expect, it } from 'vitest'; // outils de test
-import { abrege, garderJetons, nettoyerJetons, ordreJeton, pincerJeton, poserJeton, redimensionnerJeton, retirerJeton, teinte, JETON_W_MIN } from './jetons'; // fonctions testées
+import { largeurJeton, largeurJetonDepart, abrege, garderJetons, nettoyerJetons, ordreJeton, pincerJeton, poserJeton, redimensionnerJeton, retirerJeton, teinte, JETON_W_MIN } from './jetons'; // fonctions testées
 
 describe('jetons de personnages', () => {
   it('abrège un nom', () => {
@@ -12,23 +14,29 @@ describe('jetons de personnages', () => {
     expect(teinte('abc')).toBeGreaterThanOrEqual(0); expect(teinte('abc')).toBeLessThan(360); // dans le cercle
   });
   it('pose plusieurs jetons du même personnage, en retire un seul', () => {
-    let j = poserJeton([], 'a', 'p1', { x: 100, y: 100 }, 1000, 5); // premier
-    j = poserJeton(j, 'b', 'p1', { x: 300, y: 100 }, 1000, 6); // deuxième, même personnage
+    let j = poserJeton([], 'a', 'p1', { x: 100, y: 100 }, 40, 5); // premier
+    j = poserJeton(j, 'b', 'p1', { x: 300, y: 100 }, 40, 6); // deuxième, même personnage
     expect(j).toHaveLength(2); expect(j[1].z).toBe(7); // devant
     const r = retirerJeton(j, 'a'); // efface le premier
     expect(r.map((o) => o.id)).toEqual(['b']); // l'autre reste
   });
   it('garde la taille dans les bornes et le centre au pincement', () => {
-    const o = poserJeton([], 'a', 'p', { x: 0, y: 0 }, 1000, 0)[0]; // un jeton
+    const o = poserJeton([], 'a', 'p', { x: 0, y: 0 }, 40, 0)[0]; // un jeton
     expect(redimensionnerJeton(o, -9999, -9999).w).toBe(JETON_W_MIN); // minimum
     const p = pincerJeton(o, 2); // double
     expect(p.x + p.w / 2).toBeCloseTo(o.x + o.w / 2); // même centre
     expect(ordreJeton([o], 'a', 9)[0].z).toBe(9); // ordre
   });
   it('oublie les jetons des personnages supprimés et nettoie le stockage', () => {
-    const o = poserJeton([], 'a', 'p', { x: 0, y: 0 }, 1000, 0); // un jeton
+    const o = poserJeton([], 'a', 'p', { x: 0, y: 0 }, 40, 0); // un jeton
     expect(garderJetons(o, new Set(['q']))).toEqual([]); // personnage disparu
     expect(nettoyerJetons([{ type: 'jeton', id: 'x', persoId: 'p', w: 1e9 }, { type: 'autre' }, 3])).toHaveLength(1); // seul le valide
     expect(nettoyerJetons('nimportequoi')).toEqual([]); // rien
+  });
+  it('adapte la taille à un hexagone de la carte, sinon petite', () => {
+    const carte = { id: 'c', type: 'carte', carteId: 'k', imageId: 'i', nom: 'n', iw: 1000, ih: 500, x: 0, y: 0, w: 2000, z: 1, rogne: { x: 0, y: 0, w: 1, h: 1 }, grille: { ...grilleDefaut(), actif: true, taille: 0.05 } } as ObjetCarte; // carte à grille
+    expect(largeurJeton([carte], { x: 100, y: 100 }, 1300)).toBeCloseTo(0.8 * 0.05 * 2000); // un hexagone
+    expect(largeurJeton([carte], { x: 5000, y: 100 }, 1300)).toBeCloseTo(largeurJetonDepart(1300)); // hors carte
+    expect(largeurJetonDepart(1300)).toBeLessThan(50); // plus petit que le médaillon
   });
 });
