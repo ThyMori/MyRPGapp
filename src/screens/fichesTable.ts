@@ -174,7 +174,7 @@ export function initFiches(f: FournituresFiches): FichesTable {
     const avant = etat.fiches.length; // nombre avant
     etat.fiches = poserFiche(etat.fiches, crypto.randomUUID(), c.fiche.persoId, centre, r.width / v.zoom, f.zExtremes().max); // pose
     if (etat.fiches.length === avant) { showToast('Trop de fiches sur la table.', 'error'); return; } // plafond
-    choisi = etat.fiches[etat.fiches.length - 1].id; // la nouvelle fiche est choisie (poignées visibles)
+    // la fiche reste verrouillée : on peut la remplir tout de suite (Modifier au menu radial pour la déplacer)
     modifie(); // dessine et sauve
   });
 
