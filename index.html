@@ -72,7 +72,7 @@
                 <span>Couleur de la table unie</span>
                 <input type="color" id="couleur" />
               </label>
-              <button class="icon-btn" type="button" id="btn-recentrer" title="Recentrer la vue" aria-label="Recentrer la vue">
+              <button class="icon-btn" type="button" id="btn-recentrer" title="Tout voir" aria-label="Tout voir">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M12 3v4M12 17v4M3 12h4M17 12h4" /></svg>
               </button>
             </div>
@@ -126,6 +126,9 @@
       <main class="table-hote">
         <button class="icon-btn btn-volet-ouvrir" id="btn-volet-ouvrir" type="button" aria-label="Ouvrir le menu" title="Ouvrir le menu (Ctrl+B)">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+        </button>
+        <button class="icon-btn btn-voir-tout" id="btn-voir-tout" type="button" aria-label="Tout voir" title="Tout voir : cadre tous les objets de la table">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></svg>
         </button>
         <div class="table" id="table" aria-label="Table de jeu">
           <!-- Les objets de la table viendront ici (repère du canevas : déplacé et zoomé par la vue) -->

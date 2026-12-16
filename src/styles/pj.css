@@ -52,3 +52,17 @@
 .cartes-tete { display: flex; align-items: center; gap: 2px; }
 .cartes-lieu-ligne { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cartes-tete .icon-btn { flex: none; border-color: var(--line); }
+
+/* Listes à choix de l'en-tête : bouton ▾ et menu avec rappel de règle. */
+.fp-fleche { background: transparent; border: 0; color: var(--feuille-rouge); font-size: 14px; cursor: pointer; padding: 0; border-bottom: 1px solid var(--feuille-rouge); box-sizing: border-box; }
+.fp-fleche:hover, .fp-fleche:focus-visible { background: var(--papier-bord); }
+.fp-menu { z-index: 20; max-height: 300px; overflow-y: auto; background: var(--papier); border: 2px solid var(--feuille-rouge); box-shadow: 0 4px 14px rgb(0 0 0 / 0.35); box-sizing: border-box; }
+.fp-option { display: block; width: 100%; text-align: left; background: transparent; border: 0; border-bottom: 1px solid var(--papier-bord); padding: 6px 10px; min-height: 44px; font-family: var(--font-main); font-size: 14px; color: var(--feuille-texte); cursor: pointer; }
+.fp-option strong { display: block; font-size: 17px; color: var(--stylo); }
+.fp-option span { display: block; line-height: 1.25; }
+.fp-option:hover, .fp-option:focus-visible { background: var(--papier-bord); }
+.fp-option.actif strong::before { content: '✓ '; }
+
+/* Libellés qui rappellent la règle : infobulle et bulle au toucher. */
+.fp-aide { cursor: help; pointer-events: auto; text-decoration: underline dotted var(--feuille-rouge); text-underline-offset: 2px; outline-offset: 2px; }
+.fp-bulle { z-index: 25; background: var(--papier); border: 2px solid var(--feuille-rouge); box-shadow: 0 4px 14px rgb(0 0 0 / 0.35); padding: 6px 10px; font-family: var(--font-main); font-size: 14px; line-height: 1.3; color: var(--feuille-texte); white-space: normal; box-sizing: border-box; }

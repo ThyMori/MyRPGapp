@@ -53,7 +53,13 @@ export function couleurSure(c: unknown): string {
 
 // Taille d'une tuile de texture à l'écran : elle suit le zoom, dans des limites raisonnables.
 export function tailleFond(zoom: number): number {
-  return Math.round(Math.min(2048, Math.max(64, FOND_COTE * (Number.isFinite(zoom) ? zoom : 1)))); // pixels
+  return FOND_COTE * (Number.isFinite(zoom) && zoom > 0 ? zoom : 1); // pixels : strictement proportionnelle au zoom (ni arrondi ni plafond, sinon la texture glisse par rapport aux objets)
+}
+
+// Décalage du motif (pixels) pour que la texture reste collée au canevas : le décalage de la vue ramené dans [0, taille[ (petits nombres, donc précis même très loin de l'origine).
+export function decalageFond(decalage: number, taille: number): number {
+  if (!Number.isFinite(decalage) || !(taille > 0)) return 0; // valeur absurde : pas de décalage
+  return ((decalage % taille) + taille) % taille; // modulo toujours positif
 }
 
 // Nettoie un état lu du stockage (ou d'un futur fichier) : jamais d'erreur, toujours un état utilisable.

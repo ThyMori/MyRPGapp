@@ -140,3 +140,7 @@ body.glisse-carte { cursor: grabbing; user-select: none; -webkit-user-select: no
 /* Zone « annuler » en bas de l'écran pendant qu'on glisse une carte du menu : lâcher dessus ne pose rien. */
 .zone-annuler { position: fixed; z-index: 99; left: 50%; bottom: calc(24px + var(--safe-bottom)); width: 72px; height: 72px; margin-left: -36px; display: grid; place-items: center; border-radius: 50%; background: var(--bg-raised); border: 2px solid var(--line); color: var(--text); font-size: 1.6rem; box-shadow: 0 4px 16px var(--shade); pointer-events: none; }
 .zone-annuler.active { border-color: var(--bad); background: var(--bad); color: var(--accent-ink); transform: scale(1.2); }
+
+/* Glyphe « tout voir » : discret, toujours visible, en bas à droite de la table. */
+.btn-voir-tout { position: absolute; right: 10px; bottom: 10px; z-index: 5; opacity: 0.4; background: var(--bg-raised); border-color: var(--line); }
+.btn-voir-tout:hover, .btn-voir-tout:focus-visible { opacity: 1; }
