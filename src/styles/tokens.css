@@ -20,3 +20,13 @@
   --font-title: 'Cormorant Garamond', Georgia, 'Times New Roman', serif; /* titres */
   --font-body: 'Source Sans 3', system-ui, -apple-system, 'Segoe UI', sans-serif; /* texte courant */
 }
+
+/* Feuille de personnage (aspect de la feuille papier) : papier, encre rouge imprimée, stylo bille bleu. */
+:root {
+  --papier: hsl(40 38% 94%); /* papier de la feuille */
+  --papier-bord: hsl(36 30% 84%); /* bord vieilli du papier */
+  --feuille-rouge: hsl(2 62% 46%); /* traits et titres imprimés */
+  --feuille-texte: hsl(0 0% 18%); /* petits libellés imprimés */
+  --stylo: hsl(226 72% 34%); /* écriture au stylo bille bleu classique */
+  --font-main: 'Caveat', 'Segoe Script', 'Bradley Hand', cursive; /* écriture manuscrite */
+}

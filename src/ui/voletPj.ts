@@ -1,9 +1,7 @@
 // Section « PJ » du volet : les fiches de personnages, rangées par jeu. Premier sous-menu : L'Anneau Unique (liste, création, renommer, dupliquer, supprimer).
 // Les données (src/pj/) sont pures ; ici, uniquement le DOM et le stockage.
 import { loadJson, saveJson } from '../state/storage'; // stockage local
-import { ajouterFiche, dupliquerFiche, nettoyerPj, remplacerFiche, renommerFiche, supprimerFiche, type BibliothequePj, type FicheAnneau } from '../pj/anneau'; // liste et fiches
-import { culturePar } from '../pj/anneauDonnees'; // noms des cultures
-import { ouvrirAssistant } from './assistantAnneau'; // création
+import { ajouterFiche, dupliquerFiche, ficheVierge, nettoyerPj, remplacerFiche, renommerFiche, supprimerFiche, type BibliothequePj, type FicheAnneau } from '../pj/anneau'; // liste et fiches
 import { choisirAction, confirmer, saisirTexte } from './dialogue'; // boîtes
 import { byId, el } from './dom'; // éléments
 import { ouvrirFiche } from './ficheAnneau'; // fiche en grand
@@ -48,7 +46,7 @@ export function initVoletPj(): void {
     for (const f of bib.fiches) {
       const l = el('div', 'cartes-ligne');
       const nom = el('button', 'cartes-nom pj-nom'); nom.type = 'button';
-      nom.append(el('span', 'pj-titre', f.nom), el('span', 'pj-detail', [culturePar(f.culture)?.nom, f.vocation].filter((x) => x).join(' · ')));
+      nom.append(el('span', 'pj-titre', f.nom), el('span', 'pj-detail', [f.culture, f.vocation].filter((x) => x).join(' · ')));
       nom.addEventListener('click', () => void ouvrir(f.id));
       const crayon = el('button', 'icon-btn cartes-plus', '✎'); crayon.type = 'button'; crayon.title = 'Renommer'; crayon.setAttribute('aria-label', `Renommer ${f.nom}`);
       crayon.addEventListener('click', (e) => { e.stopPropagation(); void renommer(f.id); });
@@ -59,14 +57,11 @@ export function initVoletPj(): void {
     if (bib.fiches.length === 0) liste.append(el('p', 'section-titre', 'Aucun personnage pour le moment.'));
   }
 
+  // « Nouveau personnage » : une fiche vierge, ouverte tout de suite (on la remplit à la main).
   byId('btn-pj-anneau-nouveau').addEventListener('click', () => {
-    void (async () => {
-      const f = await ouvrirAssistant(nouvelId); // création pas à pas
-      if (!f) return; // abandonné
-      appliquer(ajouterFiche(bib, f)); // rangée en tête
-      showToast(`« ${f.nom} » est créé.`, 'ok');
-      await ouvrir(f.id); // montre la fiche
-    })();
+    const f = ficheVierge(nouvelId(), 'Nouveau personnage', Date.now()); // fiche vide
+    appliquer(ajouterFiche(bib, f)); // rangée en tête
+    void ouvrir(f.id); // montre la fiche
   });
   dessiner(); // premier dessin
 }

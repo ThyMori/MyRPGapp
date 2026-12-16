@@ -1,12 +1,17 @@
-// Fiche de personnage de L'Anneau Unique en grand : même disposition que la page 1 de la feuille officielle (identité, trois attributs avec leurs
-// compétences, combat, récompenses et vertus, suivi de jeu, attirail de guerre). Tout est modifiable ; chaque changement est enregistré.
-// La logique (SR, charge) est dans src/pj/anneau.ts ; ici, uniquement le DOM. Tout texte passe par textContent ou .value.
+// Fiche de personnage de L'Anneau Unique : la page 1 de la feuille officielle, redessinée en HTML/CSS/SVG (aucune image de la feuille n'est copiée).
+// Une « feuille » de 1100 × 851 unités, mise à l'échelle de l'écran (boutons − / +), avec des zones à remplir en écriture manuscrite bleue.
+// SR et charge sont calculés mais restent modifiables à la main. Chaque changement est enregistré. Tout texte passe par textContent ou .value.
 import { chargeAttirail, NOM_MAX, srAttribut, type FicheAnneau } from '../pj/anneau'; // fiche
-import { ATTRIBUTS, COMBAT, COMPETENCES, CULTURES, GARANTS, VOCATIONS, type Attr } from '../pj/anneauDonnees'; // listes
+import { ATTRIBUTS, COMBAT, COMPETENCES, type Attr } from '../pj/anneauDonnees'; // listes
 import { el } from './dom'; // éléments
+
+const L = 1100; // largeur de la feuille (unités)
+const H = 851; // hauteur de la feuille
 
 // Options : la fiche et la fonction qui l'enregistre.
 export interface OptionsFiche { fiche: FicheAnneau; enregistrer: (f: FicheAnneau) => void }
+
+const NS = 'http://www.w3.org/2000/svg'; // espace de noms SVG
 
 // Ouvre la fiche en grand. Rend une promesse résolue à la fermeture.
 export function ouvrirFiche(o: OptionsFiche): Promise<void> {
@@ -14,162 +19,220 @@ export function ouvrirFiche(o: OptionsFiche): Promise<void> {
     const f: FicheAnneau = o.fiche; // la fiche éditée (modifiée sur place puis enregistrée)
     const rafraichir: (() => void)[] = []; // recalculs des valeurs affichées
     let minuteur: number | undefined; // enregistrement différé
-    // Enregistre (différé de 300 ms pour ne pas écrire à chaque touche).
     const changer = (): void => {
       f.modifie = Date.now(); // date
       window.clearTimeout(minuteur); // annule le précédent
-      minuteur = window.setTimeout(() => o.enregistrer(f), 300); // programme
+      minuteur = window.setTimeout(() => o.enregistrer(f), 300); // programme (300 ms : pas d'écriture à chaque touche)
       for (const r of rafraichir) r(); // recalcule l'affichage
     };
 
-    const d = el('dialog', 'visionneuse fiche'); // boîte plein écran
-    const tete = el('div', 'visionneuse-tete'); // titre + fermer
-    const titre = el('input', 'visionneuse-titre'); // nom du héros
-    titre.type = 'text'; titre.maxLength = NOM_MAX; titre.value = f.nom; titre.setAttribute('aria-label', 'Nom du personnage');
-    titre.addEventListener('input', () => { f.nom = titre.value.trim() === '' ? f.nom : titre.value.slice(0, NOM_MAX); changer(); }); // nom jamais vide
-    titre.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); titre.blur(); } });
-    const fermer = el('button', 'btn btn-primary', 'Fermer'); fermer.type = 'button'; fermer.autofocus = true; // le focus évite le champ du nom (pas de clavier à l'ouverture sur téléphone)
+    // — Cadre de la boîte : barre du haut (zoom, fermer) + zone qui défile —
+    const d = el('dialog', 'visionneuse fiche-pdf'); // plein écran
+    const tete = el('div', 'visionneuse-tete');
+    const titreBarre = el('strong', 'fiche-barre-titre', 'Fiche — L’Anneau Unique'); // rappel
+    const moins = el('button', 'btn', '−'); moins.type = 'button'; moins.setAttribute('aria-label', 'Réduire la fiche');
+    const plus = el('button', 'btn', '+'); plus.type = 'button'; plus.setAttribute('aria-label', 'Agrandir la fiche');
+    const ajuster = el('button', 'btn', 'Ajuster'); ajuster.type = 'button';
+    const fermer = el('button', 'btn btn-primary', 'Fermer'); fermer.type = 'button'; fermer.autofocus = true; // le focus évite les champs (pas de clavier à l'ouverture)
     fermer.addEventListener('click', () => d.close());
-    tete.append(titre, fermer);
-    const page = el('div', 'fiche-page'); // zone qui défile
+    tete.append(titreBarre, moins, plus, ajuster, fermer);
+    const zoneDefile = el('div', 'fiche-defile'); // zone qui défile (en x et en y)
+    const cadre = el('div', 'fiche-cadre'); // taille réelle de la feuille mise à l'échelle
+    const feuille = el('div', 'fiche-feuille'); // la feuille (1100 × 851), réduite par transform
+    feuille.style.width = `${L}px`; feuille.style.height = `${H}px`;
+    cadre.append(feuille); zoneDefile.append(cadre); d.append(tete, zoneDefile);
 
-    // Étiquette + champ texte.
-    const texte = (nom: string, lire: () => string, ecrire: (v: string) => void, liste?: string[]): HTMLLabelElement => {
-      const l = el('label', 'fiche-champ'); l.append(el('span', '', nom)); // étiquette
-      const i = el('input', 'champ'); i.type = 'text'; i.maxLength = 200; i.value = lire(); // saisie
-      if (liste) { const id = `dl-${Math.random().toString(36).slice(2, 8)}`; const dl = el('datalist', ''); dl.id = id; for (const x of liste) { const op = el('option', ''); op.value = x; dl.append(op); } i.setAttribute('list', id); l.append(dl); } // suggestions libres
-      i.addEventListener('input', () => { ecrire(i.value); changer(); });
-      l.append(i); return l;
+    // Échelle de la feuille.
+    let echelle = 1; // échelle courante
+    const regler = (e: number): void => { echelle = Math.min(2.5, Math.max(0.3, e)); feuille.style.transform = `scale(${echelle})`; cadre.style.width = `${L * echelle}px`; cadre.style.height = `${H * echelle}px`; };
+    const ajusterLargeur = (): void => regler(Math.max(0.5, (zoneDefile.clientWidth - 16) / L)); // largeur de l'écran (0,5 au minimum : on fait défiler sur téléphone)
+    moins.addEventListener('click', () => regler(echelle / 1.25)); plus.addEventListener('click', () => regler(echelle * 1.25)); ajuster.addEventListener('click', ajusterLargeur);
+
+    // — Outils de placement (coordonnées de la feuille) —
+    const poser = <T extends HTMLElement | SVGElement>(e: T, x: number, y: number, w?: number, h?: number): T => {
+      e.style.position = 'absolute'; e.style.left = `${x}px`; e.style.top = `${y}px`; if (w !== undefined) e.style.width = `${w}px`; if (h !== undefined) e.style.height = `${h}px`; feuille.append(e); return e;
     };
-    // Étiquette + zone de texte longue.
-    const zone = (nom: string, lire: () => string, ecrire: (v: string) => void, lignes = 4): HTMLLabelElement => {
-      const l = el('label', 'fiche-champ'); l.append(el('span', '', nom));
-      const t = el('textarea', 'champ'); t.rows = lignes; t.maxLength = 2000; t.value = lire();
-      t.addEventListener('input', () => { ecrire(t.value); changer(); });
-      l.append(t); return l;
+    const texteImprime = (t: string, x: number, y: number, classe = 'fp-lib', w?: number): HTMLElement => poser(el('span', classe, t), x, y, w); // libellé imprimé
+    const trait = (x: number, y: number, w: number, h: number): void => { poser(el('div', 'fp-trait'), x, y, w, h); }; // trait rouge plein
+    // Champ texte manuscrit sur une ligne soulignée.
+    const champ = (x: number, y: number, w: number, lire: () => string, ecrire: (v: string) => void, nom: string, max = 80): HTMLInputElement => {
+      const i = el('input', 'fp-champ'); i.type = 'text'; i.maxLength = max; i.value = lire(); i.setAttribute('aria-label', nom); i.spellcheck = false;
+      i.addEventListener('input', () => { ecrire(i.value); changer(); }); return poser(i, x, y, w, 24);
     };
-    // Étiquette + nombre entier.
-    const nombre = (nom: string, lire: () => number, ecrire: (v: number) => void, min = 0, max = 99): HTMLLabelElement => {
-      const l = el('label', 'fiche-champ fiche-nombre'); l.append(el('span', '', nom));
-      const i = el('input', 'champ'); i.type = 'number'; i.inputMode = 'numeric'; i.min = String(min); i.max = String(max); i.value = String(lire());
-      i.addEventListener('input', () => { const n = Math.round(Number(i.value)); if (Number.isFinite(n)) { ecrire(Math.min(max, Math.max(min, n))); changer(); } });
-      l.append(i); return l;
+    // Zone de texte manuscrite sur plusieurs lignes (lignes de la feuille en fond).
+    const zone = (x: number, y: number, w: number, h: number, lire: () => string, ecrire: (v: string) => void, nom: string): HTMLTextAreaElement => {
+      const t = el('textarea', 'fp-zone'); t.maxLength = 2000; t.value = lire(); t.setAttribute('aria-label', nom); t.spellcheck = false;
+      t.addEventListener('input', () => { ecrire(t.value); changer(); }); return poser(t, x, y, w, h);
     };
-    // Valeur calculée (lecture seule).
-    const calcule = (nom: string, lire: () => string, aide = ''): HTMLElement => {
-      const b = el('div', 'fiche-champ fiche-calcule'); b.append(el('span', '', nom));
-      const v = el('strong', '', lire()); if (aide) v.title = aide; b.append(v);
-      rafraichir.push(() => { v.textContent = lire(); }); return b;
+    // Champ numérique (entier) : pas de flèches, lu comme un nombre.
+    const nombre = (x: number, y: number, w: number, h: number, lire: () => number | string, ecrire: (v: number) => void, nom: string, max = 999, classe = 'fp-champ fp-num'): HTMLInputElement => {
+      const i = el('input', classe); i.type = 'text'; i.inputMode = 'numeric'; i.maxLength = 4; i.value = String(lire()); i.setAttribute('aria-label', nom);
+      i.addEventListener('input', () => { const n = Math.round(Number(i.value.replace(',', '.'))); if (i.value.trim() !== '' && Number.isFinite(n)) { ecrire(Math.min(max, Math.max(-99, n))); changer(); } else if (i.value.trim() === '') { ecrire(0); changer(); } });
+      i.addEventListener('blur', () => { i.value = String(lire()); }); return poser(i, x, y, w, h);
     };
-    // Rangée de 6 losanges : toucher le n-ième met le rang à n ; retoucher le rang actuel l'abaisse d'un cran.
-    const losanges = (lire: () => number, ecrire: (v: number) => void, nom: string): HTMLElement => {
-      const r = el('div', 'fiche-rangs'); r.setAttribute('role', 'group'); r.setAttribute('aria-label', `Rang de ${nom}`);
+    // Losange (cadre pivoté) autour d'un champ numérique placé en son centre.
+    const losange = (cx: number, cy: number, c: number, _nom: string, el2: HTMLInputElement | null): void => {
+      const forme = poser(el('div', 'fp-losange'), cx - c / 2, cy - c / 2, c, c); forme.setAttribute('aria-hidden', 'true'); // côté c : la pointe va à c × 0,7 du centre
+      if (el2) { feuille.append(el2); el2.style.left = `${cx - c * 0.36}px`; el2.style.top = `${cy - 13}px`; el2.style.width = `${c * 0.72}px`; el2.style.height = '26px'; }
+    };
+    // Case à cocher carrée.
+    const caseCoche = (x: number, y: number, lire: () => boolean, ecrire: (v: boolean) => void, nom: string): void => {
+      const b = el('input', 'fp-case'); b.type = 'checkbox'; b.checked = lire(); b.setAttribute('aria-label', nom);
+      b.addEventListener('change', () => { ecrire(b.checked); changer(); }); poser(b, x, y, 18, 18);
+    };
+    // Six losanges de rang : toucher le n-ième met le rang à n ; retoucher le rang actuel l'abaisse d'un cran.
+    const rangs = (x: number, y: number, lire: () => number, ecrire: (v: number) => void, nom: string): void => {
+      const r = poser(el('div', 'fp-rangs'), x, y, 6 * 21, 21); r.setAttribute('role', 'group'); r.setAttribute('aria-label', `Rang de ${nom}`);
       const bs: HTMLButtonElement[] = [];
-      const dessiner = (): void => bs.forEach((b, i) => { const plein = i < lire(); b.textContent = plein ? '◆' : '◇'; b.setAttribute('aria-pressed', String(plein)); });
+      const dessiner = (): void => bs.forEach((b, i) => { const plein = i < lire(); b.classList.toggle('plein', plein); b.setAttribute('aria-pressed', String(plein)); });
       for (let n = 1; n <= 6; n++) {
-        const b = el('button', 'fiche-losange'); b.type = 'button'; b.setAttribute('aria-label', `${nom} rang ${n}`);
-        b.addEventListener('click', () => { ecrire(lire() === n ? n - 1 : n); dessiner(); changer(); });
-        bs.push(b); r.append(b);
+        const b = el('button', 'fp-rang'); b.type = 'button'; b.setAttribute('aria-label', `${nom} rang ${n}`); b.append(el('i', ''));
+        b.addEventListener('click', () => { ecrire(lire() === n ? n - 1 : n); dessiner(); changer(); }); bs.push(b); r.append(b);
       }
-      dessiner(); return r;
+      dessiner();
     };
-    const bloc = (titreBloc: string, ...enfants: HTMLElement[]): HTMLElement => { const s = el('section', 'fiche-bloc'); s.append(el('h3', 'fiche-h', titreBloc), ...enfants); return s; }; // bloc titré
 
-    // — Identité (en-tête de la feuille) —
-    const culture = el('label', 'fiche-champ'); culture.append(el('span', '', 'Culture héroïque'));
-    const choixCulture = el('select', 'champ'); const vide = el('option', '', '—'); vide.value = ''; choixCulture.append(vide);
-    for (const c of CULTURES) { const op = el('option', '', c.nom); op.value = c.id; choixCulture.append(op); }
-    choixCulture.value = f.culture; choixCulture.addEventListener('change', () => { f.culture = choixCulture.value; changer(); });
-    culture.append(choixCulture);
-    const identite = el('div', 'fiche-identite');
-    identite.append(
-      culture, texte('Avantage culturel', () => f.avantage, (v) => { f.avantage = v; }), texte('Vocation', () => f.vocation, (v) => { f.vocation = v; }, VOCATIONS.map((v) => v.nom)),
-      texte('Âge', () => f.age, (v) => { f.age = v; }), texte('Garant', () => f.garant, (v) => { f.garant = v; }, GARANTS.map((g) => g.nom)), texte('Voie de l’Ombre', () => f.voieOmbre, (v) => { f.voieOmbre = v; }),
-      texte('Niveau de vie', () => f.niveauVie, (v) => { f.niveauVie = v; }, ['Pauvre', 'Modeste', 'Courant', 'Prospère', 'Riche', 'Très riche']), nombre('Trésor', () => f.tresor, (v) => { f.tresor = v; }, 0, 99999),
-      texte('Particularités', () => f.particularites, (v) => { f.particularites = v; }), texte('Défauts', () => f.defauts, (v) => { f.defauts = v; }),
-    );
-
-    // — Trois colonnes : attribut + dérivées + compétences —
-    const derivees: Record<Attr, HTMLElement> = {
-      corps: nombre('Endurance max', () => f.enduranceMax, (v) => { f.enduranceMax = v; }, 0, 200),
-      coeur: nombre('Espoir max', () => f.espoirMax, (v) => { f.espoirMax = v; }, 0, 200),
-      esprit: nombre('Parade', () => f.parade, (v) => { f.parade = v; }, 0, 50),
+    // — Papier, bandeau du haut, cadre du nom —
+    const bandeau = (x: number, w: number): void => { // bandeau orné rouge (motif répété)
+      const s = document.createElementNS(NS, 'svg'); s.setAttribute('class', 'fp-bandeau'); s.setAttribute('width', String(w)); s.setAttribute('height', '44');
+      const m = document.createElementNS(NS, 'pattern'); const idm = `m${x}`; m.setAttribute('id', idm); m.setAttribute('width', '22'); m.setAttribute('height', '22'); m.setAttribute('patternUnits', 'userSpaceOnUse');
+      for (const dd of ['M3 3h16v16H3z', 'M3 3l16 16M19 3L3 19']) { const p = document.createElementNS(NS, 'path'); p.setAttribute('d', dd); m.append(p); }
+      const r = document.createElementNS(NS, 'rect'); r.setAttribute('width', String(w)); r.setAttribute('height', '44'); r.setAttribute('fill', `url(#${idm})`);
+      const defs = document.createElementNS(NS, 'defs'); defs.append(m); s.append(defs, r); poser(s, x, 36);
     };
-    const colonnes = el('div', 'fiche-colonnes');
+    bandeau(0, 372); bandeau(728, 372);
+    poser(el('div', 'fp-nom-cadre'), 366, 22, 370, 68);
+    texteImprime('NOM', 535, 28, 'fp-lib fp-lib-rouge');
+    const nom = champ(380, 44, 342, () => f.nom, (v) => { if (v.trim() !== '') f.nom = v.slice(0, NOM_MAX); }, 'Nom du personnage', NOM_MAX); nom.classList.add('fp-nom');
+    nom.addEventListener('blur', () => { nom.value = f.nom; }); // jamais vide
+
+    // — En-tête —
+    const ligneChamp = (lib: string, x: number, y: number, w: number, lire: () => string, ecrire: (v: string) => void): void => { texteImprime(lib, x, y + 8); const c = champ(x, y, w, lire, ecrire, lib); c.style.paddingLeft = `${Math.ceil(lib.length * 5.4 + 8)}px`; }; // libellé sur la ligne, écriture à sa droite
+    ligneChamp('Culture héroïque', 40, 90, 240, () => f.culture, (v) => { f.culture = v; });
+    ligneChamp('Avantage culturel', 40, 116, 240, () => f.avantage, (v) => { f.avantage = v; });
+    ligneChamp('Vocation', 40, 142, 240, () => f.vocation, (v) => { f.vocation = v; });
+    ligneChamp('Âge', 295, 90, 62, () => f.age, (v) => { f.age = v; });
+    ligneChamp('Niveau de vie', 365, 90, 132, () => f.niveauVie, (v) => { f.niveauVie = v; });
+    texteImprime('Trésor', 507, 88); poser(el('div', 'fp-carre'), 505, 104, 36, 36);
+    nombre(505, 108, 36, 28, () => f.tresor, (v) => { f.tresor = Math.max(0, v); }, 'Trésor', 99999);
+    ligneChamp('Garant', 295, 116, 202, () => f.garant, (v) => { f.garant = v; });
+    ligneChamp('Voie de l’Ombre', 295, 142, 246, () => f.voieOmbre, (v) => { f.voieOmbre = v; });
+    ligneChamp('Particularités', 557, 90, 248, () => f.particularites, (v) => { f.particularites = v; });
+    ligneChamp('Défauts', 557, 142, 248, () => f.defauts, (v) => { f.defauts = v; });
+    poser(el('div', 'fp-boite'), 828, 92, 232, 170); // zone du portrait : notes libres
+    zone(832, 96, 224, 162, () => f.notes, (v) => { f.notes = v; }, 'Portrait et notes');
+
+    // — Colonnes Corps, Cœur, Esprit —
+    const X0: Record<Attr, number> = { corps: 30, coeur: 295, esprit: 558 }; // bord gauche de chaque colonne
+    const derivee: Record<Attr, { lib: string; lire: () => number; ecrire: (v: number) => void }> = {
+      corps: { lib: 'ENDURANCE', lire: () => f.enduranceMax, ecrire: (v) => { f.enduranceMax = Math.max(0, v); } },
+      coeur: { lib: 'ESPOIR', lire: () => f.espoirMax, ecrire: (v) => { f.espoirMax = Math.max(0, v); } },
+      esprit: { lib: 'PARADE', lire: () => f.parade, ecrire: (v) => { f.parade = Math.max(0, v); } },
+    };
     for (const a of ATTRIBUTS) {
-      const col = el('section', 'fiche-colonne');
-      col.append(el('h3', 'fiche-h fiche-h-grand', a.nom));
-      const haut = el('div', 'fiche-attribut');
-      haut.append(nombre('Valeur', () => f.attributs[a.id], (v) => { f.attributs[a.id] = v; }, 0, 20), calcule('SR', () => String(srAttribut(f, a.id)), '20 − valeur (± Habileté)'), derivees[a.id]);
-      col.append(haut);
-      if (a.id === 'coeur') col.append(el('h4', 'fiche-h2', 'Compétences'));
-      else col.append(el('h4', 'fiche-h2', ' '));
-      for (const c of COMPETENCES.filter((x) => x.attr === a.id)) {
-        const ligne = el('div', 'fiche-comp');
-        const fav = el('input', 'fiche-fav'); fav.type = 'checkbox'; fav.checked = f.competences[c.id]?.favorite === true; fav.title = 'Compétence favorite'; fav.setAttribute('aria-label', `${c.nom} favorite`);
-        fav.addEventListener('change', () => { const k = f.competences[c.id]; if (k) k.favorite = fav.checked; changer(); });
-        const rang = (): number => f.competences[c.id]?.rang ?? 0;
-        ligne.append(fav, el('span', 'fiche-comp-nom', c.nom), losanges(rang, (v) => { const k = f.competences[c.id]; if (k) k.rang = v; }, c.nom));
-        col.append(ligne);
-      }
-      if (a.id === 'corps') { // compétences de combat sous la colonne du Corps, comme sur la feuille
-        col.append(el('h4', 'fiche-h2', 'Compétences de combat'));
-        for (const c of COMBAT) { const ligne = el('div', 'fiche-comp'); ligne.append(el('span', 'fiche-fav-vide', ''), el('span', 'fiche-comp-nom', c.nom), losanges(() => f.combat[c.id] ?? 0, (v) => { f.combat[c.id] = v; }, c.nom)); col.append(ligne); }
-      }
-      if (a.id === 'coeur') col.append(el('h4', 'fiche-h2', 'Récompenses'), nombre('Vaillance', () => f.vaillance, (v) => { f.vaillance = v; }, 0, 6), zone('Récompenses', () => f.recompenses, (v) => { f.recompenses = v; }, 5));
-      if (a.id === 'esprit') col.append(el('h4', 'fiche-h2', 'Vertus'), nombre('Sagesse', () => f.sagesse, (v) => { f.sagesse = v; }, 0, 6), zone('Vertus', () => f.vertus, (v) => { f.vertus = v; }, 5));
-      colonnes.append(col);
+      const x = X0[a.id];
+      texteImprime(a.nom.toUpperCase(), x + 60, 172, 'fp-titre fp-titre-grand'); // titre de la colonne
+      // grand losange du SR, losanges Valeur (haut) et dérivée (bas)
+      const sr = nombre(0, 0, 0, 0, () => srAttribut(f, a.id), (v) => { f.srAjust[a.id] = v - (20 - f.attributs[a.id]); }, `SR ${a.nom}`, 40, 'fp-champ fp-num fp-num-sr');
+      losange(x + 105, 255, 100, 'SR', sr); sr.style.left = `${x + 80}px`; sr.style.top = `${242}px`; sr.style.width = '50px'; sr.style.height = '28px';
+      texteImprime('SR', x + 62, 283, 'fp-lib fp-lib-gras');
+      const val = nombre(0, 0, 0, 0, () => f.attributs[a.id], (v) => { f.attributs[a.id] = Math.max(0, v); }, `Valeur ${a.nom}`, 20);
+      losange(x + 185, 232, 52, 'Valeur', val); texteImprime('VALEUR', x + 168, 200, 'fp-lib fp-lib-gras');
+      const dv = derivee[a.id];
+      const der = nombre(0, 0, 0, 0, dv.lire, dv.ecrire, dv.lib, 200);
+      losange(x + 185, 293, 52, dv.lib, der); texteImprime(dv.lib, x + 168, 318, 'fp-lib fp-lib-gras');
+      rafraichir.push(() => { sr.value = String(srAttribut(f, a.id)); });
+      // compétences communes de la colonne
+      COMPETENCES.filter((c) => c.attr === a.id).forEach((c, i) => {
+        const y = 357 + i * 25;
+        caseCoche(x + 12, y + 1, () => f.competences[c.id]?.favorite === true, (v) => { const k = f.competences[c.id]; if (k) k.favorite = v; }, `${c.nom} favorite`);
+        texteImprime(c.nom, x + 36, y + 2, 'fp-lib fp-lib-comp'); trait(x + 33, y + 20, 92, 1);
+        rangs(x + 125, y - 1, () => f.competences[c.id]?.rang ?? 0, (v) => { const k = f.competences[c.id]; if (k) k.rang = v; }, c.nom);
+      });
     }
-
-    // — Colonne de droite : points, suivi, états, équipement de voyage —
-    const suivi = el('div', 'fiche-suivi');
-    const chargeTotale = (): number => chargeAttirail(f) + f.fatigue; // charge de l'attirail + fatigue
-    const avis = el('p', 'fiche-avis'); // rappel des règles (Épuisé, Mélancolique)
-    const majAvis = (): void => {
-      const m: string[] = []; // alertes
-      if (f.enduranceMax > 0 && f.enduranceActuelle <= chargeTotale()) m.push('Endurance ≤ Charge : Épuisé.');
-      if (f.espoirMax > 0 && f.espoirActuel <= f.ombre) m.push('Espoir ≤ Ombre : Mélancolique.');
-      avis.textContent = m.join(' '); avis.hidden = m.length === 0;
-    };
-    rafraichir.push(majAvis);
-    suivi.append(
-      el('h3', 'fiche-h', 'Suivi de jeu'),
-      nombre("Points d'aventure", () => f.pointsAventure, (v) => { f.pointsAventure = v; }, 0, 9999), nombre('Points de progression', () => f.pointsProgression, (v) => { f.pointsProgression = v; }, 0, 9999), nombre('Points de Communauté', () => f.pointsCommunaute, (v) => { f.pointsCommunaute = v; }, 0, 99),
-      nombre('Endurance actuelle', () => f.enduranceActuelle, (v) => { f.enduranceActuelle = v; }, 0, 200), calcule('Charge (attirail + fatigue)', () => String(chargeTotale()), 'Armes, armure, casque, bouclier + Fatigue'), nombre('Fatigue', () => f.fatigue, (v) => { f.fatigue = v; }, 0, 99),
-      nombre('Espoir actuel', () => f.espoirActuel, (v) => { f.espoirActuel = v; }, 0, 200), nombre('Ombre', () => f.ombre, (v) => { f.ombre = v; }, 0, 99), texte('Séquelles', () => f.sequelles, (v) => { f.sequelles = v; }),
-      avis,
-    );
-    const etats = el('div', 'fiche-etats'); etats.append(el('h4', 'fiche-h2', 'États'));
-    const etat = (nom: string, lire: () => boolean, ecrire: (v: boolean) => void): HTMLLabelElement => { const l = el('label', 'fiche-etat'); const c = el('input', ''); c.type = 'checkbox'; c.checked = lire(); c.addEventListener('change', () => { ecrire(c.checked); changer(); }); l.append(c, document.createTextNode(` ${nom}`)); return l; };
-    etats.append(etat('Épuisé', () => f.epuise, (v) => { f.epuise = v; }), etat('Mélancolique', () => f.melancolique, (v) => { f.melancolique = v; }), etat('Blessé', () => f.blesse, (v) => { f.blesse = v; }), texte('Blessure', () => f.blessure, (v) => { f.blessure = v; }));
-    const droite = el('aside', 'fiche-droite'); droite.append(suivi, etats, zone('Équipement de voyage', () => f.equipement, (v) => { f.equipement = v; }, 6));
-
-    // — Attirail de guerre —
-    const armes = el('div', 'fiche-armes'); armes.append(...['Arme', 'Dégâts', 'Blessure', 'Charge', 'Notes'].map((t) => el('span', 'fiche-armes-tete', t)));
-    f.armes.forEach((a, i) => {
-      for (const [cle, lib, max] of [['nom', 'Arme', 60], ['degats', 'Dégâts', 12], ['blessure', 'Blessure', 12], ['charge', 'Charge', 12], ['notes', 'Notes', 120]] as const) {
-        const c = el('input', 'champ'); c.type = 'text'; c.maxLength = max; c.value = a[cle]; c.setAttribute('aria-label', `${lib} (ligne ${i + 1})`);
-        c.addEventListener('input', () => { a[cle] = c.value; changer(); }); armes.append(c);
-      }
+    texteImprime('COMPÉTENCES', 340, 330, 'fp-titre'); trait(300, 340, 36, 1); trait(480, 340, 60, 1);
+    trait(30, 340, 255, 2); trait(558, 340, 250, 2); // séparations sous les attributs
+    for (const x of [287, 550, 812]) trait(x, 182, 2, 482); // traits verticaux
+    // compétences de combat (sous le Corps)
+    trait(30, 515, 255, 2); texteImprime('COMPÉTENCES DE COMBAT', 52, 524, 'fp-titre');
+    COMBAT.forEach((c, i) => {
+      const y = 556 + i * 25; texteImprime(c.nom, 40, y + 3, 'fp-lib fp-lib-comp'); trait(36, y + 22, 92, 1);
+      rangs(155, y, () => f.combat[c.id] ?? 0, (v) => { f.combat[c.id] = v; }, c.nom);
     });
-    const protections = el('div', 'fiche-protections');
-    const ligneProt = (nom: string, p: { nom: string; charge: string } & Record<string, string>, cle: 'protection' | 'parade', libelle: string): void => {
-      const l = el('div', 'fiche-prot'); l.append(el('strong', '', nom));
-      for (const [k, lib, max] of [['nom', 'Nom', 60], [cle, libelle, 12], ['charge', 'Charge', 12]] as const) {
-        const c = el('input', 'champ'); c.type = 'text'; c.maxLength = max; c.value = p[k] ?? ''; c.placeholder = lib; c.setAttribute('aria-label', `${nom} : ${lib}`);
-        c.addEventListener('input', () => { p[k] = c.value; changer(); }); l.append(c);
-      }
-      protections.append(l);
-    };
-    ligneProt('Armure', f.armure, 'protection', 'Protection'); ligneProt('Casque', f.casque, 'protection', 'Protection'); ligneProt('Bouclier', f.bouclier, 'parade', 'Parade');
-    const attirail = el('div', 'fiche-attirail'); attirail.append(bloc('Attirail de guerre', armes), bloc('Protections', protections));
+    // récompenses et vertus
+    trait(295, 515, 255, 2); texteImprime('RÉCOMPENSES', 302, 524, 'fp-titre'); texteImprime('VAILLANCE', 470, 520, 'fp-lib fp-lib-gras');
+    const vai = nombre(0, 0, 0, 0, () => f.vaillance, (v) => { f.vaillance = Math.min(6, Math.max(0, v)); }, 'Vaillance', 6); losange(517, 551, 34, 'Vaillance', vai);
+    zone(302, 566, 240, 92, () => f.recompenses, (v) => { f.recompenses = v; }, 'Récompenses');
+    trait(558, 515, 250, 2); texteImprime('VERTUS', 565, 524, 'fp-titre'); texteImprime('SAGESSE', 735, 520, 'fp-lib fp-lib-gras');
+    const sag = nombre(0, 0, 0, 0, () => f.sagesse, (v) => { f.sagesse = Math.min(6, Math.max(0, v)); }, 'Sagesse', 6); losange(780, 551, 34, 'Sagesse', sag);
+    zone(565, 566, 240, 92, () => f.vertus, (v) => { f.vertus = v; }, 'Vertus');
 
-    // Disposition : colonnes + droite côte à côte sur grand écran (voir pj.css).
-    const grille = el('div', 'fiche-grille'); grille.append(bloc('Identité', identite), colonnes, droite, attirail);
-    page.append(grille);
-    d.append(tete, page); document.body.append(d);
+    // — Colonne de droite —
+    const paquets: [string, number, () => number, (v: number) => void][] = [
+      ["points d'aventure", 835, () => f.pointsAventure, (v) => { f.pointsAventure = Math.max(0, v); }],
+      ['points de progression', 920, () => f.pointsProgression, (v) => { f.pointsProgression = Math.max(0, v); }],
+      ['points de communauté', 1003, () => f.pointsCommunaute, (v) => { f.pointsCommunaute = Math.max(0, v); }],
+    ];
+    for (const [lib, cx, lire, ecrire] of paquets) {
+      texteImprime(lib, cx - 18, 280, 'fp-titre fp-titre-petit', 78);
+      const n = nombre(0, 0, 0, 0, lire, ecrire, lib, 9999); losange(cx + 22, 338, 56, lib, n);
+    }
+    texteImprime('ENDURANCE ACTUELLE', 838, 372, 'fp-titre fp-titre-petit', 100); texteImprime('ESPOIR ACTUEL', 950, 372, 'fp-titre fp-titre-petit', 100);
+    const ea = nombre(0, 0, 0, 0, () => f.enduranceActuelle, (v) => { f.enduranceActuelle = Math.max(0, v); }, 'Endurance actuelle', 200); losange(886, 450, 90, 'Endurance actuelle', ea);
+    const ha = nombre(0, 0, 0, 0, () => f.espoirActuel, (v) => { f.espoirActuel = Math.max(0, v); }, 'Espoir actuel', 200); losange(996, 450, 90, 'Espoir actuel', ha);
+    texteImprime('CHARGE', 906, 400, 'fp-lib fp-lib-gras'); texteImprime('FATIGUE', 904, 497, 'fp-lib fp-lib-gras');
+    const charge = nombre(0, 0, 0, 0, () => (f.chargeManuelle !== '' ? f.chargeManuelle : chargeAttirail(f) + f.fatigue), () => { /* voir plus bas */ }, 'Charge', 999);
+    charge.title = 'Calculée (armes, armure, casque, bouclier + fatigue) ; tape un nombre pour la fixer, vide pour revenir au calcul';
+    charge.addEventListener('input', () => { f.chargeManuelle = charge.value.trim() === '' ? '' : String(Math.max(0, Math.round(Number(charge.value)) || 0)); changer(); });
+    charge.addEventListener('blur', () => { charge.value = String(f.chargeManuelle !== '' ? f.chargeManuelle : chargeAttirail(f) + f.fatigue); });
+    losange(922, 432, 36, 'Charge', charge);
+    rafraichir.push(() => { if (f.chargeManuelle === '' && document.activeElement !== charge) charge.value = String(chargeAttirail(f) + f.fatigue); });
+    const fat = nombre(0, 0, 0, 0, () => f.fatigue, (v) => { f.fatigue = Math.max(0, v); }, 'Fatigue', 99); losange(922, 476, 36, 'Fatigue', fat);
+    texteImprime('OMBRE', 1022, 400, 'fp-lib fp-lib-gras'); texteImprime('SÉQUELLES', 1010, 497, 'fp-lib fp-lib-gras');
+    const om = nombre(0, 0, 0, 0, () => f.ombre, (v) => { f.ombre = Math.max(0, v); }, 'Ombre', 99); losange(1036, 432, 36, 'Ombre', om);
+    const seq = champ(0, 0, 10, () => f.sequelles, (v) => { f.sequelles = v; }, 'Séquelles', 6); seq.classList.add('fp-sans-trait'); losange(1036, 476, 36, 'Séquelles', seq);
+    const avis = texteImprime('', 835, 528, 'fp-avis', 225); // rappel Épuisé / Mélancolique
+    rafraichir.push(() => {
+      const m: string[] = [];
+      if (f.enduranceMax > 0 && f.enduranceActuelle <= (f.chargeManuelle !== '' ? Number(f.chargeManuelle) : chargeAttirail(f) + f.fatigue)) m.push('Endurance ≤ Charge : épuisé');
+      if (f.espoirMax > 0 && f.espoirActuel <= f.ombre) m.push('Espoir ≤ Ombre : mélancolique');
+      avis.textContent = m.join(' · ');
+    });
+    trait(820, 560, 240, 2); texteImprime('ÉTATS', 915, 566, 'fp-titre');
+    caseCoche(835, 593, () => f.epuise, (v) => { f.epuise = v; }, 'Épuisé'); texteImprime('Épuisé', 859, 594, 'fp-lib fp-lib-comp');
+    caseCoche(835, 617, () => f.melancolique, (v) => { f.melancolique = v; }, 'Mélancolique'); texteImprime('Mélancolique', 859, 618, 'fp-lib fp-lib-comp');
+    caseCoche(835, 641, () => f.blesse, (v) => { f.blesse = v; }, 'Blessé'); texteImprime('Blessé', 859, 642, 'fp-lib fp-lib-comp');
+    texteImprime('Blessure', 948, 594, 'fp-lib fp-lib-ital'); poser(el('div', 'fp-boite'), 944, 612, 116, 40); champ(948, 619, 108, () => f.blessure, (v) => { f.blessure = v; }, 'Blessure', 40);
+    trait(820, 668, 240, 2); texteImprime('ÉQUIPEMENT DE VOYAGE', 850, 676, 'fp-titre');
+    zone(832, 702, 228, 100, () => f.equipement, (v) => { f.equipement = v; }, 'Équipement de voyage');
+
+    // — Attirail de guerre, armure, casque, bouclier —
+    trait(30, 664, 778, 2); texteImprime('ATTIRAIL DE GUERRE', 40, 676, 'fp-titre');
+    const COL = [40, 252, 293, 338, 376]; const LARG = [205, 38, 42, 34, 424]; // colonnes (arme, dégâts, blessure, charge, notes)
+    ['Dégâts', 'Blessure', 'Charge', 'Notes'].forEach((t, i) => texteImprime(t, COL[i + 1] ?? 0, 678, 'fp-lib fp-lib-gras'));
+    f.armes.forEach((a, i) => {
+      const y = 698 + i * 24;
+      (['nom', 'degats', 'blessure', 'charge', 'notes'] as const).forEach((cle, k) => { const c = champ(COL[k] ?? 0, y, LARG[k] ?? 40, () => a[cle], (v) => { a[cle] = v; }, `${cle} de l'arme ${i + 1}`, k === 4 ? 120 : k === 0 ? 60 : 12); c.classList.add('fp-petit'); });
+    });
+    trait(555, 664, 2, 160);
+    texteImprime('ARMURE', 565, 676, 'fp-lib fp-lib-gras'); texteImprime('Protection', 700, 676, 'fp-lib'); texteImprime('Charge', 762, 676, 'fp-lib');
+    const protec = (y: number, lib: string, p: { nom: string; charge: string } & Record<string, string>, cle: string, libCle?: string): void => {
+      if (lib !== 'ARMURE') texteImprime(lib, 565, y - 12, 'fp-lib fp-lib-gras');
+      if (libCle) { texteImprime(libCle, 706, y - 12, 'fp-lib'); texteImprime('Charge', 762, y - 12, 'fp-lib'); }
+      const n = champ(565, y, 142, () => p.nom, (v) => { p.nom = v; }, `${lib} : nom`, 60); n.classList.add('fp-petit');
+      const c1 = champ(712, y, 42, () => p[cle] ?? '', (v) => { p[cle] = v; }, `${lib} : ${cle}`, 12); c1.classList.add('fp-petit');
+      const c2 = champ(760, y, 42, () => p.charge, (v) => { p.charge = v; }, `${lib} : charge`, 12); c2.classList.add('fp-petit');
+    };
+    protec(698, 'ARMURE', f.armure, 'protection'); protec(742, 'Casque', f.casque, 'protection'); protec(790, 'BOUCLIER', f.bouclier, 'parade', 'Parade');
+    texteImprime('Casque', 565, 728, 'fp-lib');
+
+    // Ornement du bas.
+    poser(el('div', 'fp-pied'), 30, 826, 1040, 2);
     for (const r of rafraichir) r(); // premier calcul
-    d.addEventListener('close', () => { window.clearTimeout(minuteur); o.enregistrer(f); d.remove(); fini(); }); // enregistre à la fermeture
+    // Défilement initial : feuille ajustée à la largeur.
+    document.body.append(d);
+    d.addEventListener('close', () => { window.clearTimeout(minuteur); o.enregistrer(f); d.remove(); fini(); });
     d.showModal();
+    ajusterLargeur();
   });
 }

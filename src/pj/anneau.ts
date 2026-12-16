@@ -1,5 +1,5 @@
 // Fiche de personnage de L'Anneau Unique : données sérialisables (sans DOM), nettoyage à la lecture et liste des fiches.
-import { COMBAT, COMPETENCES, type Attr } from './anneauDonnees'; // listes de compétences
+import { COMBAT, COMPETENCES, culturePar, type Attr } from './anneauDonnees'; // listes de compétences
 
 export const NOM_MAX = 60; // longueur max d'un nom
 export const MAX_FICHES = 200; // nombre max de fiches
@@ -21,6 +21,8 @@ export interface FicheAnneau {
   enduranceActuelle: number; espoirActuel: number; ombre: number; fatigue: number; sequelles: string; // suivi de jeu
   epuise: boolean; melancolique: boolean; blesse: boolean; blessure: string; // états
   equipement: string; // équipement de voyage (paquetage et objets utiles)
+  notes: string; // zone du portrait : notes libres
+  chargeManuelle: string; // charge saisie à la main (vide = calculée)
   armes: Arme[]; // attirail de guerre (5 lignes)
   armure: { nom: string; protection: string; charge: string }; casque: { nom: string; protection: string; charge: string }; bouclier: { nom: string; parade: string; charge: string }; // protections
   cree: number; modifie: number; // dates (ms)
@@ -50,7 +52,7 @@ export function ficheVierge(id: string, nom: string, maintenant: number): FicheA
     attributs: { corps: 0, coeur: 0, esprit: 0 }, srAjust: { corps: 0, coeur: 0, esprit: 0 }, enduranceMax: 0, espoirMax: 0, parade: 0,
     competences, combat, recompenses: '', vertus: '', vaillance: 1, sagesse: 1, pointsAventure: 0, pointsProgression: 0, pointsCommunaute: 0,
     enduranceActuelle: 0, espoirActuel: 0, ombre: 0, fatigue: 0, sequelles: '', epuise: false, melancolique: false, blesse: false, blessure: '',
-    equipement: '', armes: Array.from({ length: LIGNES_ARMES }, vide), armure: { nom: '', protection: '', charge: '' }, casque: { nom: '', protection: '', charge: '' }, bouclier: { nom: '', parade: '', charge: '' },
+    equipement: '', notes: '', chargeManuelle: '', armes: Array.from({ length: LIGNES_ARMES }, vide), armure: { nom: '', protection: '', charge: '' }, casque: { nom: '', protection: '', charge: '' }, bouclier: { nom: '', parade: '', charge: '' },
     cree: maintenant, modifie: maintenant,
   };
 }
@@ -64,7 +66,9 @@ export function nettoyerFiche(brut: unknown): FicheAnneau | null {
   const f = ficheVierge(id, txt(o.nom, NOM_MAX, 'Sans nom').trim() || 'Sans nom', ent(o.cree, 0, 8.64e15, 0)); // base saine
   f.modifie = ent(o.modifie, 0, 8.64e15, f.cree); // dernière modification
   for (const k of ['culture', 'avantage', 'vocation', 'age', 'niveauVie', 'garant', 'voieOmbre'] as const) f[k] = txt(o[k], 80); // textes courts
-  for (const k of ['particularites', 'defauts', 'recompenses', 'vertus', 'sequelles', 'blessure', 'equipement'] as const) f[k] = txt(o[k], 2000); // textes longs
+  for (const k of ['particularites', 'defauts', 'recompenses', 'vertus', 'sequelles', 'blessure', 'equipement'] as const) f[k] = txt(o[k], 2000);
+  f.notes = txt(o.notes, 4000); f.chargeManuelle = txt(o.chargeManuelle, 6); // notes et charge à la main
+  const cu = culturePar(f.culture); if (cu) f.culture = cu.nom; // ancien format : identifiant → nom de la culture // textes longs
   f.tresor = ent(o.tresor, 0, 99999, 0); // trésor
   const att = (typeof o.attributs === 'object' && o.attributs !== null ? o.attributs : {}) as Record<string, unknown>; // attributs bruts
   const aj = (typeof o.srAjust === 'object' && o.srAjust !== null ? o.srAjust : {}) as Record<string, unknown>; // ajustements bruts
@@ -130,10 +134,10 @@ export function dupliquerFiche(b: BibliothequePj, id: string, nouvelId: string, 
 export const srAttribut = (f: FicheAnneau, a: Attr): number => 20 - f.attributs[a] + f.srAjust[a];
 // Nombre sûr à partir d'un texte de la fiche (« 12 » → 12, vide → 0).
 export const nombreDe = (s: string): number => { const n = Number.parseInt(s, 10); return Number.isFinite(n) ? n : 0; };
-// Charge totale de l'attirail de guerre (armes, armure, casque, bouclier), les Nains divisant par deux l'armure et le casque (arrondi au supérieur).
+// Charge de l'attirail de guerre (armes, armure, casque, bouclier), les Nains divisant par deux l'armure et le casque (arrondi au supérieur).
 export function chargeAttirail(f: FicheAnneau): number {
   const armes = f.armes.reduce((s, a) => s + nombreDe(a.charge), 0); // armes
   let armure = nombreDe(f.armure.charge) + nombreDe(f.casque.charge); // armure et casque
-  if (f.culture === 'nain') armure = Math.ceil(armure / 2); // Infatigable
+  if (/nain/i.test(f.culture)) armure = Math.ceil(armure / 2); // Infatigable
   return armes + armure + nombreDe(f.bouclier.charge); // total
 }

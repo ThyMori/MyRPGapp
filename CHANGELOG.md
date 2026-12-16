@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.70.0 — 2026-12-16
+- Fiche L'Anneau Unique façon feuille papier (écriture manuscrite bleue, plus d'assistant), volet en superposition, boutons du volet en icônes, zoom maxi ×40
+
 ## 0.69.0 — 2026-12-16
 - Menu PJ : fiches de L'Anneau Unique (assistant de création, fiche éditable, renommer, dupliquer, supprimer) ; menus du volet repliés au démarrage
 

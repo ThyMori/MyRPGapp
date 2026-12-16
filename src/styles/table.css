@@ -1,9 +1,9 @@
 /* Mise en page : volet de gauche + table (canevas infini). */
 .app { position: fixed; inset: 0; display: flex; overflow: hidden; }
 
-/* Volet : large sur ordinateur (il pousse la table), il recouvre la table sur téléphone. */
-.volet { width: var(--volet-largeur); flex: none; display: flex; flex-direction: column; background: var(--bg-raised); border-right: 1px solid var(--line); transition: margin-left 0.2s ease; z-index: 20; }
-.app.volet-ferme .volet { margin-left: calc(-1 * var(--volet-largeur)); visibility: hidden; transition: margin-left 0.2s ease, visibility 0s 0.2s; }
+/* Volet : il se superpose toujours à la table (la table ne bouge ni ne change de taille quand on l'ouvre ou le ferme). */
+.volet { position: fixed; inset: 0 auto 0 0; width: min(86vw, var(--volet-largeur)); display: flex; flex-direction: column; background: var(--bg-raised); border-right: 1px solid var(--line); box-shadow: 4px 0 16px var(--shade); transition: transform 0.2s ease; z-index: 20; }
+.app.volet-ferme .volet { transform: translateX(-100%); visibility: hidden; box-shadow: none; transition: transform 0.2s ease, visibility 0s 0.2s; }
 .volet-tete { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 8px 8px 16px; border-bottom: 1px solid var(--line); }
 .marque { font-size: 1.4rem; color: var(--accent-strong); }
 .volet-contenu { flex: 1; overflow-y: auto; padding: 8px; }
@@ -23,20 +23,15 @@
 .couleur input { width: 52px; height: 36px; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: none; }
 
 /* Table. */
-.table-hote { position: relative; flex: 1; min-width: 0; }
+.table-hote { position: absolute; inset: 0; }
 .table { position: absolute; inset: 0; overflow: hidden; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; } /* touch-action : le code gère les gestes */
 .table.saisie { cursor: grabbing; }
 .table-monde { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; } /* repère du canevas : la vue le déplace et le zoome */
 .btn-volet-ouvrir { position: absolute; left: 8px; top: calc(8px + env(safe-area-inset-top, 0px)); z-index: 10; background: var(--bg-raised); border-color: var(--line); } /* ≡ sur la table */
-.app:not(.volet-ferme) .btn-volet-ouvrir { display: none; }
+.app:not(.volet-ferme) .btn-volet-ouvrir { visibility: hidden; }
 
-/* Téléphone : le volet flotte au-dessus de la table. */
+/* Voile derrière le volet (téléphone seulement : volet.ts ne l'affiche pas sur ordinateur). */
 .voile { position: fixed; inset: 0; background: var(--shade); z-index: 15; }
-@media (max-width: 699px) {
-  .volet { position: fixed; inset: 0 auto 0 0; width: min(86vw, 320px); }
-  .app.volet-ferme .volet { margin-left: 0; transform: translateX(-100%); transition: transform 0.2s ease, visibility 0s 0.2s; }
-  .volet { transition: transform 0.2s ease; }
-}
 
 /* Section Cartes : arbre de dossiers et de cartes. */
 .cartes-barre { display: flex; flex-wrap: wrap; gap: 6px; }
