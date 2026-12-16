@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'; // outils de test
-import { RAYON_RADIAL, aBouge, centreRadial, indiceVise, positionsRadial } from './radial'; // fonctions testées
+import { RAYON_RADIAL, aBouge, centreRadial, indiceVise, positionsRadial, trace_part } from './radial'; // fonctions testées
 
 describe('menu radial', () => {
   it('place le premier bouton en haut', () => {
@@ -24,5 +24,9 @@ describe('menu radial', () => {
   it("distingue un appui long d'un glisser", () => {
     expect(aBouge(2, 2)).toBe(false); // tremblement du doigt
     expect(aBouge(10, 10)).toBe(true); // vrai mouvement
+  });
+  it('trace une part par entrée', () => {
+    for (const n of [1, 3, 8]) for (let i = 0; i < n; i++) expect(trace_part(i, n)).toMatch(/^M .*Z$/); // tracés valides
+    expect(trace_part(0, 4)).not.toBe(trace_part(1, 4)); // deux parts différentes
   });
 });

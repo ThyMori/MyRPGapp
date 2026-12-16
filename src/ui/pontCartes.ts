@@ -14,12 +14,19 @@ export interface CarteGlissee {
   grille?: GrilleCarte; // sa grille d'hexagones, si elle est réglée
 }
 
-type Depot = (carte: CarteGlissee, clientX: number, clientY: number) => void; // appelée quand on lâche sur la table
-let depot: Depot | null = null; // la table s'inscrit ici
+// Ce qu'on emporte en glissant la ligne d'un personnage (sa fiche sera posée sur la table).
+export interface FicheGlissee {
+  fiche: { jeu: 'anneau'; persoId: string }; // le personnage
+  nom: string; // son nom (affiché sous le doigt)
+}
+export type Glissee = CarteGlissee | FicheGlissee; // une carte ou une fiche
+
+type Depot = (c: Glissee, clientX: number, clientY: number) => void; // appelée quand on lâche sur la table (chaque module ignore ce qui n'est pas pour lui)
+const depots: Depot[] = []; // les modules de la table s'inscrivent ici
 
 // La table dit ce qu'elle fait d'une carte lâchée sur elle.
 export function brancherDepot(f: Depot): void {
-  depot = f; // retenu
+  depots.push(f); // retenu
 }
 
 // Messages de la bibliothèque vers la table.
@@ -42,7 +49,7 @@ export function ecouter(grille: (carteId: string, g: GrilleCarte) => void, image
 // Rend un élément (la ligne d'une carte du menu) « glissable » vers la table.
 // Souris : on glisse après 6 px. Doigt : on glisse sur un mouvement plutôt horizontal (le mouvement vertical fait défiler le volet).
 // Rend une fonction « vient-on de glisser ? » pour ignorer le clic qui suit.
-export function armerGlisser(el: HTMLElement, carte: () => CarteGlissee, miniature: () => string | undefined): () => boolean {
+export function armerGlisser(el: HTMLElement, carte: () => Glissee, miniature: () => string | undefined): () => boolean {
   let glisse = false; // un glisser vient d'avoir lieu
   el.style.touchAction = 'pan-y'; // le doigt vertical défile, l'horizontal nous revient
   el.addEventListener('pointerdown', (e) => {
@@ -60,7 +67,7 @@ export function armerGlisser(el: HTMLElement, carte: () => CarteGlissee, miniatu
       if (fant && deposer && !annule) {
         const r = byId('table').getBoundingClientRect(); // la table
         const dedans = ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= r.top && ev.clientY <= r.bottom; // lâché sur la table ?
-        if (dedans && depot) depot(carte(), ev.clientX, ev.clientY); // pose la carte
+        if (dedans) { const c = carte(); for (const d of depots) d(c, ev.clientX, ev.clientY); } // pose la carte ou la fiche
       }
       document.body.classList.remove('glisse-carte'); // curseur normal
       fant = null; // fini
@@ -80,6 +87,7 @@ export function armerGlisser(el: HTMLElement, carte: () => CarteGlissee, miniatu
       fant.className = 'carte-fantome'; // style
       const m = miniature(); // petite image
       if (m) fant.style.backgroundImage = `url(${m})`; // aperçu
+      else { fant.textContent = carte().nom; fant.classList.add('avec-nom'); } // pas d'image : le nom
       document.body.append(fant); // visible
       croix = document.createElement('div'); // croix d'annulation
       croix.className = 'zone-annuler'; // style
@@ -95,7 +103,6 @@ export function armerGlisser(el: HTMLElement, carte: () => CarteGlissee, miniatu
     const lever = (ev: PointerEvent): void => fin(ev, false); // levé sans avoir glissé : c'est un clic
     const annuler = (ev: PointerEvent): void => fin(ev, false); // interrompu (défilement)
     el.addEventListener('pointermove', bouger); el.addEventListener('pointerup', lever); el.addEventListener('pointercancel', annuler); // écoute le début
-    if (e.pointerType === 'mouse') el.setPointerCapture(e.pointerId); // souris : on suit même hors de la ligne
   });
   el.addEventListener('dragstart', (e) => e.preventDefault()); // pas de glisser natif
   return () => glisse; // a-t-on glissé ?

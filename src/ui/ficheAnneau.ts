@@ -14,10 +14,13 @@ const H = 851; // hauteur de la feuille
 export interface OptionsFiche { fiche: FicheAnneau; enregistrer: (f: FicheAnneau) => void }
 
 const NS = 'http://www.w3.org/2000/svg'; // espace de noms SVG
+// Ce que rend creerFeuille : la feuille (à placer dans une boîte ou sur la table), son démarrage et sa fermeture.
+export interface FeuilleAnneau { feuille: HTMLElement; demarrer: () => void; fermer: (garder?: boolean) => void }
+// Options de la feuille : la fiche, son enregistrement, et l'échelle à l'écran (pour garder les bulles lisibles).
+export interface OptionsFeuille { fiche: FicheAnneau; enregistrer: (f: FicheAnneau) => void; echelle: () => number }
 
-// Ouvre la fiche en grand. Rend une promesse résolue à la fermeture.
-export function ouvrirFiche(o: OptionsFiche): Promise<void> {
-  return new Promise((fini) => {
+// Construit la feuille de la fiche (1100 × 851 unités). Elle n'est pas attachée : l'appelant la place, puis appelle demarrer().
+export function creerFeuille(o: OptionsFeuille): FeuilleAnneau {
     const f: FicheAnneau = o.fiche; // la fiche éditée (modifiée sur place puis enregistrée)
     const rafraichir: (() => void)[] = []; // recalculs des valeurs affichées
     let minuteur: number | undefined; // enregistrement différé
@@ -27,19 +30,8 @@ export function ouvrirFiche(o: OptionsFiche): Promise<void> {
       minuteur = window.setTimeout(() => o.enregistrer(f), 300); // programme (300 ms : pas d'écriture à chaque touche)
       for (const r of rafraichir) r(); // recalcule l'affichage
     };
-
-    // — Cadre de la boîte : barre du haut (zoom, fermer) + zone qui défile —
-    const d = el('dialog', 'visionneuse fiche-pdf'); // plein écran
-    const tete = el('div', 'visionneuse-tete');
-    const titreBarre = el('strong', 'fiche-barre-titre', 'Fiche — L’Anneau Unique'); // rappel
-    const moins = el('button', 'btn', '−'); moins.type = 'button'; moins.setAttribute('aria-label', 'Réduire la fiche');
-    const plus = el('button', 'btn', '+'); plus.type = 'button'; plus.setAttribute('aria-label', 'Agrandir la fiche');
-    const ajuster = el('button', 'btn', 'Ajuster'); ajuster.type = 'button';
-    const fermer = el('button', 'btn btn-primary', 'Fermer'); fermer.type = 'button'; fermer.autofocus = true; // le focus évite les champs (pas de clavier à l'ouverture)
-    fermer.addEventListener('click', () => d.close());
-    tete.append(titreBarre, moins, plus, ajuster, fermer);
-    const zoneDefile = el('div', 'fiche-defile'); // zone qui défile (en x et en y)
-    const cadre = el('div', 'fiche-cadre'); // taille réelle de la feuille mise à l'échelle
+    const ac = new AbortController(); // retire les écouteurs du document à la fermeture
+    const ech = (): number => o.echelle(); // échelle actuelle de la feuille à l'écran
     const feuille = el('div', 'fiche-feuille'); // la feuille (1100 × 851), réduite par transform
     feuille.style.width = `${L}px`; feuille.style.height = `${H}px`;
     // Entrée valide la case en cours (on quitte le champ) ; dans une zone multiligne : Ctrl/Cmd + Entrée valide, Entrée va à la ligne.
@@ -48,13 +40,6 @@ export function ouvrirFiche(o: OptionsFiche): Promise<void> {
       if (e.key !== 'Enter') return;
       if (c instanceof HTMLInputElement || (c instanceof HTMLTextAreaElement && (e.ctrlKey || e.metaKey))) { e.preventDefault(); (c as HTMLElement).blur(); }
     });
-    cadre.append(feuille); zoneDefile.append(cadre); d.append(tete, zoneDefile);
-
-    // Échelle de la feuille.
-    let echelle = 1; // échelle courante
-    const regler = (e: number): void => { echelle = Math.min(2.5, Math.max(0.3, e)); feuille.style.transform = `scale(${echelle})`; cadre.style.width = `${L * echelle}px`; cadre.style.height = `${H * echelle}px`; };
-    const ajusterLargeur = (): void => regler(Math.max(0.5, (zoneDefile.clientWidth - 16) / L)); // largeur de l'écran (0,5 au minimum : on fait défiler sur téléphone)
-    moins.addEventListener('click', () => regler(echelle / 1.25)); plus.addEventListener('click', () => regler(echelle * 1.25)); ajuster.addEventListener('click', ajusterLargeur);
 
     // Ajuste la taille de l'écriture pour que tout rentre (une ligne : largeur ; zone : hauteur), avec un minimum lisible.
     const ajusteurs: (() => void)[] = []; // un ajusteur par champ
@@ -78,19 +63,18 @@ export function ouvrirFiche(o: OptionsFiche): Promise<void> {
     };
     const texteImprime = (t: string, x: number, y: number, classe = 'fp-lib', w?: number): HTMLElement => poser(el('span', classe, t), x, y, w); // libellé imprimé
     // Bulles et menus gardent leur taille à l'écran quel que soit le zoom de la feuille (ils annulent l'échelle de la feuille).
-    const contreEchelle = (e: HTMLElement): void => { e.style.transformOrigin = '0 0'; e.style.transform = `scale(${1 / echelle})`; };
+    const contreEchelle = (e: HTMLElement): void => { e.style.transformOrigin = '0 0'; e.style.transform = `scale(${1 / ech()})`; };
     // Rappel de règle sur un libellé : infobulle au survol (PC) et petite bulle au toucher (tactile).
     let bulle: HTMLElement | null = null; // bulle ouverte
     const fermerBulle = (): void => { bulle?.remove(); bulle = null; };
-    document.addEventListener('pointerdown', (e) => { if (bulle && !(e.target instanceof HTMLElement && e.target.classList.contains('fp-aide'))) fermerBulle(); }, true);
-    d.addEventListener('close', fermerBulle);
+    document.addEventListener('pointerdown', (e) => { if (bulle && !(e.target instanceof HTMLElement && e.target.classList.contains('fp-aide'))) fermerBulle(); }, { capture: true, signal: ac.signal });
     const aide = (e: HTMLElement, texte: string): HTMLElement => {
       if (texte === '') return e;
       e.classList.add('fp-aide'); e.title = texte; e.tabIndex = 0; e.setAttribute('role', 'button');
       const montrer = (): void => {
         const ouverte = bulle?.dataset.pour === texte; fermerBulle(); if (ouverte) return; // retoucher ferme
         const larg = 320; // largeur à l'écran, en pixels (indépendante du zoom de la feuille)
-        const x = Math.max(4, Math.min(parseFloat(e.style.left) || 0, L - larg / echelle)); const y = (parseFloat(e.style.top) || 0) + 22; // sous le libellé, dans la feuille
+        const x = Math.max(4, Math.min(parseFloat(e.style.left) || 0, L - larg / ech())); const y = (parseFloat(e.style.top) || 0) + 22; // sous le libellé, dans la feuille
         const b = poser(el('div', 'fp-bulle', texte), x, y, larg); b.dataset.pour = texte; bulle = b; contreEchelle(b);
       };
       e.addEventListener('click', montrer); e.addEventListener('keydown', (k) => { if (k.key === 'Enter' || k.key === ' ') { k.preventDefault(); k.stopPropagation(); montrer(); } });
@@ -156,8 +140,7 @@ export function ouvrirFiche(o: OptionsFiche): Promise<void> {
     // Champ à choix : saisie libre + bouton ▾ qui ouvre la liste (nom + rappel de règle) ; le texte libre reste enregistré tel quel.
     let menuOuvert: HTMLElement | null = null; // menu actuellement ouvert
     const fermerMenu = (): void => { menuOuvert?.remove(); menuOuvert = null; };
-    document.addEventListener('pointerdown', (e) => { if (menuOuvert && e.target instanceof Node && !menuOuvert.contains(e.target) && !(e.target instanceof HTMLElement && e.target.classList.contains('fp-fleche'))) fermerMenu(); }, true); // toucher ailleurs ferme
-    d.addEventListener('close', fermerMenu);
+    document.addEventListener('pointerdown', (e) => { if (menuOuvert && e.target instanceof Node && !menuOuvert.contains(e.target) && !(e.target instanceof HTMLElement && e.target.classList.contains('fp-fleche'))) fermerMenu(); }, { capture: true, signal: ac.signal }); // toucher ailleurs ferme
     const CHEVRON = 'M1.5 3.5 6 8l4.5-4.5'; // petit chevron (tracé SVG 12 × 12)
     // haut : si donné, le champ est une zone de plusieurs lignes (le libellé sert d'alinéa de la première ligne).
     const ligneChoix = (lib: string, x: number, y: number, w: number, type: ChampChoix, lire: () => string, ecrire: (v: string) => void, multiple = false, apres?: (nom: string) => void, haut?: number): void => {
@@ -184,7 +167,7 @@ export function ouvrirFiche(o: OptionsFiche): Promise<void> {
       };
       b.addEventListener('click', () => {
         if (menuOuvert) { fermerMenu(); return; }
-        const m = poser(el('div', 'fp-menu'), Math.min(x, L - 360 / echelle), y + (haut ?? 24) + 3, 350); contreEchelle(m); m.setAttribute('role', 'listbox'); menuOuvert = m; // menu sous le champ, dans la feuille
+        const m = poser(el('div', 'fp-menu'), Math.min(x, L - 360 / ech()), y + (haut ?? 24) + 3, 350); contreEchelle(m); m.setAttribute('role', 'listbox'); menuOuvert = m; // menu sous le champ, dans la feuille
         for (const ch of liste()) {
           const o = el('button', 'fp-option'); o.type = 'button'; o.title = ch.aide; o.setAttribute('role', 'option');
           const actif = (): boolean => elements(lire()).some((e) => normaliser(racine(e)) === normaliser(ch.nom)); o.classList.toggle('actif', actif()); // ✓ si déjà écrit
@@ -347,12 +330,40 @@ export function ouvrirFiche(o: OptionsFiche): Promise<void> {
     // Ornement du bas.
     poser(el('div', 'fp-pied'), 30, 826, 1040, 2);
     for (const r of rafraichir) r(); // premier calcul
-    // Défilement initial : feuille ajustée à la largeur.
+    return {
+      feuille,
+      demarrer: () => { for (const a of ajusteurs) a(); for (const r of rafraichir) r(); }, // tailles ajustées et valeurs calculées (feuille attachée)
+      fermer: (garder = true) => { window.clearTimeout(minuteur); if (garder) o.enregistrer(f); fermerMenu(); fermerBulle(); ac.abort(); }, // enregistre, ferme menus et bulles, retire les écouteurs
+    };
+}
+
+// Ouvre la fiche en grand. Rend une promesse résolue à la fermeture.
+export function ouvrirFiche(o: OptionsFiche): Promise<void> {
+  return new Promise((fini) => {
+    // — Cadre de la boîte : barre du haut (zoom, fermer) + zone qui défile —
+    const d = el('dialog', 'visionneuse fiche-pdf'); // plein écran
+    const tete = el('div', 'visionneuse-tete');
+    const titreBarre = el('strong', 'fiche-barre-titre', 'Fiche — L’Anneau Unique'); // rappel
+    const moins = el('button', 'btn', '−'); moins.type = 'button'; moins.setAttribute('aria-label', 'Réduire la fiche');
+    const plus = el('button', 'btn', '+'); plus.type = 'button'; plus.setAttribute('aria-label', 'Agrandir la fiche');
+    const ajuster = el('button', 'btn', 'Ajuster'); ajuster.type = 'button';
+    const fermer = el('button', 'btn btn-primary', 'Fermer'); fermer.type = 'button'; fermer.autofocus = true; // le focus évite les champs (pas de clavier à l'ouverture)
+    fermer.addEventListener('click', () => d.close());
+    tete.append(titreBarre, moins, plus, ajuster, fermer);
+    const zoneDefile = el('div', 'fiche-defile'); // zone qui défile (en x et en y)
+    const cadre = el('div', 'fiche-cadre'); // taille réelle de la feuille mise à l'échelle
+    let echelle = 1; // échelle courante de la feuille dans la boîte
+    const m = creerFeuille({ fiche: o.fiche, enregistrer: o.enregistrer, echelle: () => echelle }); // la feuille
+    const feuille = m.feuille;
+    cadre.append(feuille); zoneDefile.append(cadre); d.append(tete, zoneDefile);
+
+    const regler = (e: number): void => { echelle = Math.min(2.5, Math.max(0.3, e)); feuille.style.transform = `scale(${echelle})`; cadre.style.width = `${L * echelle}px`; cadre.style.height = `${H * echelle}px`; };
+    const ajusterLargeur = (): void => regler(Math.max(0.5, (zoneDefile.clientWidth - 16) / L)); // largeur de l'écran (0,5 au minimum : on fait défiler sur téléphone)
+    moins.addEventListener('click', () => regler(echelle / 1.25)); plus.addEventListener('click', () => regler(echelle * 1.25)); ajuster.addEventListener('click', ajusterLargeur);
     document.body.append(d);
-    d.addEventListener('close', () => { window.clearTimeout(minuteur); o.enregistrer(f); d.remove(); fini(); });
+    d.addEventListener('close', () => { m.fermer(); d.remove(); fini(); });
     d.showModal();
     ajusterLargeur();
-    for (const a of ajusteurs) a(); // tailles de départ ajustées au contenu
-    for (const r of rafraichir) r(); // valeurs calculées et rappels (⚠) à jour dès l’ouverture
+    m.demarrer(); // tailles de départ ajustées au contenu et valeurs calculées
   });
 }
