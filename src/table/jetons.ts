@@ -14,6 +14,7 @@ export interface ObjetJeton {
   x: number; // position horizontale (canevas)
   y: number; // position verticale (canevas)
   w: number; // diamètre
+  angle: number | null; // direction « regardée » en degrés (0 = haut de la table, sens horaire) ; null = pas de flèche
   z: number; // ordre d'empilement (grand = devant)
 }
 
@@ -61,7 +62,17 @@ export function poserJeton(
 ): ObjetJeton[] {
   if (jetons.length >= OBJETS_MAX) return [...jetons]; // plafond
   const d = borne(w, JETON_W_MIN, JETON_W_MAX); // diamètre
-  return [...jetons, { id, type: 'jeton', persoId, x: borne(centre.x - d / 2, -COORD_MAX, COORD_MAX), y: borne(centre.y - d / 2, -COORD_MAX, COORD_MAX), w: d, z: zMax + 1 }]; // ajouté
+  return [...jetons, { id, type: 'jeton', persoId, x: borne(centre.x - d / 2, -COORD_MAX, COORD_MAX), y: borne(centre.y - d / 2, -COORD_MAX, COORD_MAX), w: d, angle: null, z: zMax + 1 }]; // ajouté
+}
+
+// Angle (degrés, 0 = haut, sens horaire, 0 à 360) de la direction (dx, dy) à l'écran.
+export function angleVers(dx: number, dy: number): number {
+  return ((Math.atan2(dx, -dy) * 180) / Math.PI + 360) % 360; // 0 = vers le haut
+}
+
+// Règle l'orientation d'un jeton (null = sans flèche).
+export function orienterJeton(o: ObjetJeton, angle: number | null): ObjetJeton {
+  return { ...o, angle: angle === null || !Number.isFinite(angle) ? null : ((angle % 360) + 360) % 360 }; // 0 à 360
 }
 
 // Déplace un jeton de (dx, dy) unités du canevas.
@@ -110,7 +121,7 @@ export function nettoyerJetons(brut: unknown): ObjetJeton[] {
     res.push({
       id: o.id, type: 'jeton', persoId: o.persoId,
       x: borne(fini(o.x, 0), -COORD_MAX, COORD_MAX), y: borne(fini(o.y, 0), -COORD_MAX, COORD_MAX),
-      w: borne(fini(o.w, 64), JETON_W_MIN, JETON_W_MAX), z: borne(fini(o.z, 0), -1_000_000, 1_000_000),
+      w: borne(fini(o.w, 64), JETON_W_MIN, JETON_W_MAX), angle: typeof o.angle === 'number' && Number.isFinite(o.angle) ? ((o.angle % 360) + 360) % 360 : null, z: borne(fini(o.z, 0), -1_000_000, 1_000_000),
     }); // jeton propre
   }
   return res; // liste propre
