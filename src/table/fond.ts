@@ -9,6 +9,7 @@ export interface Fond {
 // Les fonds proposés (le premier est celui de départ).
 export const FONDS: readonly Fond[] = [
   { id: 'aucun', nom: 'Sans texture (grille)', fichier: '' },
+  { id: 'bureau', nom: 'Bureau en bois sombre (parchemin)', fichier: 'bureau.jpg' },
   { id: 'bois', nom: 'Bois clair', fichier: 'bois.jpg' },
   { id: 'marbre', nom: 'Marbre blanc', fichier: 'marbre.jpg' },
   { id: 'vert', nom: 'Tapis vert', fichier: 'tapis-vert.jpg' },
