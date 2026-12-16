@@ -1,0 +1,92 @@
+// Pont entre le menu Cartes (volet) et la table : glisser une carte vers la table, et prévenir la table quand une carte change.
+// Pas de logique de jeu ici : seulement le geste de glisser (doigt ou souris) et de petits messages.
+import { byId } from './dom'; // recherche d'élément
+import type { GrilleCarte } from '../table/grilleCarte'; // grille d'hexagones
+
+// Ce qu'on emporte en glissant une carte.
+export interface CarteGlissee {
+  carteId: string; // la carte du menu
+  imageId: string; // son image
+  nom: string; // son nom
+  w: number; // largeur de l'image (pixels)
+  h: number; // hauteur de l'image (pixels)
+  grille?: GrilleCarte; // sa grille d'hexagones, si elle est réglée
+}
+
+type Depot = (carte: CarteGlissee, clientX: number, clientY: number) => void; // appelée quand on lâche sur la table
+let depot: Depot | null = null; // la table s'inscrit ici
+
+// La table dit ce qu'elle fait d'une carte lâchée sur elle.
+export function brancherDepot(f: Depot): void {
+  depot = f; // retenu
+}
+
+// Messages de la bibliothèque vers la table.
+const messages = new EventTarget(); // petit canal interne
+
+// La grille d'une carte a changé (réglée dans la vue en grand).
+export function signalerGrille(carteId: string, grille: GrilleCarte): void {
+  messages.dispatchEvent(new CustomEvent('grille', { detail: { carteId, grille } })); // prévient
+}
+// Des images ont été effacées de la banque (carte ou dossier supprimé).
+export function signalerImagesEffacees(images: string[]): void {
+  messages.dispatchEvent(new CustomEvent('images', { detail: { images } })); // prévient
+}
+// La table écoute ces deux messages.
+export function ecouter(grille: (carteId: string, g: GrilleCarte) => void, images: (ids: string[]) => void): void {
+  messages.addEventListener('grille', (e) => { const d = (e as CustomEvent<{ carteId: string; grille: GrilleCarte }>).detail; grille(d.carteId, d.grille); }); // grille
+  messages.addEventListener('images', (e) => images((e as CustomEvent<{ images: string[] }>).detail.images)); // images
+}
+
+// Rend un élément (la ligne d'une carte du menu) « glissable » vers la table.
+// Souris : on glisse après 6 px. Doigt : on glisse sur un mouvement plutôt horizontal (le mouvement vertical fait défiler le volet).
+// Rend une fonction « vient-on de glisser ? » pour ignorer le clic qui suit.
+export function armerGlisser(el: HTMLElement, carte: () => CarteGlissee, miniature: () => string | undefined): () => boolean {
+  let glisse = false; // un glisser vient d'avoir lieu
+  el.style.touchAction = 'pan-y'; // le doigt vertical défile, l'horizontal nous revient
+  el.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return; // clic principal seulement
+    glisse = false; // nouveau geste
+    const x0 = e.clientX; const y0 = e.clientY; // départ
+    let fant: HTMLElement | null = null; // l'image qui suit le doigt
+    const fin = (ev: PointerEvent, deposer: boolean): void => {
+      el.removeEventListener('pointermove', bouger); el.removeEventListener('pointerup', lever); el.removeEventListener('pointercancel', annuler); // plus d'écoute
+      if (fant) { fant.removeEventListener('pointermove', bougerFantome); fant.removeEventListener('pointerup', leverFantome); fant.removeEventListener('pointercancel', annulerFantome); fant.remove(); } // retire le fantôme
+      if (fant && deposer) {
+        const r = byId('table').getBoundingClientRect(); // la table
+        const dedans = ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= r.top && ev.clientY <= r.bottom; // lâché sur la table ?
+        if (dedans && depot) depot(carte(), ev.clientX, ev.clientY); // pose la carte
+      }
+      document.body.classList.remove('glisse-carte'); // curseur normal
+      fant = null; // fini
+    };
+    const placer = (ev: PointerEvent): void => { if (fant) { fant.style.left = `${ev.clientX}px`; fant.style.top = `${ev.clientY}px`; } }; // suit le doigt
+    const bougerFantome = (ev: PointerEvent): void => placer(ev); // le fantôme reçoit les mouvements une fois le glisser lancé
+    const leverFantome = (ev: PointerEvent): void => fin(ev, true); // lâché
+    const annulerFantome = (ev: PointerEvent): void => fin(ev, false); // interrompu
+    const bouger = (ev: PointerEvent): void => {
+      if (ev.pointerId !== e.pointerId || fant) return; // autre doigt ou déjà lancé
+      const dx = ev.clientX - x0; const dy = ev.clientY - y0; // déplacement
+      const tactile = ev.pointerType === 'touch' || ev.pointerType === 'pen'; // doigt ou stylet
+      const lance = tactile ? Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.2 : Math.hypot(dx, dy) > 6; // seuil
+      if (!lance) return; // pas encore
+      glisse = true; // on glisse
+      fant = document.createElement('div'); // fantôme
+      fant.className = 'carte-fantome'; // style
+      const m = miniature(); // petite image
+      if (m) fant.style.backgroundImage = `url(${m})`; // aperçu
+      document.body.append(fant); // visible
+      document.body.classList.add('glisse-carte'); // curseur
+      fant.setPointerCapture(e.pointerId); // le fantôme reçoit la suite du geste (même si la ligne disparaît)
+      fant.addEventListener('pointermove', bougerFantome); fant.addEventListener('pointerup', leverFantome); fant.addEventListener('pointercancel', annulerFantome); // écoute
+      placer(ev); // première position
+      if (window.matchMedia('(max-width: 699px)').matches) byId('btn-volet-fermer').click(); // téléphone : le volet cache la table, on le ferme
+    };
+    const lever = (ev: PointerEvent): void => fin(ev, false); // levé sans avoir glissé : c'est un clic
+    const annuler = (ev: PointerEvent): void => fin(ev, false); // interrompu (défilement)
+    el.addEventListener('pointermove', bouger); el.addEventListener('pointerup', lever); el.addEventListener('pointercancel', annuler); // écoute le début
+    if (e.pointerType === 'mouse') el.setPointerCapture(e.pointerId); // souris : on suit même hors de la ligne
+  });
+  el.addEventListener('dragstart', (e) => e.preventDefault()); // pas de glisser natif
+  return () => glisse; // a-t-on glissé ?
+}

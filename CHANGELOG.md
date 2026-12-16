@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.67.0 — 2026-12-16
+- Cartes posées sur la table : glisser depuis le menu, déplacer, redimensionner, rogner
+
 ## 0.66.1 — 2026-12-16
 - Grille : réglage fin (champs, − / +, curseur log), hexagones bien plus petits, calage à la main (glisser / pincer), mise en page du panneau corrigée
 
