@@ -1,7 +1,7 @@
 // Jetons de personnages : la bande discrète de médaillons (un par fiche posée sur la table) et les jetons ronds posés sur la table.
 // Glisser un médaillon vers la table pose un jeton. Un jeton est verrouillé par défaut ; appui long ou clic droit : menu radial.
 import { bibliotheque, ficheDe, surChangement } from '../state/pjAnneau'; // bibliothèque partagée
-import { abrege, deplacerJeton, garderJetons, ordreJeton, pincerJeton, poserJeton, redimensionnerJeton, retirerJeton, teinte, type ObjetJeton } from '../table/jetons'; // données des jetons
+import { largeurJeton, abrege, deplacerJeton, garderJetons, ordreJeton, pincerJeton, poserJeton, redimensionnerJeton, retirerJeton, teinte, type ObjetJeton } from '../table/jetons'; // données des jetons
 import type { EtatTable } from '../table/etat'; // état de la table
 import { versCanevas } from '../table/vue'; // géométrie de la vue
 import { armerGlisser, brancherDepot, type Glissee } from '../ui/pontCartes'; // glisser depuis un médaillon
@@ -43,7 +43,7 @@ export function initJetons(f: FournituresJetons): JetonsTable {
   // Peint un rond (jeton ou médaillon) : teinte du personnage et nom abrégé.
   const peindre = (el: HTMLElement, persoId: string): void => {
     el.style.setProperty('--jeton-teinte', String(teinte(persoId))); // couleur propre au personnage
-    el.textContent = abrege(nomDe(persoId)); // texte sûr
+    const t = document.createElement('span'); t.className = 'jeton-texte'; t.textContent = abrege(nomDe(persoId)); el.replaceChildren(t); // texte sûr, gravé
     el.title = nomDe(persoId); // nom entier au survol
   };
 
@@ -150,7 +150,7 @@ export function initJetons(f: FournituresJetons): JetonsTable {
     const r = table.getBoundingClientRect(); const v = etat.vue;
     const centre = versCanevas(v, clientX - r.left, clientY - r.top);
     const avant = etat.jetons.length;
-    etat.jetons = poserJeton(etat.jetons, crypto.randomUUID(), c.jeton.persoId, centre, r.width / v.zoom, f.zExtremes().max);
+    etat.jetons = poserJeton(etat.jetons, crypto.randomUUID(), c.jeton.persoId, centre, largeurJeton(etat.objets, centre, r.width / v.zoom), f.zExtremes().max);
     if (etat.jetons.length === avant) { showToast('Trop de jetons sur la table.', 'error'); return; }
     modifie();
   });

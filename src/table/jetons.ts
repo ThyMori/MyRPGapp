@@ -1,7 +1,7 @@
 // Jetons de personnages posés sur la table (ronds, déplaçables, redimensionnables). Pur, sans DOM, sérialisable.
 // Un jeton ne copie rien : il désigne un personnage (persoId). Plusieurs jetons peuvent désigner le même.
 import { COORD_MAX } from './vue'; // limite des coordonnées du canevas
-import { OBJETS_MAX } from './objets'; // plafond d'objets
+import { OBJETS_MAX, type ObjetCarte } from './objets'; // plafond d'objets, carte posée
 
 export const JETON_W_MIN = 24; // diamètre minimal (unités du canevas)
 export const JETON_W_MAX = 4000; // diamètre maximal
@@ -35,19 +35,33 @@ export function abrege(nom: string): string {
   return mots.slice(0, 3).map((m) => [...m][0].toUpperCase()).join(''); // initiales
 }
 
-// Diamètre de départ : environ 8 % de ce que l'écran montre (largeurVue en unités du canevas).
+// Diamètre de départ sans carte : environ 1/30 de ce que l'écran montre (largeurVue en unités du canevas), plus petit que le médaillon.
 export function largeurJetonDepart(largeurVue: number): number {
   const vue = Number.isFinite(largeurVue) && largeurVue > 0 ? largeurVue : 1000; // vue sûre
-  return borne(0.08 * vue, JETON_W_MIN, JETON_W_MAX); // taille raisonnable
+  return borne(vue / 30, JETON_W_MIN, JETON_W_MAX); // taille raisonnable
 }
 
-// Pose un jeton centré sur le point donné (canevas), devant les autres (zMax : plus haut z de la table).
+// Diamètre à la pose : si le point tombe sur une carte dont la grille d'hexagones est active (la plus en avant), le jeton tient dans un hexagone (80 % de leur écart) ; sinon taille de départ.
+export function largeurJeton(cartes: readonly ObjetCarte[], point: { x: number; y: number }, largeurVue: number): number {
+  let choix: ObjetCarte | null = null; // carte à grille la plus en avant sous le point
+  for (const c of cartes) {
+    if (!c.grille?.actif) continue; // pas de grille
+    const h = (c.w * (c.rogne.h * c.ih)) / (c.rogne.w * c.iw); // hauteur affichée
+    if (point.x < c.x || point.x > c.x + c.w || point.y < c.y || point.y > c.y + h) continue; // hors de la carte
+    if (!choix || c.z >= choix.z) choix = c; // la plus devant
+  }
+  if (!choix?.grille) return largeurJetonDepart(largeurVue); // pas de grille ici
+  const largeurImage = choix.w / choix.rogne.w; // largeur de l'image entière sur le canevas
+  return borne(0.8 * choix.grille.taille * largeurImage, JETON_W_MIN, JETON_W_MAX); // un jeton par hexagone
+}
+
+// Pose un jeton de diamètre `w` centré sur le point donné (canevas), devant les autres (zMax : plus haut z de la table).
 export function poserJeton(
-  jetons: readonly ObjetJeton[], id: string, persoId: string, centre: { x: number; y: number }, largeurVue: number, zMax: number,
+  jetons: readonly ObjetJeton[], id: string, persoId: string, centre: { x: number; y: number }, w: number, zMax: number,
 ): ObjetJeton[] {
   if (jetons.length >= OBJETS_MAX) return [...jetons]; // plafond
-  const w = largeurJetonDepart(largeurVue); // diamètre
-  return [...jetons, { id, type: 'jeton', persoId, x: borne(centre.x - w / 2, -COORD_MAX, COORD_MAX), y: borne(centre.y - w / 2, -COORD_MAX, COORD_MAX), w, z: zMax + 1 }]; // ajouté
+  const d = borne(w, JETON_W_MIN, JETON_W_MAX); // diamètre
+  return [...jetons, { id, type: 'jeton', persoId, x: borne(centre.x - d / 2, -COORD_MAX, COORD_MAX), y: borne(centre.y - d / 2, -COORD_MAX, COORD_MAX), w: d, z: zMax + 1 }]; // ajouté
 }
 
 // Déplace un jeton de (dx, dy) unités du canevas.
