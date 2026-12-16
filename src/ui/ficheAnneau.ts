@@ -77,6 +77,8 @@ export function ouvrirFiche(o: OptionsFiche): Promise<void> {
       e.style.position = 'absolute'; e.style.left = `${x}px`; e.style.top = `${y}px`; if (w !== undefined) e.style.width = `${w}px`; if (h !== undefined) e.style.height = `${h}px`; feuille.append(e); return e;
     };
     const texteImprime = (t: string, x: number, y: number, classe = 'fp-lib', w?: number): HTMLElement => poser(el('span', classe, t), x, y, w); // libellé imprimé
+    // Bulles et menus gardent leur taille à l'écran quel que soit le zoom de la feuille (ils annulent l'échelle de la feuille).
+    const contreEchelle = (e: HTMLElement): void => { e.style.transformOrigin = '0 0'; e.style.transform = `scale(${1 / echelle})`; };
     // Rappel de règle sur un libellé : infobulle au survol (PC) et petite bulle au toucher (tactile).
     let bulle: HTMLElement | null = null; // bulle ouverte
     const fermerBulle = (): void => { bulle?.remove(); bulle = null; };
@@ -87,8 +89,9 @@ export function ouvrirFiche(o: OptionsFiche): Promise<void> {
       e.classList.add('fp-aide'); e.title = texte; e.tabIndex = 0; e.setAttribute('role', 'button');
       const montrer = (): void => {
         const ouverte = bulle?.dataset.pour === texte; fermerBulle(); if (ouverte) return; // retoucher ferme
-        const x = Math.max(4, Math.min(parseFloat(e.style.left) || 0, L - 264)); const y = (parseFloat(e.style.top) || 0) + 22; // sous le libellé, dans la feuille
-        const b = poser(el('div', 'fp-bulle', texte), x, y, 260); b.dataset.pour = texte; bulle = b;
+        const larg = 320; // largeur à l'écran, en pixels (indépendante du zoom de la feuille)
+        const x = Math.max(4, Math.min(parseFloat(e.style.left) || 0, L - larg / echelle)); const y = (parseFloat(e.style.top) || 0) + 22; // sous le libellé, dans la feuille
+        const b = poser(el('div', 'fp-bulle', texte), x, y, larg); b.dataset.pour = texte; bulle = b; contreEchelle(b);
       };
       e.addEventListener('click', montrer); e.addEventListener('keydown', (k) => { if (k.key === 'Enter' || k.key === ' ') { k.preventDefault(); k.stopPropagation(); montrer(); } });
       return e;
@@ -180,7 +183,7 @@ export function ouvrirFiche(o: OptionsFiche): Promise<void> {
       };
       b.addEventListener('click', () => {
         if (menuOuvert) { fermerMenu(); return; }
-        const m = poser(el('div', 'fp-menu'), Math.min(x, L - 330), y + (haut ?? 24) + 3, 320); m.setAttribute('role', 'listbox'); menuOuvert = m; // menu sous le champ, dans la feuille
+        const m = poser(el('div', 'fp-menu'), Math.min(x, L - 360 / echelle), y + (haut ?? 24) + 3, 350); contreEchelle(m); m.setAttribute('role', 'listbox'); menuOuvert = m; // menu sous le champ, dans la feuille
         for (const ch of liste()) {
           const o = el('button', 'fp-option'); o.type = 'button'; o.title = ch.aide; o.setAttribute('role', 'option');
           const actif = (): boolean => elements(lire()).some((e) => normaliser(racine(e)) === normaliser(ch.nom)); o.classList.toggle('actif', actif()); // ✓ si déjà écrit

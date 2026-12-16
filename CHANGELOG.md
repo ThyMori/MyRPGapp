@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.74.1 — 2026-12-16
+- Fiche : infobulles et menus lisibles (16 px à l'écran, indépendants du zoom de la feuille)
+
 ## 0.74.0 — 2026-12-16
 - Fiche : libellés plus petits, rappels Épuisé/Mélancolique en petit texte imprimé
 
