@@ -2,6 +2,7 @@
 import '@fontsource/cormorant-garamond/latin-600.css'; // titres (police libre, hébergée dans l'app)
 import '@fontsource/source-sans-3/latin-400.css'; // texte courant
 import '@fontsource/source-sans-3/latin-600.css'; // texte en gras
+import '@fontsource/caveat/latin-500.css'; // écriture manuscrite des fiches (police libre OFL)
 import './styles/tokens.css'; // couleurs et tailles
 import './styles/base.css'; // base
 import './styles/table.css'; // table et volet

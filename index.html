@@ -72,18 +72,25 @@
                 <span>Couleur de la table unie</span>
                 <input type="color" id="couleur" />
               </label>
-              <button class="btn" type="button" id="btn-recentrer">Recentrer la vue</button>
+              <button class="icon-btn" type="button" id="btn-recentrer" title="Recentrer la vue" aria-label="Recentrer la vue">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M12 3v4M12 17v4M3 12h4M17 12h4" /></svg>
+              </button>
             </div>
           </details>
           <!-- Section « Cartes » : dossiers, images et PDF -->
           <details class="section">
             <summary>Cartes</summary>
             <div class="section-corps">
-              <div class="cartes-barre">
-                <button class="btn" type="button" id="btn-cartes-importer">Importer…</button>
-                <button class="btn" type="button" id="btn-cartes-dossier">Nouveau dossier</button>
+              <!-- Une seule ligne compacte : lieu, retour à la racine, puis deux icônes (importer, nouveau dossier) -->
+              <div class="cartes-tete">
+                <p class="section-titre cartes-lieu-ligne"><span id="cartes-lieu"></span> <button class="lien" type="button" id="btn-cartes-racine" title="Revenir à la racine">(racine)</button></p>
+                <button class="icon-btn" type="button" id="btn-cartes-importer" title="Importer une image ou un PDF" aria-label="Importer une image ou un PDF">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M7.5 8.5L12 4l4.5 4.5M5 15v4h14v-4" /></svg>
+                </button>
+                <button class="icon-btn" type="button" id="btn-cartes-dossier" title="Nouveau dossier" aria-label="Nouveau dossier">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a1 1 0 011-1h5l2 2h8a1 1 0 011 1v9a1 1 0 01-1 1H4a1 1 0 01-1-1zM12 11v5M9.5 13.5h5" /></svg>
+                </button>
               </div>
-              <p class="section-titre"><span id="cartes-lieu"></span> <button class="lien" type="button" id="btn-cartes-racine">(racine)</button></p>
               <div class="cartes-arbre" id="cartes-arbre"></div>
               <input type="file" id="cartes-fichier" accept="image/*,application/pdf,.pdf" multiple hidden />
             </div>
@@ -95,7 +102,12 @@
               <details class="sous-section">
                 <summary>L'Anneau Unique</summary>
                 <div class="section-corps">
-                  <button class="btn btn-primary" type="button" id="btn-pj-anneau-nouveau">Nouveau personnage</button>
+                  <div class="cartes-tete">
+                    <p class="section-titre cartes-lieu-ligne">Personnages</p>
+                    <button class="icon-btn" type="button" id="btn-pj-anneau-nouveau" title="Nouveau personnage" aria-label="Nouveau personnage">
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+                    </button>
+                  </div>
                   <div class="cartes-arbre" id="pj-anneau-liste"></div>
                 </div>
               </details>

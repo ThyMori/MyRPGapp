@@ -8,7 +8,7 @@ export interface Vue {
 }
 
 export const ZOOM_MIN = 0.1; // on voit dix fois plus large que nature
-export const ZOOM_MAX = 4; // on agrandit quatre fois
+export const ZOOM_MAX = 40; // on agrandit quarante fois (cartes détaillées)
 export const COORD_MAX = 1_000_000; // limite des coordonnées du canevas (infini « pratique »)
 
 // La vue de départ : origine en haut à gauche, taille réelle.
