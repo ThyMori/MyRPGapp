@@ -65,3 +65,16 @@ describe('cartes', () => {
     expect(nettoyerBibliotheque('n importe quoi')).toEqual(bibliothequeVide()); // illisible
   });
 });
+
+describe('grille d\'une carte', () => {
+  it('se règle et survit au nettoyage', async () => {
+    const { reglerGrilleCarte } = await import('./cartes'); // fonction testée
+    const { grilleDefaut } = await import('./grilleCarte'); // réglage
+    let b = ajouterCarte(bibliothequeVide(), carte('a', null)); // une carte
+    b = reglerGrilleCarte(b, 'a', { ...grilleDefaut(), actif: true, echelle: 6 }); // grille réglée
+    const relue = nettoyerBibliotheque(JSON.parse(JSON.stringify(b))); // aller-retour
+    expect(relue.cartes[0].grille?.actif).toBe(true); // gardée
+    expect(relue.cartes[0].grille?.echelle).toBe(6); // gardée
+    expect(nettoyerBibliotheque({ cartes: [{ ...carte('b', null), grille: 'abîmée' }] }).cartes[0].grille).toEqual(grilleDefaut()); // abîmée : neutre
+  });
+});
