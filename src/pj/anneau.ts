@@ -9,6 +9,7 @@ export interface Competence { rang: number; favorite: boolean } // rang 0 à 6
 
 export interface FicheAnneau {
   id: string; nom: string; // identité
+  dossier?: string | null; // dossier du menu PJ qui la contient (absent ou null = racine)
   culture: string; avantage: string; vocation: string; // en-tête gauche
   age: string; niveauVie: string; tresor: number; garant: string; voieOmbre: string; // en-tête milieu
   particularites: string; defauts: string; // en-tête droite
@@ -48,7 +49,7 @@ export function ficheVierge(id: string, nom: string, maintenant: number): FicheA
   const combat: Record<string, number> = {}; // combat à zéro
   for (const c of COMBAT) combat[c.id] = 0;
   return {
-    id, nom, culture: '', avantage: '', vocation: '', age: '', niveauVie: '', tresor: 0, garant: '', voieOmbre: '', particularites: '', defauts: '',
+    id, nom, dossier: null, culture: '', avantage: '', vocation: '', age: '', niveauVie: '', tresor: 0, garant: '', voieOmbre: '', particularites: '', defauts: '',
     attributs: { corps: 0, coeur: 0, esprit: 0 }, srAjust: { corps: 0, coeur: 0, esprit: 0 }, enduranceMax: 0, espoirMax: 0, parade: 0,
     competences, combat, recompenses: '', vertus: '', vaillance: 1, sagesse: 1, pointsAventure: 0, pointsProgression: 0, pointsCommunaute: 0,
     enduranceActuelle: 0, espoirActuel: 0, ombre: 0, fatigue: 0, sequelles: '', epuise: false, melancolique: false, blesse: false, blessure: '',
@@ -65,6 +66,7 @@ export function nettoyerFiche(brut: unknown): FicheAnneau | null {
   if (id === '') return null; // sans identifiant : refusée
   const f = ficheVierge(id, txt(o.nom, NOM_MAX, 'Sans nom').trim() || 'Sans nom', ent(o.cree, 0, 8.64e15, 0)); // base saine
   f.modifie = ent(o.modifie, 0, 8.64e15, f.cree); // dernière modification
+  f.dossier = typeof o.dossier === 'string' && o.dossier !== '' ? o.dossier : null; // dossier (vérifié à la lecture de la liste)
   for (const k of ['culture', 'avantage', 'vocation', 'age', 'niveauVie', 'garant', 'voieOmbre'] as const) f[k] = txt(o[k], 80); // textes courts
   for (const k of ['particularites', 'defauts', 'recompenses', 'vertus', 'sequelles', 'blessure', 'equipement'] as const) f[k] = txt(o[k], 2000);
   f.notes = txt(o.notes, 4000); f.chargeManuelle = txt(o.chargeManuelle, 6); // notes et charge à la main
@@ -96,29 +98,44 @@ export function nettoyerFiche(brut: unknown): FicheAnneau | null {
   return f; // fiche propre
 }
 
-export interface BibliothequePj { fiches: FicheAnneau[] } // les fiches rangées dans le menu PJ
+export interface DossierPj { id: string; nom: string; parent: string | null } // un dossier du menu PJ
+export interface BibliothequePj { fiches: FicheAnneau[]; dossiers: DossierPj[] } // les fiches et dossiers du menu PJ
 
-// Nettoie la liste lue du stockage.
+// Nettoie la liste lue du stockage (jamais de dossier orphelin ni de cycle ; une fiche au dossier inconnu va à la racine).
 export function nettoyerPj(brut: unknown): BibliothequePj {
-  const liste = typeof brut === 'object' && brut !== null && Array.isArray((brut as { fiches?: unknown }).fiches) ? (brut as { fiches: unknown[] }).fiches : []; // liste brute
+  const o = (typeof brut === 'object' && brut !== null ? brut : {}) as { fiches?: unknown; dossiers?: unknown }; // lecture libre
+  const liste = Array.isArray(o.fiches) ? o.fiches : []; // liste brute
   const vus = new Set<string>(); // identifiants déjà pris
   const fiches: FicheAnneau[] = []; // résultat
   for (const x of liste.slice(0, MAX_FICHES)) {
     const f = nettoyerFiche(x); // une fiche
     if (f && !vus.has(f.id)) { vus.add(f.id); fiches.push(f); } // gardée une fois
   }
-  return { fiches };
+  const dossiers: DossierPj[] = []; // dossiers propres
+  const ids = new Set<string>(); // identifiants pris
+  for (const x of (Array.isArray(o.dossiers) ? o.dossiers : []).slice(0, 500)) {
+    const d = (typeof x === 'object' && x !== null ? x : {}) as Record<string, unknown>; // un dossier brut
+    if (typeof d.id !== 'string' || d.id === '' || ids.has(d.id)) continue; // identifiant invalide ou doublon
+    ids.add(d.id); dossiers.push({ id: d.id, nom: txt(d.nom, NOM_MAX, 'Dossier').trim() || 'Dossier', parent: typeof d.parent === 'string' ? d.parent : null }); // dossier
+  }
+  for (const d of dossiers) if (d.parent !== null && (!ids.has(d.parent) || d.parent === d.id)) d.parent = null; // parent inconnu : racine
+  for (const d of dossiers) { // coupe les cycles
+    const parcours = new Set<string>([d.id]); let p = d.parent;
+    while (p !== null) { if (parcours.has(p)) { d.parent = null; break; } parcours.add(p); p = dossiers.find((e) => e.id === p)?.parent ?? null; }
+  }
+  for (const f of fiches) if (f.dossier && !ids.has(f.dossier)) f.dossier = null; // dossier inconnu : racine
+  return { fiches, dossiers };
 }
 
 // Ajoute une fiche en tête de liste.
-export const ajouterFiche = (b: BibliothequePj, f: FicheAnneau): BibliothequePj => ({ fiches: [f, ...b.fiches.filter((x) => x.id !== f.id)].slice(0, MAX_FICHES) });
-// Remplace une fiche (même identifiant).
-export const remplacerFiche = (b: BibliothequePj, f: FicheAnneau): BibliothequePj => ({ fiches: b.fiches.map((x) => (x.id === f.id ? f : x)) });
+export const ajouterFiche = (b: BibliothequePj, f: FicheAnneau): BibliothequePj => ({ ...b, fiches: [f, ...b.fiches.filter((x) => x.id !== f.id)].slice(0, MAX_FICHES) });
+// Remplace une fiche (même identifiant) ; son dossier est celui de la liste (une copie périmée ne le défait pas).
+export const remplacerFiche = (b: BibliothequePj, f: FicheAnneau): BibliothequePj => ({ ...b, fiches: b.fiches.map((x) => (x.id === f.id ? { ...f, dossier: x.dossier ?? null } : x)) });
 // Renomme une fiche.
-export const renommerFiche = (b: BibliothequePj, id: string, nom: string, maintenant: number): BibliothequePj => ({ fiches: b.fiches.map((x) => (x.id === id ? { ...x, nom: nom.trim().slice(0, NOM_MAX) || x.nom, modifie: maintenant } : x)) });
+export const renommerFiche = (b: BibliothequePj, id: string, nom: string, maintenant: number): BibliothequePj => ({ ...b, fiches: b.fiches.map((x) => (x.id === id ? { ...x, nom: nom.trim().slice(0, NOM_MAX) || x.nom, modifie: maintenant } : x)) });
 // Supprime une fiche.
-export const supprimerFiche = (b: BibliothequePj, id: string): BibliothequePj => ({ fiches: b.fiches.filter((x) => x.id !== id) });
-// Duplique une fiche (nouvel identifiant, nom « (copie) », juste après l'original).
+export const supprimerFiche = (b: BibliothequePj, id: string): BibliothequePj => ({ ...b, fiches: b.fiches.filter((x) => x.id !== id) });
+// Duplique une fiche (nouvel identifiant, nom « (copie) », juste après l'original, même dossier).
 export function dupliquerFiche(b: BibliothequePj, id: string, nouvelId: string, maintenant: number): BibliothequePj {
   const i = b.fiches.findIndex((x) => x.id === id); // position
   const src = b.fiches[i]; // l'original
@@ -127,7 +144,7 @@ export function dupliquerFiche(b: BibliothequePj, id: string, nouvelId: string, 
   if (!copie) return b; // ne devrait pas arriver
   const fiches = [...b.fiches]; // nouvelle liste
   fiches.splice(i + 1, 0, copie); // juste après
-  return { fiches: fiches.slice(0, MAX_FICHES) };
+  return { ...b, fiches: fiches.slice(0, MAX_FICHES) };
 }
 
 // SR d'un attribut = 20 − valeur (+ ajustement de l'Habileté).

@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.79.0 — 2026-12-16
+- Ranger par glisser-déposer dans les dossiers (cartes et PJ, dossiers PJ créés) ; jetons plus petits (1/50 d'écran, 60 % d'un hexagone, taille du dernier jeton)
+
 ## 0.78.0 — 2026-12-16
 - Jetons : plus jolis (vrai jeton de jeu de société) et beaucoup plus petits (un hexagone de la carte)
 

@@ -35,8 +35,9 @@ describe('jetons de personnages', () => {
   });
   it('adapte la taille à un hexagone de la carte, sinon petite', () => {
     const carte = { id: 'c', type: 'carte', carteId: 'k', imageId: 'i', nom: 'n', iw: 1000, ih: 500, x: 0, y: 0, w: 2000, z: 1, rogne: { x: 0, y: 0, w: 1, h: 1 }, grille: { ...grilleDefaut(), actif: true, taille: 0.05 } } as ObjetCarte; // carte à grille
-    expect(largeurJeton([carte], { x: 100, y: 100 }, 1300)).toBeCloseTo(0.8 * 0.05 * 2000); // un hexagone
+    expect(largeurJeton([carte], { x: 100, y: 100 }, 1300)).toBeCloseTo(0.6 * 0.05 * 2000); // un hexagone
     expect(largeurJeton([carte], { x: 5000, y: 100 }, 1300)).toBeCloseTo(largeurJetonDepart(1300)); // hors carte
-    expect(largeurJetonDepart(1300)).toBeLessThan(50); // plus petit que le médaillon
+    expect(largeurJeton([], { x: 0, y: 0 }, 1300, 17)).toBe(17); // sans grille : comme le dernier jeton
+    expect(largeurJetonDepart(1300)).toBeLessThan(30); // plus petit que le médaillon
   });
 });

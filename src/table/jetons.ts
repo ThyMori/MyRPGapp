@@ -3,7 +3,7 @@
 import { COORD_MAX } from './vue'; // limite des coordonnées du canevas
 import { OBJETS_MAX, type ObjetCarte } from './objets'; // plafond d'objets, carte posée
 
-export const JETON_W_MIN = 24; // diamètre minimal (unités du canevas)
+export const JETON_W_MIN = 8; // diamètre minimal (unités du canevas)
 export const JETON_W_MAX = 4000; // diamètre maximal
 
 // Un jeton posé. (x, y) = coin haut gauche de son carré englobant, w = diamètre.
@@ -35,14 +35,14 @@ export function abrege(nom: string): string {
   return mots.slice(0, 3).map((m) => [...m][0].toUpperCase()).join(''); // initiales
 }
 
-// Diamètre de départ sans carte : environ 1/30 de ce que l'écran montre (largeurVue en unités du canevas), plus petit que le médaillon.
+// Diamètre de départ sans carte : environ 1/50 de ce que l'écran montre (largeurVue en unités du canevas), plus petit que le médaillon.
 export function largeurJetonDepart(largeurVue: number): number {
   const vue = Number.isFinite(largeurVue) && largeurVue > 0 ? largeurVue : 1000; // vue sûre
-  return borne(vue / 30, JETON_W_MIN, JETON_W_MAX); // taille raisonnable
+  return borne(vue / 50, JETON_W_MIN, JETON_W_MAX); // taille raisonnable
 }
 
-// Diamètre à la pose : si le point tombe sur une carte dont la grille d'hexagones est active (la plus en avant), le jeton tient dans un hexagone (80 % de leur écart) ; sinon taille de départ.
-export function largeurJeton(cartes: readonly ObjetCarte[], point: { x: number; y: number }, largeurVue: number): number {
+// Diamètre à la pose : si le point tombe sur une carte dont la grille d'hexagones est active (la plus en avant), le jeton tient dans un hexagone (60 % de leur écart) ; sinon taille de départ.
+export function largeurJeton(cartes: readonly ObjetCarte[], point: { x: number; y: number }, largeurVue: number, dernier?: number): number {
   let choix: ObjetCarte | null = null; // carte à grille la plus en avant sous le point
   for (const c of cartes) {
     if (!c.grille?.actif) continue; // pas de grille
@@ -50,9 +50,9 @@ export function largeurJeton(cartes: readonly ObjetCarte[], point: { x: number; 
     if (point.x < c.x || point.x > c.x + c.w || point.y < c.y || point.y > c.y + h) continue; // hors de la carte
     if (!choix || c.z >= choix.z) choix = c; // la plus devant
   }
-  if (!choix?.grille) return largeurJetonDepart(largeurVue); // pas de grille ici
+  if (!choix?.grille) return dernier !== undefined && dernier > 0 ? dernier : largeurJetonDepart(largeurVue); // pas de grille réglée : la taille du dernier jeton posé (réglée à la main sur les hexagones imprimés), sinon petite
   const largeurImage = choix.w / choix.rogne.w; // largeur de l'image entière sur le canevas
-  return borne(0.8 * choix.grille.taille * largeurImage, JETON_W_MIN, JETON_W_MAX); // un jeton par hexagone
+  return borne(0.6 * choix.grille.taille * largeurImage, JETON_W_MIN, JETON_W_MAX); // un jeton par hexagone
 }
 
 // Pose un jeton de diamètre `w` centré sur le point donné (canevas), devant les autres (zMax : plus haut z de la table).

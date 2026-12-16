@@ -75,7 +75,7 @@ export function choisirDossier(titre: string, b: Bibliotheque, exclu: string | n
       l.style.paddingLeft = `${12 + niveau * 16}px`; // retrait selon la profondeur
       corps.append(l); // ajoute
     };
-    ligne(null, 'Racine (Cartes)', 0); // la racine
+    ligne(null, 'Racine', 0); // la racine
     const parcourir = (parent: string | null, niveau: number): void => {
       for (const f of b.dossiers.filter((x) => x.parent === parent).sort((x, y) => x.nom.localeCompare(y.nom, 'fr', { numeric: true }))) {
         if (interdits.has(f.id)) continue; // interdit (lui-même et ses descendants)
