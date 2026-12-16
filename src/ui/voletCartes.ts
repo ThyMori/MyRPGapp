@@ -14,7 +14,7 @@ import { ouvrirVisionneuse } from './visionneuseCarte'; // vue en grand
 import { miniature, reduireImage } from './imageReduite'; // réduction des images
 import { ouvrirPdf, pagePdfEnFichier } from './pdfCarte'; // lecture des PDF
 import { showToast } from './toast'; // messages
-import { armerGlisser, signalerGrille, signalerImagesEffacees } from './pontCartes'; // glisser vers la table
+import { armerGlisser, brancherRangeur, signalerGrille, signalerImagesEffacees } from './pontCartes'; // glisser vers la table ou dans un dossier
 
 const CLE = 'cartes'; // clé de stockage (la liste ; les images sont dans IndexedDB)
 
@@ -118,12 +118,14 @@ export function initVoletCartes(): void {
         const ligne = document.createElement('div'); // ligne du dossier
         ligne.className = 'cartes-ligne cartes-dossier' + (courant === d.id ? ' choisi' : ''); // style
         ligne.style.paddingLeft = `${4 + niveau * 14}px`; // retrait
+        ligne.dataset.zone = 'cartes'; ligne.dataset.dossier = d.id; // cible de dépôt : ranger ici
         const nom = document.createElement('button'); // nom cliquable : sélectionne et plie/déplie
         nom.type = 'button'; // pas d'envoi
         nom.className = 'cartes-nom'; // style
         const n = bib.cartes.filter((c) => c.dossier === d.id).length + bib.dossiers.filter((x) => x.parent === d.id).length; // contenu direct
         nom.textContent = `${ouvert ? '▾' : '▸'} 📁 ${d.nom} (${n})`; // texte (jamais de HTML)
-        nom.addEventListener('click', () => { if (ouverts.has(d.id)) ouverts.delete(d.id); else ouverts.add(d.id); courant = d.id; dessiner(); }); // bascule et sélectionne
+        const aGlisseD = armerGlisser(nom, () => null, () => undefined, () => ({ zone: 'cartes', kind: 'dossier', id: d.id, nom: d.nom })); // glisser le dossier dans un autre
+        nom.addEventListener('click', () => { if (aGlisseD()) return; if (ouverts.has(d.id)) ouverts.delete(d.id); else ouverts.add(d.id); courant = d.id; dessiner(); }); // bascule et sélectionne
         ligne.append(nom, boutonActions(`Actions du dossier ${d.nom}`, () => void actionsDossier(d.id))); // ligne
         conteneur.append(ligne); // ajoute
         if (ouvert) remplir(d.id, conteneur, niveau + 1); // contenu
@@ -139,7 +141,7 @@ export function initVoletCartes(): void {
         mini.className = 'cartes-mini'; // style
         nom.append(mini, document.createTextNode(c.nom)); // miniature + nom (texte)
         let mini64: string | undefined; // miniature chargée (sert d'aperçu pendant le glisser)
-        const aGlisse = armerGlisser(nom, () => { const x = bib.cartes.find((e) => e.id === c.id) ?? c; return { carteId: x.id, imageId: x.imageId, nom: x.nom, w: x.w, h: x.h, grille: x.grille }; }, () => mini64); // glisser la carte vers la table
+        const aGlisse = armerGlisser(nom, () => { const x = bib.cartes.find((e) => e.id === c.id) ?? c; return { carteId: x.id, imageId: x.imageId, nom: x.nom, w: x.w, h: x.h, grille: x.grille }; }, () => mini64, () => ({ zone: 'cartes', kind: 'carte', id: c.id, nom: c.nom })); // glisser la carte vers la table
         nom.addEventListener('click', () => { if (!aGlisse()) void ouvrirCarte(c.id); }); // ouvre en grand (sauf après un glisser)
         const crayon = document.createElement('button'); // bouton « renommer » toujours visible
         crayon.type = 'button'; // pas d'envoi
@@ -211,6 +213,15 @@ export function initVoletCartes(): void {
       if (courant !== null) ouverts.add(courant); // dépli du parent
       appliquer(ajouterDossier(bib, nouvelId(), n, courant)); // crée
     })();
+  });
+  // Rangement par glisser-déposer : une carte ou un dossier lâché sur un dossier (ou sur « racine »).
+  const racine = byId('btn-cartes-racine'); racine.dataset.zone = 'cartes'; racine.dataset.dossier = ''; byId('cartes-lieu').parentElement?.setAttribute('data-zone', 'cartes'); // la ligne « Dans : … (racine) » est la cible de la racine
+  brancherRangeur('cartes', (r, cible) => {
+    const avant = bib; // pour savoir si ça a marché
+    bib = r.kind === 'dossier' ? deplacerDossier(bib, r.id, cible) : deplacerCarte(bib, r.id, cible); // rangé
+    if (bib === avant) { showToast('Impossible de ranger ici (un dossier ne va pas dans lui-même).', 'error'); return; } // refusé
+    if (cible !== null) ouverts.add(cible); // on montre où c'est allé
+    sauver(); dessiner(); showToast(`« ${r.nom} » rangé dans ${chemin(bib, cible)}.`, 'ok'); // enregistré
   });
   // « Racine » : revient à la racine pour les nouveautés.
   byId('btn-cartes-racine').addEventListener('click', () => { courant = null; dessiner(); });

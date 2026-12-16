@@ -51,48 +51,84 @@ export function ecouter(grille: (carteId: string, g: GrilleCarte) => void, image
   messages.addEventListener('images', (e) => images((e as CustomEvent<{ images: string[] }>).detail.images)); // images
 }
 
-// Rend un élément (la ligne d'une carte du menu) « glissable » vers la table.
-// Souris : on glisse après 6 px. Doigt : on glisse sur un mouvement plutôt horizontal (le mouvement vertical fait défiler le volet).
-// Rend une fonction « vient-on de glisser ? » pour ignorer le clic qui suit.
-export function armerGlisser(el: HTMLElement, carte: () => Glissee, miniature: () => string | undefined): () => boolean {
+// Rangement dans les dossiers du volet : on glisse une ligne (carte, dossier, personnage) sur un dossier, ou sur « racine ».
+export interface Rangement {
+  zone: string; // la section (« cartes », « pj »)
+  kind: string; // genre de l'élément glissé (« carte », « dossier », « perso »)
+  id: string; // son identifiant
+  nom: string; // son nom (affiché sous le doigt)
+}
+type Rangeur = (r: Rangement, cible: string | null) => void; // cible = dossier (null = racine)
+const rangeurs = new Map<string, Rangeur>(); // une fonction de rangement par section
+export function brancherRangeur(zone: string, f: Rangeur): void { rangeurs.set(zone, f); } // la section dit ce qu'elle fait d'un rangement
+
+// Le cadre « cible de dépôt » sous le doigt (un dossier ou la racine d'une section), s'il y en a un.
+function cibleSous(x: number, y: number): HTMLElement | null {
+  for (const e of document.elementsFromPoint(x, y)) { const c = e.closest<HTMLElement>('[data-zone]'); if (c) return c; } // le premier cadre de dépôt sous le doigt
+  return null;
+}
+
+// Rend une ligne « glissable » vers la table (si `carte` rend quelque chose) et/ou vers un dossier du volet (si `ranger` est donné).
+// Souris : glisser. Doigt : glisser horizontal (pose sur la table, le volet se ferme sur téléphone) ou appui long puis glisser (rangement, le volet reste ouvert).
+export function armerGlisser(el: HTMLElement, carte: () => Glissee | null, miniature: () => string | undefined, ranger?: () => Rangement): () => boolean {
   let glisse = false; // un glisser vient d'avoir lieu
   el.style.touchAction = 'pan-y'; // le doigt vertical défile, l'horizontal nous revient
+  el.style.setProperty('-webkit-touch-callout', 'none'); // pas de menu système à l'appui long
+  el.addEventListener('contextmenu', (e) => e.preventDefault()); // l'appui long ne doit pas ouvrir un menu
   el.addEventListener('pointerdown', (e) => {
     if (e.button !== 0) return; // clic principal seulement
     glisse = false; // nouveau geste
     const x0 = e.clientX; const y0 = e.clientY; // départ
+    const etroit = window.matchMedia('(max-width: 699px)').matches; // téléphone : le volet cache la table
+    let mode: 'table' | 'ranger' = 'table'; // ce que fait ce glisser
     let fant: HTMLElement | null = null; // l'image qui suit le doigt
     let croix: HTMLElement | null = null; // zone « annuler » en bas de l'écran
+    let surbrillance: HTMLElement | null = null; // dossier visé
+    let appui: number | undefined; // minuteur de l'appui long
+    const bloquerDefilement = (ev: TouchEvent): void => { ev.preventDefault(); }; // le doigt ne fait plus défiler le volet pendant le glisser
     const surCroix = (ev: PointerEvent): boolean => croix !== null && dansRectangle(ev.clientX, ev.clientY, croix.getBoundingClientRect(), 16); // doigt sur la croix ?
+    const cibleOk = (c: HTMLElement | null): boolean => c !== null && ranger !== undefined && c.dataset.zone === ranger().zone; // un dossier de la même section
+    const arreterAppui = (): void => { window.clearTimeout(appui); appui = undefined; }; // plus d'attente
     const fin = (ev: PointerEvent, deposer: boolean): void => {
+      arreterAppui(); // plus d'appui long
       window.removeEventListener('pointermove', bouger); window.removeEventListener('pointerup', lever); window.removeEventListener('pointercancel', annuler); // plus d'écoute
+      window.removeEventListener('touchmove', bloquerDefilement); // le défilement revient
       if (fant) { fant.removeEventListener('pointermove', bougerFantome); fant.removeEventListener('pointerup', leverFantome); fant.removeEventListener('pointercancel', annulerFantome); fant.remove(); } // retire le fantôme
       const annule = surCroix(ev); // lâché sur la croix : rien n'est posé
       croix?.remove(); croix = null; // retire la croix
+      surbrillance?.classList.remove('cible-depot'); surbrillance = null; // plus de dossier allumé
       if (fant && deposer && !annule) {
-        const r = byId('table').getBoundingClientRect(); // la table
-        const dedans = ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= r.top && ev.clientY <= r.bottom; // lâché sur la table ?
-        if (dedans) { const c = carte(); for (const d of depots) d(c, ev.clientX, ev.clientY); } // pose la carte ou la fiche
+        const cible = cibleSous(ev.clientX, ev.clientY); // dossier sous le doigt ?
+        if (ranger && cibleOk(cible)) { const r = ranger(); rangeurs.get(r.zone)?.(r, cible?.dataset.dossier ? cible.dataset.dossier : null); } // rangé dans le dossier (ou à la racine)
+        else {
+          const r = byId('table').getBoundingClientRect(); // la table
+          const surVolet = document.elementsFromPoint(ev.clientX, ev.clientY).some((x) => x.id === 'volet'); // lâché sur le volet : pas sur la table
+          const dedans = !surVolet && ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= r.top && ev.clientY <= r.bottom; // lâché sur la table ?
+          const c = carte(); // ce qu'on pose
+          if (dedans && c && !(etroit && mode === 'ranger')) for (const d of depots) d(c, ev.clientX, ev.clientY); // pose la carte, la fiche ou le jeton
+        }
       }
       document.body.classList.remove('glisse-carte'); // curseur normal
       fant = null; // fini
     };
-    const placer = (ev: PointerEvent): void => { if (fant) { fant.style.left = `${ev.clientX}px`; fant.style.top = `${ev.clientY}px`; croix?.classList.toggle('active', surCroix(ev)); } }; // suit le doigt, la croix s'allume dessous
-    const bougerFantome = (ev: PointerEvent): void => placer(ev); // le fantôme reçoit les mouvements une fois le glisser lancé
+    const placer = (cx: number, cy: number): void => {
+      if (!fant) return;
+      fant.style.left = `${cx}px`; fant.style.top = `${cy}px`; // suit le doigt
+      const c = cibleSous(cx, cy); const bon = cibleOk(c) ? c : null; // dossier visé
+      if (bon !== surbrillance) { surbrillance?.classList.remove('cible-depot'); bon?.classList.add('cible-depot'); surbrillance = bon; } // le dossier visé s'allume
+    };
+    const bougerFantome = (ev: PointerEvent): void => { placer(ev.clientX, ev.clientY); croix?.classList.toggle('active', surCroix(ev)); }; // le fantôme reçoit les mouvements une fois le glisser lancé
     const leverFantome = (ev: PointerEvent): void => fin(ev, true); // lâché
     const annulerFantome = (ev: PointerEvent): void => fin(ev, false); // interrompu
-    const bouger = (ev: PointerEvent): void => {
-      if (ev.pointerId !== e.pointerId || fant) return; // autre doigt ou déjà lancé
-      const dx = ev.clientX - x0; const dy = ev.clientY - y0; // déplacement
-      const tactile = ev.pointerType === 'touch' || ev.pointerType === 'pen'; // doigt ou stylet
-      const lance = tactile ? Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.2 : Math.hypot(dx, dy) > 6; // seuil
-      if (!lance) return; // pas encore
-      glisse = true; // on glisse
+    // Lance le glisser (fantôme, croix, capture du doigt).
+    const lancer = (m: 'table' | 'ranger', cx: number, cy: number): void => {
+      mode = m; glisse = true; // on glisse
+      arreterAppui(); // une seule fois
       fant = document.createElement('div'); // fantôme
       fant.className = 'carte-fantome'; // style
-      const m = miniature(); // petite image
-      if (m) fant.style.backgroundImage = `url(${m})`; // aperçu
-      else { fant.textContent = carte().nom; fant.classList.add('avec-nom'); } // pas d'image : le nom
+      const mini = m === 'table' ? miniature() : undefined; // petite image
+      if (mini) fant.style.backgroundImage = `url(${mini})`; // aperçu
+      else { fant.textContent = ranger ? ranger().nom : (carte()?.nom ?? ''); fant.classList.add('avec-nom'); } // pas d'image : le nom
       document.body.append(fant); // visible
       croix = document.createElement('div'); // croix d'annulation
       croix.className = 'zone-annuler'; // style
@@ -100,14 +136,26 @@ export function armerGlisser(el: HTMLElement, carte: () => Glissee, miniature: (
       croix.setAttribute('aria-label', 'Lâcher ici pour annuler'); // nom lu
       document.body.append(croix); // visible
       document.body.classList.add('glisse-carte'); // curseur
+      window.addEventListener('touchmove', bloquerDefilement, { passive: false }); // pas de défilement du volet pendant le glisser
       fant.setPointerCapture(e.pointerId); // le fantôme reçoit la suite du geste (même si la ligne disparaît)
       fant.addEventListener('pointermove', bougerFantome); fant.addEventListener('pointerup', leverFantome); fant.addEventListener('pointercancel', annulerFantome); // écoute
-      placer(ev); // première position
-      if (window.matchMedia('(max-width: 699px)').matches) byId('btn-volet-fermer').click(); // téléphone : le volet cache la table, on le ferme
+      placer(cx, cy); // première position
+      if (etroit && m === 'table') byId('btn-volet-fermer').click(); // téléphone : le volet cache la table, on le ferme (pas pour ranger)
+    };
+    const bouger = (ev: PointerEvent): void => {
+      if (ev.pointerId !== e.pointerId || fant) return; // autre doigt ou déjà lancé
+      const dx = ev.clientX - x0; const dy = ev.clientY - y0; // déplacement
+      const tactile = ev.pointerType === 'touch' || ev.pointerType === 'pen'; // doigt ou stylet
+      if (tactile && Math.hypot(dx, dy) > 8) arreterAppui(); // le doigt bouge : ce n'est plus un appui long
+      const lance = tactile ? Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.2 : Math.hypot(dx, dy) > 6; // seuil
+      if (!lance) return; // pas encore
+      if (!carte() && !ranger) return; // rien à emporter
+      lancer(carte() ? 'table' : 'ranger', ev.clientX, ev.clientY); // doigt : vers la table ; souris : les deux possibles, décidé au lâcher
     };
     const lever = (ev: PointerEvent): void => { if (ev.pointerId === e.pointerId) fin(ev, false); }; // levé sans avoir glissé : c'est un clic
     const annuler = (ev: PointerEvent): void => { if (ev.pointerId === e.pointerId) fin(ev, false); }; // interrompu (défilement)
     window.addEventListener('pointermove', bouger); window.addEventListener('pointerup', lever); window.addEventListener('pointercancel', annuler); // écoute le début (sur la fenêtre : le doigt ou la souris peut quitter l'élément avant le seuil)
+    if (ranger && (e.pointerType === 'touch' || e.pointerType === 'pen')) appui = window.setTimeout(() => lancer('ranger', x0, y0), 450); // appui long au doigt : rangement dans les dossiers
   });
   el.addEventListener('dragstart', (e) => e.preventDefault()); // pas de glisser natif
   return () => glisse; // a-t-on glissé ?

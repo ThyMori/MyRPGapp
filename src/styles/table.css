@@ -180,3 +180,7 @@ body.glisse-carte { cursor: grabbing; user-select: none; -webkit-user-select: no
 .jeton-medaillon:hover, .jeton-medaillon:focus-visible { filter: brightness(1.12); }
 .objet-jeton { position: absolute; touch-action: none; user-select: none; -webkit-user-select: none; line-height: 1; }
 .jeton-edition { border-radius: 50%; }
+
+/* Rangement dans les dossiers du volet : le dossier visé s'allume pendant le glisser. */
+.cible-depot { outline: 2px solid var(--accent); outline-offset: -2px; background: hsl(210 30% 40% / 0.35); border-radius: var(--radius); }
+.cartes-ligne { -webkit-user-select: none; user-select: none; }
