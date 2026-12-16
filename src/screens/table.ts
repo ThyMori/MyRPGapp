@@ -38,9 +38,13 @@ export function initTable(): void {
     } else {
       const pas = pasDeGrille(zoom); // pas du quadrillage
       table.style.backgroundColor = etat.couleur; // couleur pleine
-      table.style.backgroundImage = 'linear-gradient(rgb(255 255 255 / 0.09) 1px, transparent 1px), linear-gradient(90deg, rgb(255 255 255 / 0.09) 1px, transparent 1px)'; // traits fins
-      table.style.backgroundSize = `${pas}px ${pas}px`; // pas à l'écran
-      table.style.backgroundPosition = `${decalageFond(tx, pas)}px ${decalageFond(ty, pas)}px`; // alignée sur le canevas
+      const fin = 'rgb(255 255 255 / 0.055)', gros = 'rgb(255 255 255 / 0.13)'; // traits fins et traits tous les 5 carreaux
+      const trait = (c: string, angle: string): string => `linear-gradient(${angle}, ${c} 1px, transparent 1px)`; // un trait de 1 px
+      table.style.backgroundImage = [trait(gros, '180deg'), trait(gros, '90deg'), trait(fin, '180deg'), trait(fin, '90deg')].join(', '); // gros d'abord (dessus)
+      const g = pas * 5; // pas des gros traits
+      table.style.backgroundSize = `${g}px ${g}px, ${g}px ${g}px, ${pas}px ${pas}px, ${pas}px ${pas}px`; // 2 échelles
+      const [gx, gy, fx, fy] = [decalageFond(tx, g), decalageFond(ty, g), decalageFond(tx, pas), decalageFond(ty, pas)]; // décalages petits et précis
+      table.style.backgroundPosition = `${gx}px ${gy}px, ${gx}px ${gy}px, ${fx}px ${fy}px, ${fx}px ${fy}px`; // collés au canevas
     }
   };
 

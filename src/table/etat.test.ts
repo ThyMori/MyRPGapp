@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest'; // outils de test
 import { COULEUR_DEPART, FONDS, couleurSure, etatDepart, fondDe, nettoyerEtat, tailleFond, decalageFond } from './etat'; // fonctions testées
 
 describe('état de la table', () => {
-  it('propose uni, bois, tapis bleu et tapis vert', () => {
-    expect(FONDS.map((f) => f.id)).toEqual(['uni', 'bois', 'tapis-bleu', 'tapis-vert']); // les quatre fonds demandés
+  it('propose uni, bois, tapis, parchemin, cuir et ardoise', () => {
+    expect(FONDS.map((f) => f.id)).toEqual(['uni', 'bois', 'bois-clair', 'tapis-vert', 'tapis-bleu', 'parchemin', 'cuir', 'ardoise']); // les fonds proposés
   });
   it("retombe sur « uni » pour un fond inconnu", () => {
     expect(fondDe('nimporte-quoi').id).toBe('uni'); // repli
