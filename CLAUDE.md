@@ -3,7 +3,7 @@
 Table de jeu de rôle (PWA) : un canevas infini + un volet de menu à gauche. Cercle privé, données sur l'appareil. Dépôt public : pas de texte de règles copié.
 
 ## Historique
-Repartie de zéro en 0.64.0 à la demande de Thierry (2026-12-16) : on ajoute les fonctions une par une, selon ses besoins du moment, et rien au-delà de ce qu'il demande. L'ancienne app (dés 3D, fiches, oracles, Lonelog, cartes, globe, fenêtres flottantes…) est dans le tag git `avant-reset-2026-12-16` (0.63.0) : y piocher du code si besoin (`git show avant-reset-2026-12-16:chemin`).
+Repartie de zéro en 0.64.0 à la demande de Thierry (2026-12-16) : on ajoute les fonctions une par une, selon ses besoins du moment, et rien au-delà de ce qu'il demande. L'ancienne app (dés 3D, fiches, oracles, Lonelog, cartes, globe, fenêtres flottantes…) est dans le commit `57c94ec` (0.63.0, historique de main ; tag `avant-reset-2026-12-16` à poser si absent) : y piocher du code si besoin (`git show 57c94ec:chemin`).
 
 ## Pile
 TypeScript + Vite + Vitest, polices @fontsource auto-hébergées. Hébergement : GitHub Pages en mode « GitHub Actions » (`.github/workflows/pages.yml` = contrôle de version + tests + build), domaine myrpgapp.thierry-morin.com (`public/CNAME`). Netlify en pause. Pas de base de données. Détails dans le README.

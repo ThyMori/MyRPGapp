@@ -8,7 +8,7 @@ Adresse : https://myrpgapp.thierry-morin.com
 
 ## Repartir de zéro (0.64.0)
 
-Le 2026-12-16, Thierry a voulu tout enlever pour jouer une petite partie de JDR solo et ajouter les fonctions au fur et à mesure. Tout l'ancien code (dés 3D, fiches, oracles, Lonelog, cartes, globe, pions, fenêtres flottantes…) est **récupérable** : tag git `avant-reset-2026-12-16` (= la version 0.63.0). Les données déjà écrites dans le navigateur (`localStorage` `myrpgapp.*`, IndexedDB) ne sont **pas effacées** ; la nouvelle table utilise sa propre clé `myrpgapp.table-vierge`.
+Le 2026-12-16, Thierry a voulu tout enlever pour jouer une petite partie de JDR solo et ajouter les fonctions au fur et à mesure. Tout l'ancien code (dés 3D, fiches, oracles, Lonelog, cartes, globe, pions, fenêtres flottantes…) est **récupérable** : commit `57c94ec` (version 0.63.0, reste dans l'historique de `main`; le tag `avant-reset-2026-12-16` n'a pas pu être poussé depuis le conteneur : `git tag avant-reset-2026-12-16 57c94ec && git push origin avant-reset-2026-12-16` chez toi). Les données déjà écrites dans le navigateur (`localStorage` `myrpgapp.*`, IndexedDB) ne sont **pas effacées** ; la nouvelle table utilise sa propre clé `myrpgapp.table-vierge`.
 
 ## Fonctions
 
