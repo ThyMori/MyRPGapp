@@ -48,6 +48,22 @@ export function ouvrirFiche(o: OptionsFiche): Promise<void> {
     const ajusterLargeur = (): void => regler(Math.max(0.5, (zoneDefile.clientWidth - 16) / L)); // largeur de l'écran (0,5 au minimum : on fait défiler sur téléphone)
     moins.addEventListener('click', () => regler(echelle / 1.25)); plus.addEventListener('click', () => regler(echelle * 1.25)); ajuster.addEventListener('click', ajusterLargeur);
 
+    // Ajuste la taille de l'écriture pour que tout rentre (une ligne : largeur ; zone : hauteur), avec un minimum lisible.
+    const ajusteurs: (() => void)[] = []; // un ajusteur par champ
+    const adapter = (e: HTMLInputElement | HTMLTextAreaElement, min = 11): void => {
+      const fn = (): void => {
+        const base = Number(e.dataset.base ?? (e.dataset.base = String(Number.parseFloat(getComputedStyle(e).fontSize) || 20))); // taille de départ
+        const zoneTexte = e instanceof HTMLTextAreaElement; // zone ou ligne
+        let t = base; // taille essayée
+        const trop = (): boolean => (zoneTexte ? e.scrollHeight > e.clientHeight + 1 : e.scrollWidth > e.clientWidth + 1);
+        for (;;) {
+          e.style.fontSize = `${t}px`; if (zoneTexte) e.style.setProperty('--lh', `${Math.max(14, Math.round(t * 1.2))}px`); // interligne qui suit la taille
+          if (!trop() || t <= min) break; t -= 1; // on réduit tant que ça dépasse
+        }
+      };
+      e.addEventListener('input', fn); ajusteurs.push(fn);
+    };
+
     // — Outils de placement (coordonnées de la feuille) —
     const poser = <T extends HTMLElement | SVGElement>(e: T, x: number, y: number, w?: number, h?: number): T => {
       e.style.position = 'absolute'; e.style.left = `${x}px`; e.style.top = `${y}px`; if (w !== undefined) e.style.width = `${w}px`; if (h !== undefined) e.style.height = `${h}px`; feuille.append(e); return e;
@@ -57,18 +73,18 @@ export function ouvrirFiche(o: OptionsFiche): Promise<void> {
     // Champ texte manuscrit sur une ligne soulignée.
     const champ = (x: number, y: number, w: number, lire: () => string, ecrire: (v: string) => void, nom: string, max = 80): HTMLInputElement => {
       const i = el('input', 'fp-champ'); i.type = 'text'; i.maxLength = max; i.value = lire(); i.setAttribute('aria-label', nom); i.spellcheck = false;
-      i.addEventListener('input', () => { ecrire(i.value); changer(); }); return poser(i, x, y, w, 24);
+      i.addEventListener('input', () => { ecrire(i.value); changer(); }); adapter(i); return poser(i, x, y, w, 24);
     };
     // Zone de texte manuscrite sur plusieurs lignes (lignes de la feuille en fond).
     const zone = (x: number, y: number, w: number, h: number, lire: () => string, ecrire: (v: string) => void, nom: string): HTMLTextAreaElement => {
       const t = el('textarea', 'fp-zone'); t.maxLength = 2000; t.value = lire(); t.setAttribute('aria-label', nom); t.spellcheck = false;
-      t.addEventListener('input', () => { ecrire(t.value); changer(); }); return poser(t, x, y, w, h);
+      t.addEventListener('input', () => { ecrire(t.value); changer(); }); adapter(t); return poser(t, x, y, w, h);
     };
     // Champ numérique (entier) : pas de flèches, lu comme un nombre.
     const nombre = (x: number, y: number, w: number, h: number, lire: () => number | string, ecrire: (v: number) => void, nom: string, max = 999, classe = 'fp-champ fp-num'): HTMLInputElement => {
       const i = el('input', classe); i.type = 'text'; i.inputMode = 'numeric'; i.maxLength = 4; i.value = String(lire()); i.setAttribute('aria-label', nom);
       i.addEventListener('input', () => { const n = Math.round(Number(i.value.replace(',', '.'))); if (i.value.trim() !== '' && Number.isFinite(n)) { ecrire(Math.min(max, Math.max(-99, n))); changer(); } else if (i.value.trim() === '') { ecrire(0); changer(); } });
-      i.addEventListener('blur', () => { i.value = String(lire()); }); return poser(i, x, y, w, h);
+      i.addEventListener('blur', () => { i.value = String(lire()); }); adapter(i, 9); return poser(i, x, y, w, h);
     };
     // Losange (cadre pivoté) autour d'un champ numérique placé en son centre.
     const losange = (cx: number, cy: number, c: number, _nom: string, el2: HTMLInputElement | null): void => {
@@ -137,10 +153,10 @@ export function ouvrirFiche(o: OptionsFiche): Promise<void> {
       losange(x + 105, 255, 100, 'SR', sr); sr.style.left = `${x + 80}px`; sr.style.top = `${242}px`; sr.style.width = '50px'; sr.style.height = '28px';
       texteImprime('SR', x + 62, 283, 'fp-lib fp-lib-gras');
       const val = nombre(0, 0, 0, 0, () => f.attributs[a.id], (v) => { f.attributs[a.id] = Math.max(0, v); }, `Valeur ${a.nom}`, 20);
-      losange(x + 185, 232, 52, 'Valeur', val); texteImprime('VALEUR', x + 168, 200, 'fp-lib fp-lib-gras');
+      losange(x + 185, 236, 48, 'Valeur', val); texteImprime('VALEUR', x + 168, 198, 'fp-lib fp-lib-gras');
       const dv = derivee[a.id];
       const der = nombre(0, 0, 0, 0, dv.lire, dv.ecrire, dv.lib, 200);
-      losange(x + 185, 293, 52, dv.lib, der); texteImprime(dv.lib, x + 168, 318, 'fp-lib fp-lib-gras');
+      losange(x + 185, 292, 48, dv.lib, der); texteImprime(dv.lib, x + 168, 320, 'fp-lib fp-lib-gras');
       rafraichir.push(() => { sr.value = String(srAttribut(f, a.id)); });
       // compétences communes de la colonne
       COMPETENCES.filter((c) => c.attr === a.id).forEach((c, i) => {
@@ -208,7 +224,7 @@ export function ouvrirFiche(o: OptionsFiche): Promise<void> {
 
     // — Attirail de guerre, armure, casque, bouclier —
     trait(30, 664, 778, 2); texteImprime('ATTIRAIL DE GUERRE', 40, 676, 'fp-titre');
-    const COL = [40, 252, 293, 338, 376]; const LARG = [205, 38, 42, 34, 424]; // colonnes (arme, dégâts, blessure, charge, notes)
+    const COL = [40, 252, 293, 338, 376]; const LARG = [205, 38, 42, 34, 168]; // colonnes (arme, dégâts, blessure, charge, notes)
     ['Dégâts', 'Blessure', 'Charge', 'Notes'].forEach((t, i) => texteImprime(t, COL[i + 1] ?? 0, 678, 'fp-lib fp-lib-gras'));
     f.armes.forEach((a, i) => {
       const y = 698 + i * 24;
@@ -224,7 +240,6 @@ export function ouvrirFiche(o: OptionsFiche): Promise<void> {
       const c2 = champ(760, y, 42, () => p.charge, (v) => { p.charge = v; }, `${lib} : charge`, 12); c2.classList.add('fp-petit');
     };
     protec(698, 'ARMURE', f.armure, 'protection'); protec(742, 'Casque', f.casque, 'protection'); protec(790, 'BOUCLIER', f.bouclier, 'parade', 'Parade');
-    texteImprime('Casque', 565, 728, 'fp-lib');
 
     // Ornement du bas.
     poser(el('div', 'fp-pied'), 30, 826, 1040, 2);
@@ -234,5 +249,6 @@ export function ouvrirFiche(o: OptionsFiche): Promise<void> {
     d.addEventListener('close', () => { window.clearTimeout(minuteur); o.enregistrer(f); d.remove(); fini(); });
     d.showModal();
     ajusterLargeur();
+    for (const a of ajusteurs) a(); // tailles de départ ajustées au contenu
   });
 }

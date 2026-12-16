@@ -28,7 +28,7 @@
 .fp-carre, .fp-boite { border: 2px solid var(--feuille-rouge); background: transparent; box-sizing: border-box; }
 .fp-pied { background: var(--feuille-rouge); opacity: 0.5; }
 /* Écriture manuscrite au stylo bille bleu. */
-.fp-champ, .fp-zone { font-family: var(--font-main); font-size: 21px; line-height: 24px; color: var(--stylo); background: transparent; border: 0; border-radius: 0; padding: 0 2px; box-sizing: border-box; outline: none; }
+.fp-champ, .fp-zone { font-family: var(--font-main); font-size: 21px; line-height: var(--lh, 24px); color: var(--stylo); background: transparent; border: 0; border-radius: 0; padding: 0 2px; box-sizing: border-box; outline: none; }
 .fp-champ { border-bottom: 1px solid var(--feuille-rouge); height: 26px; }
 .fp-sans-trait { border-bottom: 0; text-align: center; padding: 0; font-size: 17px; }
 .fp-champ:focus, .fp-zone:focus { background: var(--papier-bord); }
@@ -36,12 +36,12 @@
 .fp-nom { font-size: 32px; height: 38px; text-align: center; border-bottom: 0; }
 .fp-num { text-align: center; border-bottom: 0; font-size: 22px; padding: 0; }
 .fp-num-sr { font-size: 26px; }
-.fp-zone { resize: none; width: 100%; background-image: repeating-linear-gradient(to bottom, transparent 0 23px, var(--feuille-rouge) 23px 24px); background-attachment: local; opacity: 1; }
+.fp-zone { resize: none; width: 100%; background-image: repeating-linear-gradient(to bottom, transparent 0 calc(var(--lh, 24px) - 1px), var(--feuille-rouge) calc(var(--lh, 24px) - 1px) var(--lh, 24px)); background-attachment: local; opacity: 1; }
 .fp-zone:focus { background-image: none; }
 /* Losange imprimé : un carré pivoté à 45° (la pointe est plus loin que le côté, d'où la taille choisie à la pose). */
 .fp-losange { box-sizing: border-box; transform: rotate(45deg) scale(0.707); border: 2.5px solid var(--feuille-rouge); background: var(--papier); }
 .fp-case { appearance: none; margin: 0; border: 2px solid var(--feuille-rouge); border-radius: 2px; background: var(--papier); cursor: pointer; }
-.fp-case:checked { background: var(--stylo); box-shadow: inset 0 0 0 3px var(--papier); }
+.fp-case:checked { background: linear-gradient(38deg, transparent 43%, var(--stylo) 43% 54%, transparent 54%), linear-gradient(-47deg, transparent 45%, var(--stylo) 45% 54%, transparent 54%), var(--papier); } /* croix tracée à la main */
 .fp-rangs { display: flex; }
 .fp-rang { width: 21px; height: 21px; padding: 0; display: grid; place-items: center; background: transparent; border: 0; cursor: pointer; }
 .fp-rang i { width: 12px; height: 12px; display: block; transform: rotate(45deg); border: 1.5px solid var(--feuille-rouge); background: transparent; }
