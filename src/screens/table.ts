@@ -644,7 +644,7 @@ function initGestesFond(): (pointeur: number) => void {
     const cible = e.target as HTMLElement; // élément touché
     const imageCarte = cible.closest('.tb-carte-img, .tb-encre-zone') !== null && cible.closest('.tb-pin') === null; // l'image d'une carte (hors pins) : on y déplace la vue, comme sur le fond
     const surObjet = cible.closest('.tb-objet') !== null && !imageCarte; // le doigt est sur une note, une poignée ou un pin
-    if (cible.closest('.tb-selection, .tb-pin-panneau, .tb-grille-panneau, .tb-radial, .tb-outils, .tb-plateau, .tb-journal, .tb-encre-barre')) return; // la barre de sélection et le panneau du pin gèrent leurs boutons
+    if (cible.closest('.tb-selection, .tb-pin-panneau, .tb-grille-panneau, .tb-radial, .tb-outils, .tb-plateau, .tb-journal, .tb-raccourcis, .tb-encre-barre')) return; // la barre de sélection et le panneau du pin gèrent leurs boutons
     if (doigts.size === 0) surImage = imageCarte; // départ d'un geste
     if (surObjet && doigts.size === 0) return; // un premier doigt sur une note : c'est la note qui répond ; un second doigt, lui, peut pincer
     if (e.pointerType === 'mouse' && e.button !== 0 && e.button !== 1) return; // clic droit : rien
@@ -866,7 +866,7 @@ function initAppuiLong(lacher: (pointeur: number) => void): void {
     const cible = e.target as HTMLElement; // élément touché
     if (deplacementArme && !cible.closest(`[data-id="${deplacementArme}"]`)) desarmerDeplacement(); // toucher ailleurs annule le déplacement choisi
     if (!e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) return; // un seul doigt, clic gauche
-    if (cible.closest('.tb-radial, .tb-selection, .tb-pin-panneau, .tb-grille-panneau, .tb-outils, .tb-plateau, .tb-journal, .tb-encre-barre, .tb-coin, .tb-tete')) return; // pas sur l'interface, ni sur le coin ou la barre du haut (qui servent à déplacer tout de suite) ; le texte d'une note, lui, répond
+    if (cible.closest('.tb-radial, .tb-selection, .tb-pin-panneau, .tb-grille-panneau, .tb-outils, .tb-plateau, .tb-journal, .tb-raccourcis, .tb-encre-barre, .tb-coin, .tb-tete')) return; // pas sur l'interface, ni sur le coin ou la barre du haut (qui servent à déplacer tout de suite) ; le texte d'une note, lui, répond
     const objetEl = cible.closest<HTMLElement>('.tb-objet'); // objet touché
     const id = objetEl?.dataset.id; // son identifiant
     if (!id || deplacementArme === id) return; // pas un objet (ou déjà armé pour glisser)
@@ -1363,7 +1363,7 @@ export function initTable(): void {
     if (!double) { avaitFocus = document.activeElement === champ && !!champ; return; } // premier appui : on retient
     if (!id || !objet(id) || edition) return; // rien à cadrer, ou texte en cours d'édition
     if (e.pointerType === 'pen') return; // le stylet écrit
-    if (cible.closest('button, select, .tb-pin, .tb-coin, .tb-radial, .tb-selection, .tb-encre-barre, .tb-outils, .tb-plateau, .tb-journal')) return; // les commandes gardent leur geste
+    if (cible.closest('button, select, .tb-pin, .tb-coin, .tb-radial, .tb-selection, .tb-encre-barre, .tb-outils, .tb-plateau, .tb-journal, .tb-raccourcis')) return; // les commandes gardent leur geste
     if (encreAllumee() && cible.closest('.tb-encre-zone')) return; // l'encre est allumée : la souris écrit
     window.setTimeout(() => zoomerDans(id), 0); // après les gestes déjà branchés sur cet appui
   }, true);
