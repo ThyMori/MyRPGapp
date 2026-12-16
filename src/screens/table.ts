@@ -124,6 +124,7 @@ export function initTable(): void {
   const lacher = (e: PointerEvent): void => {
     pointeurs.delete(e.pointerId); // ce pointeur est levé
     depart = null; // fin du pincement
+    if (pointeurs.size === 2) { const [a, b] = [...pointeurs.values()]; depart = { v: etat.vue, a, b }; } // il en reste deux (trois doigts posés) : nouveau départ
     if (pointeurs.size === 0) table.classList.remove('saisie'); // curseur normal
   };
   table.addEventListener('pointerup', lacher); // doigt levé

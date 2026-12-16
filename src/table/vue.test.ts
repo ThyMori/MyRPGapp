@@ -27,6 +27,14 @@ describe('vue', () => {
     const c = versCanevas(v, 150, 100); // le milieu reste le milieu
     expect(c.x).toBeCloseTo(150); // inchangé
   });
+  it('pince selon un axe vertical ou oblique comme selon l’horizontal', () => {
+    const vert = pincer(vueDepart(), { x: 100, y: 100 }, { x: 100, y: 200 }, { x: 100, y: 50 }, { x: 100, y: 250 }); // écartement ×2, à la verticale
+    expect(vert.zoom).toBeCloseTo(2); // zoom doublé
+    const obl = pincer(vueDepart(), { x: 0, y: 0 }, { x: 30, y: 40 }, { x: -30, y: -40 }, { x: 60, y: 80 }); // distance 50 → 150, en diagonale
+    expect(obl.zoom).toBeCloseTo(3); // zoom triplé
+    const c = versCanevas(obl, 15, 20); // le milieu reste sous le milieu
+    expect(c.x).toBeCloseTo(15); expect(c.y).toBeCloseTo(20); // inchangé
+  });
   it('élargit le pas de la grille quand elle serait trop serrée', () => {
     expect(pasDeGrille(1)).toBe(40); // pas normal
     expect(pasDeGrille(0.1)).toBe(20); // 4 px → 20 px (×5)
