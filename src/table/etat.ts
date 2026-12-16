@@ -12,9 +12,13 @@ export interface Fond {
 // Les fonds proposés (le premier est celui de départ).
 export const FONDS: readonly Fond[] = [
   { id: 'uni', nom: 'Uni avec quadrillage', fichier: '' },
-  { id: 'bois', nom: 'Bois', fichier: 'bois.jpg' },
-  { id: 'tapis-bleu', nom: 'Tapis bleu', fichier: 'tapis-bleu.jpg' },
+  { id: 'bois', nom: 'Bois sombre', fichier: 'bois.jpg' },
+  { id: 'bois-clair', nom: 'Bois clair', fichier: 'bois-clair.jpg' },
   { id: 'tapis-vert', nom: 'Tapis vert', fichier: 'tapis-vert.jpg' },
+  { id: 'tapis-bleu', nom: 'Tapis bleu', fichier: 'tapis-bleu.jpg' },
+  { id: 'parchemin', nom: 'Parchemin', fichier: 'parchemin.jpg' },
+  { id: 'cuir', nom: 'Cuir', fichier: 'cuir.jpg' },
+  { id: 'ardoise', nom: 'Ardoise', fichier: 'ardoise.jpg' },
 ];
 
 export const FOND_COTE = 512; // côté de l'image de texture, en pixels à zoom 100 %

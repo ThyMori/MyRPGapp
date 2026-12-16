@@ -1,6 +1,7 @@
-Textures du fond de la table de jeu : source ambientCG.com, licence CC0 1.0 (domaine public, aucune obligation de crédit).
-- bois.jpg      : Wood 094 (https://ambientcg.com/a/Wood094)
-- marbre.jpg    : Marble 021 (https://ambientcg.com/a/Marble021)
-- tapis-vert.jpg et tapis-bleu.jpg : Fabric 034 (https://ambientcg.com/a/Fabric034), recolorié en vert et en bleu.
-Réduites à 512 x 512 px, JPEG.
-- bureau.jpg : dérivé de bois.jpg (Wood 094), assombri et teinté noyer.
+Textures du fond de la table de jeu, fabriquées par scripts/fabriquer-textures-table.py (512 x 512 px, JPEG, sans couture).
+Sources : ambientCG.com, licence CC0 1.0 (domaine public, aucune obligation de crédit), retouchées (teinte, contraste, grain, taches).
+- bois.jpg : Wood 051 (https://ambientcg.com/a/Wood051)
+- bois-clair.jpg : Wood 049 (https://ambientcg.com/a/Wood049)
+- tapis-vert.jpg et tapis-bleu.jpg : grain de Fabric 034 (https://ambientcg.com/a/Fabric034) sur une couleur unie, plus des nuages très doux.
+- parchemin.jpg : Paper 005 (https://ambientcg.com/a/Paper005), réchauffé.
+- cuir.jpg et ardoise.jpg : fabriquées par le script (bruit sans couture), aucune source.

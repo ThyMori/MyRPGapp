@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.72.0 — 2026-12-16
+- Textures de la table refaites (bois, tapis feutrés, parchemin, cuir, ardoise, quadrillage), volet sans barre horizontale
+
 ## 0.71.0 — 2026-12-16
 - Fiche : listes à choix + rappels de règles (compétences, attributs) ; glyphe « Tout voir » sur la table
 - Table : la texture de fond reste collée au canevas à tous les zooms (taille exactement proportionnelle, plus de plafond ni d’arrondi qui la faisaient glisser)
