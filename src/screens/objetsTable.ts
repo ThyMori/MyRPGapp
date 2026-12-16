@@ -10,9 +10,9 @@ import {
 } from '../table/objets'; // données des cartes posées
 import type { EtatTable } from '../table/etat'; // état de la table
 import { versCanevas, type Vue } from '../table/vue'; // géométrie de la vue
-import { brancherDepot, ecouter, type CarteGlissee } from '../ui/pontCartes'; // glisser depuis le volet
+import { brancherDepot, ecouter, type Glissee } from '../ui/pontCartes'; // glisser depuis le volet
 import { ouvrirRadial, radialOuvert, type EntreeRadial } from '../ui/menuRadial'; // menu radial
-import { DELAI_APPUI_LONG, aBouge } from '../table/radial'; // appui long
+import { armerAppuiLong } from '../ui/appuiLong'; // appui long
 import { showToast } from '../ui/toast'; // messages
 
 const NS = 'http://www.w3.org/2000/svg'; // espace de noms SVG
@@ -77,6 +77,7 @@ export function initObjets(f: Fournitures): ObjetsTable {
   const creer = (o: ObjetCarte): Dessin => {
     const el = document.createElement('div'); // conteneur
     el.className = 'objet-carte'; // style
+    el.dataset.objetId = o.id; // pour le double-clic de la table
     const ombre = document.createElement('img'); // image entière pâle
     ombre.className = 'objet-ombre'; // style
     ombre.draggable = false; // pas de glisser natif
@@ -231,25 +232,8 @@ export function initObjets(f: Fournitures): ObjetsTable {
       if (!a) { depart = null; return; } // plus aucun doigt
       depart = { o, p: a, d: b ? Math.hypot(b.x - a.x, b.y - a.y) : 0 }; // point de départ
     };
-    // Appui long : un seul doigt, qui ne bouge presque pas, pendant DELAI_APPUI_LONG ms.
-    const armerAppuiLong = (e: PointerEvent): void => {
-      const x0 = e.clientX; const y0 = e.clientY; // départ
-      const id0 = e.pointerId; // doigt surveillé
-      const arreter = (): void => {
-        window.clearTimeout(minuteur); // plus d'attente
-        window.removeEventListener('pointermove', bouge); window.removeEventListener('pointerup', fin, true); window.removeEventListener('pointercancel', fin, true); window.removeEventListener('pointerdown', autre, true); // plus d'écoute
-      };
-      const bouge = (ev: PointerEvent): void => { if (ev.pointerId === id0 && aBouge(ev.clientX - x0, ev.clientY - y0)) arreter(); }; // il a bougé : ce n'est pas un appui long
-      const fin = (ev: PointerEvent): void => { if (ev.pointerId === id0) arreter(); }; // levé ou interrompu
-      const autre = (ev: PointerEvent): void => { if (ev.pointerId !== id0) arreter(); }; // un deuxième doigt : c'est un pincement
-      const minuteur = window.setTimeout(() => {
-        arreter(); // une seule fois
-        ouvrirRadial(table, x0, y0, entrees(id), id0); // menu autour du doigt (glisser puis lever, ou lever puis toucher)
-      }, DELAI_APPUI_LONG);
-      window.addEventListener('pointermove', bouge); window.addEventListener('pointerup', fin, true); window.addEventListener('pointercancel', fin, true); window.addEventListener('pointerdown', autre, true); // écoute
-    };
     el.addEventListener('pointerdown', (e) => {
-      if (e.button === 0) armerAppuiLong(e); // appui long (doigt ou souris)
+      if (e.button === 0) armerAppuiLong(e, (x, y, pid) => ouvrirRadial(table, x, y, entrees(id), pid)); // appui long (doigt ou souris) : menu autour du doigt
       if (e.button !== 0 || choisi !== id) return; // verrouillée : la table déplace sa vue (pas de stopPropagation)
       e.stopPropagation(); // en édition : la table ne déplace pas sa vue
       el.setPointerCapture(e.pointerId); // on suit le doigt partout
@@ -305,7 +289,8 @@ export function initObjets(f: Fournitures): ObjetsTable {
   }
 
   // Carte lâchée depuis le menu : posée au point de dépôt.
-  brancherDepot((c: CarteGlissee, clientX: number, clientY: number) => {
+  brancherDepot((c: Glissee, clientX: number, clientY: number) => {
+    if ('fiche' in c) return; // une fiche : c'est le module des fiches qui s'en occupe
     const r = table.getBoundingClientRect(); // la table
     const v = vue(); // vue
     const centre = versCanevas(v, clientX - r.left, clientY - r.top); // point du canevas sous le doigt

@@ -127,15 +127,18 @@
 .carte-fantome { position: fixed; z-index: 100; width: 88px; height: 88px; margin: -44px 0 0 -44px; border-radius: 8px; border: 2px solid var(--accent); background: var(--bg-raised) center / cover no-repeat; opacity: 0.9; touch-action: none; box-shadow: 0 4px 16px var(--shade); }
 body.glisse-carte { cursor: grabbing; user-select: none; -webkit-user-select: none; }
 
-/* Menu radial : une couronne de boutons autour du doigt (appui long sur une carte, ou clic droit). */
+/* Menu radial en camembert (style roue d'armes) : un disque en parts égales, la part visée s'éclaire. */
 .tb-radial { position: absolute; z-index: 4000; width: 0; height: 0; touch-action: none; user-select: none; -webkit-user-select: none; }
-.tb-radial::before { content: ''; position: absolute; left: -112px; top: -112px; width: 224px; height: 224px; border-radius: 50%; background: var(--shade); opacity: 0.35; pointer-events: none; }
-.tb-radial-bouton { position: absolute; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 56px; height: 56px; padding: 0; color: var(--text); background: var(--bg-raised); border: 2px solid var(--line); border-radius: 50%; box-shadow: 0 4px 14px var(--shade); font: inherit; cursor: pointer; }
-.tb-radial-bouton.vise, .tb-radial-bouton:hover { border-color: var(--focus); transform: scale(1.12); }
-.tb-radial-bouton.danger { border-color: var(--bad); }
-.tb-radial-signe { font-size: 1.25rem; line-height: 1; }
-.tb-radial-mot { font-size: 0.62rem; line-height: 1.1; }
-.tb-radial-centre { position: absolute; left: -18px; top: -18px; width: 36px; height: 36px; padding: 0; color: var(--text-dim); background: var(--bg-raised); border: 1px solid var(--line); border-radius: 50%; font: inherit; cursor: pointer; }
+.tb-radial-svg { position: absolute; overflow: visible; filter: drop-shadow(0 4px 14px var(--shade)); }
+.tb-part { fill: hsl(220 12% 8% / 0.78); stroke: hsl(0 0% 100% / 0.55); stroke-width: 2; cursor: pointer; outline: none; transition: fill 0.08s; }
+.tb-part.vise, .tb-part:hover, .tb-part:focus-visible { fill: var(--accent); }
+.tb-part.danger.vise, .tb-part.danger:hover { fill: var(--bad); }
+.tb-centre { fill: hsl(220 12% 8% / 0.55); stroke: hsl(0 0% 100% / 0.55); stroke-width: 2; cursor: pointer; }
+.tb-radial-croix { position: absolute; left: -18px; top: -18px; width: 36px; height: 36px; display: grid; place-items: center; color: #fff; font-size: 1.5rem; pointer-events: none; }
+.tb-radial-lib { position: absolute; width: 72px; margin: -24px 0 0 -36px; display: flex; flex-direction: column; align-items: center; gap: 2px; color: #fff; text-align: center; pointer-events: none; text-shadow: 0 1px 3px #000; }
+.tb-radial-signe { font-size: 1.4rem; line-height: 1; }
+.tb-radial-mot { font-size: 0.68rem; line-height: 1.1; font-weight: 600; }
+.carte-fantome.avec-nom { display: grid; place-items: center; padding: 4px; text-align: center; font-size: 0.75rem; line-height: 1.15; color: var(--text); overflow: hidden; background-image: none; word-break: break-word; }
 
 /* Zone « annuler » en bas de l'écran pendant qu'on glisse une carte du menu : lâcher dessus ne pose rien. */
 .zone-annuler { position: fixed; z-index: 99; left: 50%; bottom: calc(24px + var(--safe-bottom)); width: 72px; height: 72px; margin-left: -36px; display: grid; place-items: center; border-radius: 50%; background: var(--bg-raised); border: 2px solid var(--line); color: var(--text); font-size: 1.6rem; box-shadow: 0 4px 16px var(--shade); pointer-events: none; }
@@ -154,3 +157,11 @@ body.glisse-carte { cursor: grabbing; user-select: none; -webkit-user-select: no
 
 /* Éclairage doux : léger assombrissement des bords de la table (fixe à l'écran, sous les objets). */
 .table::before { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 55%, rgb(0 0 0 / 0.22) 100%); }
+
+/* Fiches de personnages posées sur la table : verrouillées par défaut, champs modifiables sur place. */
+.objet-fiche { position: absolute; user-select: text; -webkit-user-select: text; touch-action: none; box-shadow: 0 6px 24px var(--shade); }
+.objet-fiche input, .objet-fiche textarea { user-select: text; -webkit-user-select: text; }
+.objet-fiche.actif { z-index: 2000 !important; }
+.fiche-edition { position: absolute; inset: 0; cursor: move; background: hsl(210 30% 60% / 0.12); touch-action: none; }
+.fiche-grip { position: absolute; display: grid; place-items: center; color: var(--accent-ink); background: var(--accent); cursor: nwse-resize; touch-action: none; }
+.fiche-fin { position: absolute; display: grid; place-items: center; padding: 0; min-height: 0; min-width: 0; color: var(--accent-ink); background: var(--accent); border: 2px solid var(--accent-strong); border-radius: 50%; cursor: pointer; }

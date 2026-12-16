@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.76.0 — 2026-12-16
+- Fiches de PJ posées sur la table (glisser depuis le volet, modifiables sur place), double-clic = cadrage, menu radial en camembert qui ne déplace plus la table
+
 ## 0.75.0 — 2026-12-16
 - Fiche : Endurance et Espoir actuels en grand avec − / +, maximum affiché, ⚠ Épuisé/Mélancolique
 

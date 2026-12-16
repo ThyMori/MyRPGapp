@@ -6,6 +6,11 @@ import { deplacer, facteurMolette, pasDeGrille, pincer, zoomerAutour, type Pt, t
 import { byId } from '../ui/dom'; // recherche d'élément
 import { initVolet } from '../ui/volet'; // volet de gauche
 import { initObjets, type ObjetsTable } from './objetsTable'; // cartes posées
+import { initFiches, type FichesTable } from './fichesTable'; // fiches posées
+import { hauteurFiche } from '../table/fiches'; // hauteur d'une fiche
+import { hauteur as hauteurCarte } from '../table/objets'; // hauteur d'une carte
+import { vueSur, type Rect } from '../table/vueSur'; // cadrage d'un rectangle
+import { radialOuvert } from '../ui/menuRadial'; // menu radial ouvert ?
 
 const CLE = 'table-vierge'; // clé de stockage (les anciennes données de l'app ne sont pas touchées)
 
@@ -16,6 +21,10 @@ export function initTable(): void {
   const etat: EtatTable = nettoyerEtat(loadJson(CLE)); // état sauvegardé, nettoyé
   let minuteur: number | undefined; // sauvegarde différée
   let objets: ObjetsTable | undefined; // cartes posées (créées plus bas)
+  let fiches: FichesTable | undefined; // fiches posées (créées plus bas)
+  let zoomeSur: string | null = null; // objet sur lequel un double-clic a zoomé
+  let vueAvant: Vue | null = null; // vue avant ce zoom (pour y revenir)
+  let cadrage = false; // vrai pendant qu'on cadre : ce n'est pas un réglage manuel
 
   // Sauvegarde un peu plus tard (évite d'écrire à chaque mouvement).
   const sauver = (): void => {
@@ -28,6 +37,7 @@ export function initTable(): void {
     const { tx, ty, zoom } = etat.vue; // vue courante
     monde.style.transform = `translate(${tx}px, ${ty}px) scale(${zoom})`; // les objets suivent la vue
     objets?.redessiner(); // les poignées suivent aussi
+    fiches?.redessiner(); // et celles des fiches
     const fond = fondDe(etat.fond); // fond choisi
     if (fond.fichier) {
       const t = tailleFond(zoom); // taille d'une tuile à l'écran
@@ -51,6 +61,7 @@ export function initTable(): void {
   // Change la vue puis redessine.
   const regler = (v: Vue): void => {
     etat.vue = v; // nouvelle vue
+    if (!cadrage) zoomeSur = null; // un réglage à la main : le double-clic ne ramène plus en arrière
     afficher(); // redessine
     sauver(); // mémorise
   };
@@ -95,7 +106,7 @@ export function initTable(): void {
     sauver(); // mémorise
   });
   // « Voir tout » : une seule logique pour le bouton du volet et le glyphe de la table.
-  const voirTout = (): void => { const r = table.getBoundingClientRect(); regler(vueTout(etat.objets, r.width, r.height)); };
+  const voirTout = (): void => { const r = table.getBoundingClientRect(); regler(vueTout(etat.objets, r.width, r.height, 0.08, etat.fiches.map((o) => ({ x: o.x, y: o.y, w: o.w, h: hauteurFiche(o) })))); };
   byId('btn-recentrer').addEventListener('click', voirTout);
   byId('btn-voir-tout').addEventListener('click', voirTout);
   marquer(); // état initial
@@ -108,7 +119,41 @@ export function initTable(): void {
     return { x: e.clientX - r.left, y: e.clientY - r.top }; // position dans la table
   };
   objets = initObjets({ table, monde, etat, sauver }); // cartes posées sur la table
+  // Rectangles de tous les objets de la table, par identifiant (pour le double-clic).
+  const rectDe = (id: string): Rect | null => {
+    const c = etat.objets.find((o) => o.id === id); if (c) return { x: c.x, y: c.y, w: c.w, h: hauteurCarte(c) }; // une carte
+    const f = etat.fiches.find((o) => o.id === id); return f ? { x: f.x, y: f.y, w: f.w, h: hauteurFiche(f) } : null; // une fiche
+  };
+  // Cadre la vue sur un rectangle (sans compter comme un réglage manuel).
+  const cadrer = (r: Rect): void => { const t = table.getBoundingClientRect(); // la table
+    const volet = byId('volet').getBoundingClientRect(); // le volet vient sur la table : on cadre dans la partie libre
+    const cache = etat.volet ? Math.max(0, Math.min(t.width * 0.7, volet.right - t.left)) : 0; // largeur cachée à gauche
+    const v = vueSur(r, t.width - cache, t.height); // cadrage dans la zone libre
+    cadrage = true; regler({ ...v, tx: v.tx + cache }); cadrage = false; };
+  fiches = initFiches({
+    table, monde, etat, sauver, cadrer,
+    zExtremes: () => { const zs = [...etat.objets.map((o) => o.z), ...etat.fiches.map((o) => o.z), 0]; return { min: Math.min(...zs), max: Math.max(...zs) }; },
+  }); // fiches posées sur la table
+  // Double-clic ou double-toucher sur un objet : la vue le cadre en grand ; un second sur le même objet ramène la vue d'avant.
+  let dernier: { t: number; x: number; y: number } | null = null; // dernier toucher bref
+  let debutToucher: { t: number; x: number; y: number } | null = null; // toucher en cours
+  table.addEventListener('pointerdown', (e) => { debutToucher = e.isPrimary ? { t: performance.now(), x: e.clientX, y: e.clientY } : null; }, true);
+  table.addEventListener('pointerup', (e) => {
+    const d = debutToucher; debutToucher = null; // toucher fini
+    if (!d || !e.isPrimary || performance.now() - d.t > 350 || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 8) { dernier = null; return; } // trop long ou déplacé : pas un tap
+    const cible = document.elementFromPoint(e.clientX, e.clientY); // où on a touché (la table capture le pointeur : e.target serait elle)
+    if (cible?.closest('input, textarea, button, select, [contenteditable], .fp-aide, .fp-menu, .fp-bulle, .fp-option, .tb-radial, .fiche-edition, .poignee')) { dernier = null; return; } // un champ : le double-clic garde l'édition
+    const maintenant = performance.now();
+    if (!dernier || maintenant - dernier.t > 350 || Math.hypot(e.clientX - dernier.x, e.clientY - dernier.y) > 24) { dernier = { t: maintenant, x: e.clientX, y: e.clientY }; return; } // premier tap
+    dernier = null; // deuxième tap
+    const id = cible?.closest<HTMLElement>('[data-objet-id]')?.dataset.objetId; // objet touché
+    if (!id) return; // le vide
+    const r = rectDe(id); if (!r) return; // objet inconnu
+    if (zoomeSur === id && vueAvant) { const v = vueAvant; zoomeSur = null; vueAvant = null; cadrage = true; regler(v); cadrage = false; return; } // retour à la vue d'avant
+    const avant = etat.vue; cadrer(r); vueAvant = zoomeSur === null ? avant : vueAvant; zoomeSur = id; // cadre (on garde la toute première vue)
+  }, true);
   table.addEventListener('pointerdown', (e) => {
+    fiches?.deselectionner(); // idem pour les fiches
     objets?.deselectionner(); // un clic dans le vide désélectionne (les cartes arrêtent l'événement avant)
     table.setPointerCapture(e.pointerId); // on suit le doigt même hors de la table
     pointeurs.set(e.pointerId, position(e)); // retient
@@ -119,6 +164,7 @@ export function initTable(): void {
     }
   });
   table.addEventListener('pointermove', (e) => {
+    if (radialOuvert()) { pointeurs.delete(e.pointerId); depart = null; return; } // menu radial ouvert : le mouvement sert à viser, la table ne bouge pas
     const avant = pointeurs.get(e.pointerId); // dernière position de ce pointeur
     if (!avant) return; // pas enfoncé
     const p = position(e); // nouvelle position
