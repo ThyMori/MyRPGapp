@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.76.1 — 2026-12-16
+- Fiche posée sur la table : plus d'édition automatique à la pose, tous les champs restent modifiables
+
 ## 0.76.0 — 2026-12-16
 - Fiches de PJ posées sur la table (glisser depuis le volet, modifiables sur place), double-clic = cadrage, menu radial en camembert qui ne déplace plus la table
 
