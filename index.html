@@ -74,6 +74,19 @@
               <button class="btn" type="button" id="btn-recentrer">Recentrer la vue</button>
             </div>
           </details>
+          <!-- Section « Cartes » : dossiers, images et PDF -->
+          <details class="section" open>
+            <summary>Cartes</summary>
+            <div class="section-corps">
+              <div class="cartes-barre">
+                <button class="btn" type="button" id="btn-cartes-importer">Importer…</button>
+                <button class="btn" type="button" id="btn-cartes-dossier">Nouveau dossier</button>
+              </div>
+              <p class="section-titre"><span id="cartes-lieu"></span> <button class="lien" type="button" id="btn-cartes-racine">(racine)</button></p>
+              <div class="cartes-arbre" id="cartes-arbre"></div>
+              <input type="file" id="cartes-fichier" accept="image/*,application/pdf,.pdf" multiple hidden />
+            </div>
+          </details>
         </nav>
         <footer class="volet-pied">
           <button class="btn" type="button" id="btn-maj">Chercher une mise à jour</button>
