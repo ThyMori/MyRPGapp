@@ -9,6 +9,7 @@ import { loadJson, saveJson } from '../state/storage'; // mémoire locale
 import { byId, all } from './dom'; // éléments
 import { closeDrawer, currentScreen, showScreen } from './nav'; // navigation
 import { showToast } from './toast'; // messages
+import { ouvrirFenetre } from './fenetres'; // fenêtres flottantes
 import type { ScreenId } from '../state/settings'; // écrans
 
 // Une ligne de la boîte.
@@ -28,9 +29,13 @@ interface Section {
   rangees: () => Rangee[]; // lignes à afficher
 }
 
+const TITRES: Partial<Record<ScreenId, string>> = { characters: 'Personnage', fiche: 'Personnage BRP', perso: 'Fiche personnage', lonelog: 'Carnet', oracles: 'Oracle' }; // titres des fenêtres
+
 // Ouvre un écran « en gros plan » ; si on vient de la table, Retour y ramène.
+// Depuis la table : fenêtre flottante par-dessus la table (la table reste visible). Ailleurs : plein écran.
 function gros(ecran: ScreenId): void {
-  showScreen(ecran, currentScreen() === 'table' ? 'table' : null); // l'écran, avec retour éventuel
+  if (currentScreen() === 'table') { ouvrirFenetre(ecran, TITRES[ecran] ?? 'Fenêtre'); return; } // fenêtre flottante
+  showScreen(ecran, null); // plein écran
 }
 
 const SECTIONS: Section[] = [

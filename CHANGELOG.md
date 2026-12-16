@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.62.0 — 2026-12-16
+- Table : fiches, carnets et oracles s'ouvrent dans des fenêtres flottantes (déplacer, redimensionner, fermer)
+
 ## 0.61.0 — 2026-12-16
 - Table : portraits des joueurs en haut, barre de 8 raccourcis de jets en bas
 
