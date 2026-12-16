@@ -1050,3 +1050,78 @@
   font-size: 1.1em;
 }
 .tb-surface[data-peau='bureau'] .tb-fiche-ligne { color: var(--parchemin-encre); }
+
+/* Portraits des joueurs (haut de la table) et barre de raccourcis (bas). */
+.tb-portraits {
+  position: absolute;
+  left: 76px;
+  top: 8px;
+  right: 8px;
+  z-index: 2900;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  pointer-events: none;
+}
+.tb-portrait { display: flex; flex-direction: column; align-items: center; width: 4.6rem; cursor: grab; pointer-events: auto; touch-action: none; user-select: none; }
+.tb-portrait-rond {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 3.2rem;
+  height: 3.2rem;
+  font-family: var(--font-title);
+  font-size: 1.4rem;
+  font-weight: 700;
+  color: var(--parchemin);
+  background: radial-gradient(circle at 35% 28%, hsl(var(--tb-teinte) 45% 42%), hsl(var(--tb-teinte) 50% 18%));
+  border: 3px solid var(--or-clair);
+  border-radius: 50%;
+  box-shadow: 0 2px 6px var(--shade), 0 0 0 2px var(--or-ombre);
+}
+.tb-portrait:hover .tb-portrait-rond, .tb-portrait:focus-visible .tb-portrait-rond { filter: brightness(1.2); }
+.tb-portrait-nom {
+  max-width: 100%;
+  margin-top: 2px;
+  padding: 0 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.72rem;
+  color: var(--parchemin-encre);
+  background: var(--parchemin);
+  border: 1px solid var(--parchemin-bord);
+  border-radius: 8px;
+}
+.tb-raccourcis {
+  position: absolute;
+  left: 330px;
+  bottom: 0;
+  z-index: 2900;
+  display: flex;
+  gap: 4px;
+  max-width: calc(100% - 340px);
+  overflow-x: auto;
+  padding: 3px 6px 5px;
+  background: var(--plateau-bois);
+  border: 1px solid var(--parchemin-bord);
+  border-bottom: 0;
+  border-radius: 8px 8px 0 0;
+  cursor: default;
+}
+.tb-rac { display: flex; flex-direction: column; align-items: center; }
+.tb-rac-num { font-size: 0.65rem; color: var(--parchemin-trait); }
+.tb-rac-bouton {
+  min-width: 3.4rem;
+  min-height: 2rem;
+  white-space: nowrap;
+  padding: 2px 6px;
+  font: inherit;
+  font-size: 0.8rem;
+  color: var(--or-ombre);
+  background: radial-gradient(circle at 35% 28%, var(--or-clair), var(--or-fonce) 85%);
+  border: 2px solid var(--or-ombre);
+  border-radius: 16px;
+  cursor: pointer;
+}
+.tb-rac-bouton:hover { filter: brightness(1.12); }

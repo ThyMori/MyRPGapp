@@ -19,6 +19,7 @@ let lireModif: () => number = () => 0; // modificateur du prochain jet
 let noterJet: (j: Jet) => void = () => {}; // note le jet dans le journal
 export function brancherJets(modif: () => number, noter: (j: Jet) => void): void { lireModif = modif; noterJet = noter; }
 
+let modifSup = 0; // nombre ajouté par un raccourci (pour le prochain résultat)
 let choix: Choix = {}; // dés choisis
 let derniers: Choix = {}; // dernier jet (pour « Relancer »)
 let etapeSaisie = false; // la fenêtre montre-t-elle la saisie des dés réels ?
@@ -117,7 +118,9 @@ function texteDesTires(des: DeTire[]): string {
 // Montre le panneau de résultat.
 function afficherResultat(des: DeTire[]): void {
   const r = resumer(des); // résumé
-  const modif = lireModif(); // modificateur posé sur le plateau (remis à zéro par le journal après notre lecture)
+  const modif = lireModif() + modifSup; // plateau + raccourci
+  modifSup = 0; // consommé
+  // modificateur posé sur le plateau (remis à zéro par le journal après notre lecture)
   if (modif) r.lignes.push(`Modificateur${texteModif(modif)}`); // visible dans le résultat
   noterJet({ t: Date.now(), texte: `${texteDesTires(des)}${texteModif(modif)}`, detail: r.lignes.filter((l) => !l.startsWith('Modificateur')).join(' ; '), total: r.total + modif }); // journal
   const zone = byId('des-lignes'); // lignes
@@ -157,6 +160,14 @@ function valider(): void {
 // Lance tout de suite un dé du plateau (avec le modificateur) ; en mode dés réels, ouvre la saisie.
 export function lancerRapide(type: TypeDe): void {
   choix = { [type]: 1 }; // un seul dé
+  if (diceMode() === 'irl') { ouvrirLanceur(); return; } // dés réels : on saisit
+  jouer(tirer(choix, cryptoRng), true); // tirage puis animation
+}
+
+// Lance tout de suite un jet prêt (raccourci) : ces dés, plus ce nombre. En mode dés réels, ouvre la saisie.
+export function lancerChoix(c: Choix, extra: number): void {
+  choix = nettoyerChoix(c); // dés du raccourci
+  modifSup = extra; // ajouté au résultat
   if (diceMode() === 'irl') { ouvrirLanceur(); return; } // dés réels : on saisit
   jouer(tirer(choix, cryptoRng), true); // tirage puis animation
 }

@@ -85,7 +85,7 @@ function sauverPlis(): void {
 
 // Glisser-déposer d'une ligne vers la table (souris ou doigt, n'importe où sur la ligne). Un simple toucher ouvre en gros plan.
 // Sur téléphone, le tiroir se referme dès que la chose est saisie : elle reste en main jusqu'au dépôt.
-function brancherGlisse(ligne: HTMLElement, r: Rangee): void {
+export function brancherGlisse(ligne: HTMLElement, r: Rangee): void {
   ligne.addEventListener('pointerdown', (ev) => {
     if (ev.pointerType === 'mouse' && ev.button !== 0) return; // clic gauche seulement
     if ((ev.target as HTMLElement).closest('.boite-pnj')) return; // la pastille a son propre clic
@@ -163,9 +163,47 @@ function dessiner(s: Section, force = false): void {
   }
 }
 
+// Les personnages joueurs (ni PNJ ni photocopie), en rangées prêtes à ouvrir ou à poser.
+function rangeesJoueurs(): Rangee[] {
+  return SECTIONS.filter((s) => s.ecran === 'characters' || s.ecran === 'perso').flatMap((s) => s.rangees()).filter((r) => r.pnj?.est === false); // PJ seulement
+}
+
+let signaturePortraits = ''; // portraits affichés
+
+// Initiales d'un nom (deux lettres au plus).
+function initiales(nom: string): string {
+  return nom.trim().split(/\s+/).slice(0, 2).map((m) => m.charAt(0).toUpperCase()).join('') || '?'; // « Cedric Finalrest » → « CF »
+}
+
+// Teinte stable d'après le nom (0 à 359).
+function teinteDe(nom: string): number {
+  let h = 0; for (const c of nom) h = (h * 31 + c.codePointAt(0)!) % 360; // petit hachage
+  return h;
+}
+
+// Les médaillons des joueurs en haut de la table : toucher = gros plan, glisser = poser la fiche sur la table.
+function majPortraits(): void {
+  const zone = document.getElementById('tb-portraits'); // zone (absente avant le montage)
+  if (!zone) return;
+  const rangees = rangeesJoueurs(); // PJ
+  const sig = rangees.map((r) => r.cle).join('|'); // empreinte
+  if (sig === signaturePortraits) return; // rien n'a changé
+  signaturePortraits = sig; // retenue
+  zone.replaceChildren(...rangees.map((r) => {
+    const b = el('div', 'tb-portrait'); // médaillon
+    b.tabIndex = 0; b.setAttribute('role', 'button'); // clavier
+    b.style.setProperty('--tb-teinte', String(teinteDe(r.titre))); // couleur propre au personnage
+    b.title = `${r.titre} : toucher pour ouvrir, glisser sur la table pour poser la fiche`; // aide
+    b.append(el('span', 'tb-portrait-rond', initiales(r.titre)), el('span', 'tb-portrait-nom', r.titre)); // rond et nom
+    brancherGlisse(b, r); // même geste que la boîte
+    return b;
+  }));
+}
+
 // Redessine toutes les sections qui ont changé.
 export function majBoite(): void {
   for (const s of SECTIONS) dessiner(s); // une par une
+  majPortraits(); // médaillons de la table
 }
 
 // Monte les sous-menus sous leurs entrées du menu de gauche.

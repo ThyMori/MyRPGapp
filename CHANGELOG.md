@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.61.0 — 2026-12-16
+- Table : portraits des joueurs en haut, barre de 8 raccourcis de jets en bas
+
 ## 0.60.0 — 2026-12-16
 - Table façon Fantasy Grounds : bureau en bois, parchemin, boutons dorés, plateau de dés avec modificateur, journal des jets
 
