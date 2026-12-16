@@ -165,3 +165,13 @@ body.glisse-carte { cursor: grabbing; user-select: none; -webkit-user-select: no
 .fiche-edition { position: absolute; inset: 0; cursor: move; background: hsl(210 30% 60% / 0.12); touch-action: none; }
 .fiche-grip { position: absolute; display: grid; place-items: center; color: var(--accent-ink); background: var(--accent); cursor: nwse-resize; touch-action: none; }
 .fiche-fin { position: absolute; display: grid; place-items: center; padding: 0; min-height: 0; min-width: 0; color: var(--accent-ink); background: var(--accent); border: 2px solid var(--accent-strong); border-radius: 50%; cursor: pointer; }
+
+/* Jetons de personnages : médaillons discrets en haut à droite de la table, et jetons ronds posés sur la table. */
+.jetons-bande { position: absolute; top: 10px; right: 10px; z-index: 5; display: flex; gap: 6px; max-width: 60%; flex-wrap: wrap; justify-content: flex-end; opacity: 0.8; }
+.jetons-bande[hidden] { display: none; }
+.jeton-medaillon, .objet-jeton { display: grid; place-items: center; border-radius: 50%; color: #fff; font-weight: 700; text-shadow: 0 1px 2px hsl(0 0% 0% / 0.6); background: hsl(var(--jeton-teinte) 55% 40%); border: 2px solid hsl(var(--jeton-teinte) 60% 72%); box-shadow: 0 2px 8px var(--shade); }
+.jeton-medaillon { width: 40px; height: 40px; min-height: 0; min-width: 0; padding: 0; font-size: 0.8rem; cursor: grab; touch-action: pan-y; }
+.jeton-medaillon:hover, .jeton-medaillon:focus-visible { opacity: 1; border-color: #fff; }
+.objet-jeton { position: absolute; box-sizing: border-box; touch-action: none; user-select: none; -webkit-user-select: none; line-height: 1; border-width: max(1px, 0.06em); }
+.jeton-texte { pointer-events: none; }
+.jeton-edition { border-radius: 50%; }

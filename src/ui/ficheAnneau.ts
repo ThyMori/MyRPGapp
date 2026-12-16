@@ -17,7 +17,10 @@ const NS = 'http://www.w3.org/2000/svg'; // espace de noms SVG
 // Ce que rend creerFeuille : la feuille (à placer dans une boîte ou sur la table), son démarrage et sa fermeture.
 export interface FeuilleAnneau { feuille: HTMLElement; demarrer: () => void; fermer: (garder?: boolean) => void }
 // Options de la feuille : la fiche, son enregistrement, et l'échelle à l'écran (pour garder les bulles lisibles).
-export interface OptionsFeuille { fiche: FicheAnneau; enregistrer: (f: FicheAnneau) => void; echelle: () => number }
+export interface OptionsFeuille { fiche: FicheAnneau; enregistrer: (f: FicheAnneau) => void; echelle: () => number; verrou?: boolean } // verrou : feuille posée sur la table (seuls Endurance/Espoir actuels et les états se changent)
+
+// Ce qui reste modifiable sur la table : les boutons − / +, les cases d'état et la blessure.
+const LIBRES = ['Épuisé', 'Mélancolique', 'Blessé', 'Blessure']; // noms accessibles des champs libres
 
 // Construit la feuille de la fiche (1100 × 851 unités). Elle n'est pas attachée : l'appelant la place, puis appelle demarrer().
 export function creerFeuille(o: OptionsFeuille): FeuilleAnneau {
@@ -332,7 +335,7 @@ export function creerFeuille(o: OptionsFeuille): FeuilleAnneau {
     for (const r of rafraichir) r(); // premier calcul
     return {
       feuille,
-      demarrer: () => { for (const a of ajusteurs) a(); for (const r of rafraichir) r(); }, // tailles ajustées et valeurs calculées (feuille attachée)
+      demarrer: () => { if (o.verrou) for (const e of feuille.querySelectorAll<HTMLElement>('input, textarea, button, select')) if (!e.classList.contains('fp-pas') && !LIBRES.includes(e.getAttribute('aria-label') ?? '')) e.inert = true; /* tout le reste est en lecture seule sur la table */ for (const a of ajusteurs) a(); for (const r of rafraichir) r(); }, // tailles ajustées et valeurs calculées (feuille attachée)
       fermer: (garder = true) => { window.clearTimeout(minuteur); if (garder) o.enregistrer(f); fermerMenu(); fermerBulle(); ac.abort(); }, // enregistre, ferme menus et bulles, retire les écouteurs
     };
 }

@@ -1,0 +1,173 @@
+// Jetons de personnages : la bande discrète de médaillons (un par fiche posée sur la table) et les jetons ronds posés sur la table.
+// Glisser un médaillon vers la table pose un jeton. Un jeton est verrouillé par défaut ; appui long ou clic droit : menu radial.
+import { bibliotheque, ficheDe, surChangement } from '../state/pjAnneau'; // bibliothèque partagée
+import { abrege, deplacerJeton, garderJetons, ordreJeton, pincerJeton, poserJeton, redimensionnerJeton, retirerJeton, teinte, type ObjetJeton } from '../table/jetons'; // données des jetons
+import type { EtatTable } from '../table/etat'; // état de la table
+import { versCanevas } from '../table/vue'; // géométrie de la vue
+import { armerGlisser, brancherDepot, type Glissee } from '../ui/pontCartes'; // glisser depuis un médaillon
+import { ouvrirRadial, radialOuvert, type EntreeRadial } from '../ui/menuRadial'; // menu radial
+import { armerAppuiLong } from '../ui/appuiLong'; // appui long
+import { showToast } from '../ui/toast'; // messages
+
+// Ce que la table fournit.
+export interface FournituresJetons {
+  table: HTMLElement; // zone de la table
+  monde: HTMLElement; // repère du canevas
+  bande: HTMLElement; // conteneur des médaillons (hors du canevas)
+  etat: EtatTable; // état
+  sauver: () => void; // sauvegarde différée
+  zExtremes: () => { min: number; max: number }; // plus petit et plus grand z de tous les objets
+  voirFiche: (persoId: string) => void; // cadre la fiche posée du personnage, ou l'ouvre en grand
+}
+
+// Ce que rend le module.
+export interface JetonsTable {
+  redessiner: () => void; // la vue a changé : replace les boutons
+  deselectionner: () => void; // clic dans le vide
+  rafraichir: () => void; // les fiches posées ont changé : refait les médaillons
+}
+
+interface Dessin { el: HTMLElement; edition: HTMLElement | null; fin: HTMLElement | null; grip: HTMLElement | null } // un jeton dessiné
+
+// Le nom du personnage (ou « ? »).
+const nomDe = (persoId: string): string => ficheDe(persoId)?.nom ?? '?';
+
+export function initJetons(f: FournituresJetons): JetonsTable {
+  const { table, monde, bande, etat } = f; // raccourcis
+  const dessins = new Map<string, Dessin>(); // id → dessin
+  let choisi: string | null = null; // jeton en édition
+  const zoom = (): number => etat.vue.zoom; // zoom courant
+  const trouver = (id: string | null): ObjetJeton | undefined => (id === null ? undefined : etat.jetons.find((o) => o.id === id)); // l'objet
+  const remplacer = (n: ObjetJeton): void => { etat.jetons = etat.jetons.map((o) => (o.id === n.id ? n : o)); }; // met à jour
+
+  // Peint un rond (jeton ou médaillon) : teinte du personnage et nom abrégé.
+  const peindre = (el: HTMLElement, persoId: string): void => {
+    el.style.setProperty('--jeton-teinte', String(teinte(persoId))); // couleur propre au personnage
+    el.textContent = abrege(nomDe(persoId)); // texte sûr
+    el.title = nomDe(persoId); // nom entier au survol
+  };
+
+  // Place un jeton.
+  const placer = (o: ObjetJeton, d: Dessin): void => {
+    d.el.style.cssText = `left:${o.x}px;top:${o.y}px;width:${o.w}px;height:${o.w}px;z-index:${o.z};font-size:${o.w * 0.36}px`; // place (le repère est déjà zoomé)
+    d.el.style.setProperty('--jeton-teinte', String(teinte(o.persoId))); // couleur
+    d.el.classList.toggle('en-edition', o.id === choisi); // marque
+    const z = zoom(); // les boutons gardent leur taille à l'écran
+    if (d.fin) d.fin.style.cssText = `width:${36 / z}px;height:${36 / z}px;font-size:${18 / z}px;right:${-12 / z}px;top:${-12 / z}px;border-width:${2 / z}px`;
+    if (d.grip) d.grip.style.cssText = `width:${36 / z}px;height:${36 / z}px;font-size:${18 / z}px;right:${-12 / z}px;bottom:${-12 / z}px`;
+    d.el.style.outline = o.id === choisi ? `${2 / z}px solid var(--accent)` : ''; // cadre de sélection
+  };
+  const etiqueter = (o: ObjetJeton, d: Dessin): void => { // texte (garde les boutons d'édition)
+    let t = d.el.querySelector<HTMLElement>('.jeton-texte'); if (!t) { t = document.createElement('span'); t.className = 'jeton-texte'; d.el.prepend(t); }
+    t.textContent = abrege(nomDe(o.persoId)); d.el.title = nomDe(o.persoId); // texte sûr
+  };
+
+  const entrees = (id: string): EntreeRadial[] => {
+    const o = trouver(id); if (!o) return []; // disparu
+    const l: EntreeRadial[] = [];
+    if (choisi === id) l.push({ libelle: 'Terminer', signe: '✓', action: () => choisir(null) });
+    else l.push({ libelle: 'Modifier', signe: '✥', action: () => choisir(id) }); // déplacer, redimensionner
+    l.push({ libelle: 'La fiche', signe: '▭', action: () => f.voirFiche(o.persoId) }); // même effet que le double-clic
+    l.push({ libelle: 'Devant', signe: '▲', action: () => { etat.jetons = ordreJeton(etat.jetons, id, f.zExtremes().max + 1); modifie(); } });
+    l.push({ libelle: 'Derrière', signe: '▼', action: () => { etat.jetons = ordreJeton(etat.jetons, id, f.zExtremes().min - 1); modifie(); } });
+    l.push({ libelle: 'Supprimer', signe: '🗑', danger: true, action: () => { etat.jetons = retirerJeton(etat.jetons, id); if (choisi === id) choisi = null; modifie(); } }); // seulement ce jeton
+    return l;
+  };
+
+  // Calque d'édition : un doigt déplace, deux doigts redimensionnent, poignée ◢, ✓ pour finir.
+  const creerEdition = (id: string, d: Dessin): void => {
+    const calque = document.createElement('div'); calque.className = 'fiche-edition jeton-edition';
+    const fin = document.createElement('button'); fin.type = 'button'; fin.className = 'fiche-fin'; fin.textContent = '✓'; fin.setAttribute('aria-label', 'Terminer la modification');
+    const grip = document.createElement('div'); grip.className = 'fiche-grip'; grip.textContent = '◢'; grip.setAttribute('aria-label', 'Redimensionner');
+    d.el.append(calque, fin, grip); d.edition = calque; d.fin = fin; d.grip = grip;
+    fin.addEventListener('pointerdown', (e) => e.stopPropagation()); fin.addEventListener('click', () => choisir(null));
+    const pos = (e: PointerEvent): { x: number; y: number } => { const r = table.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+    const doigts = new Map<number, { x: number; y: number }>();
+    let depart: { o: ObjetJeton; p: { x: number; y: number }; d: number } | null = null;
+    const commencer = (): void => { const o = trouver(id); const [a, b] = [...doigts.values()]; depart = o && a ? { o, p: a, d: b ? Math.hypot(b.x - a.x, b.y - a.y) : 0 } : null; };
+    const maj = (n: ObjetJeton): void => { remplacer({ ...n, z: trouver(id)?.z ?? n.z }); const o = trouver(id); if (o) placer(o, d); f.sauver(); };
+    calque.addEventListener('pointerdown', (e) => { if (e.button !== 0) return; e.stopPropagation(); calque.setPointerCapture(e.pointerId); doigts.set(e.pointerId, pos(e)); commencer(); });
+    calque.addEventListener('pointermove', (e) => {
+      if (!doigts.has(e.pointerId) || !depart) return;
+      doigts.set(e.pointerId, pos(e));
+      if (doigts.size >= 2 && depart.d > 1) { const [a, b] = [...doigts.values()]; maj(pincerJeton(depart.o, Math.hypot(b.x - a.x, b.y - a.y) / depart.d)); }
+      else { const [a] = [...doigts.values()]; maj(deplacerJeton(depart.o, (a.x - depart.p.x) / zoom(), (a.y - depart.p.y) / zoom())); }
+    });
+    const lever = (e: PointerEvent): void => { doigts.delete(e.pointerId); commencer(); };
+    calque.addEventListener('pointerup', lever); calque.addEventListener('pointercancel', lever);
+    let g: { o: ObjetJeton; x: number; y: number } | null = null;
+    grip.addEventListener('pointerdown', (e) => { const o = trouver(id); if (!o || e.button !== 0) return; e.stopPropagation(); grip.setPointerCapture(e.pointerId); g = { o, x: e.clientX, y: e.clientY }; });
+    grip.addEventListener('pointermove', (e) => { if (g) maj(redimensionnerJeton(g.o, (e.clientX - g.x) / zoom(), (e.clientY - g.y) / zoom())); });
+    const finGrip = (): void => { g = null; }; grip.addEventListener('pointerup', finGrip); grip.addEventListener('pointercancel', finGrip);
+  };
+
+  // Crée le dessin d'un jeton.
+  const creer = (o: ObjetJeton): Dessin => {
+    const el = document.createElement('div'); el.className = 'objet-jeton'; el.dataset.objetId = o.id; el.dataset.objetType = 'jeton'; monde.append(el); // sur la table
+    const d: Dessin = { el, edition: null, fin: null, grip: null };
+    el.addEventListener('pointerdown', (e) => { if (e.button === 0) armerAppuiLong(e, (x, y, pid) => ouvrirRadial(table, x, y, entrees(o.id), pid)); }); // appui long : menu (la table peut encore bouger avant)
+    el.addEventListener('contextmenu', (e) => { e.preventDefault(); if (!radialOuvert()) ouvrirRadial(table, e.clientX, e.clientY, entrees(o.id)); });
+    return d;
+  };
+
+  // Met tout d'accord avec les données.
+  const synchroniser = (): void => {
+    const ids = new Set(etat.jetons.map((o) => o.id));
+    for (const [id, d] of dessins) if (!ids.has(id)) { d.el.remove(); dessins.delete(id); } // dessins sans objet
+    for (const o of etat.jetons) {
+      let d = dessins.get(o.id); if (!d) { d = creer(o); dessins.set(o.id, d); }
+      etiqueter(o, d);
+      if (o.id === choisi && !d.edition) creerEdition(o.id, d);
+      if (o.id !== choisi && d.edition) { d.edition.remove(); d.fin?.remove(); d.grip?.remove(); d.edition = d.fin = d.grip = null; }
+      placer(o, d);
+    }
+    if (choisi !== null && !ids.has(choisi)) choisi = null;
+  };
+  const modifie = (): void => { synchroniser(); f.sauver(); };
+  const choisir = (id: string | null): void => { if (choisi === id) return; choisi = id; synchroniser(); };
+
+  // Bande de médaillons : un par personnage dont la fiche est posée sur la table.
+  let signature = ''; // personnages et noms déjà montrés (pour ne pas tout refaire inutilement)
+  const medaillons = (): void => {
+    const sig = etat.fiches.map((x) => `${x.persoId}:${nomDe(x.persoId)}`).join('|'); // ce qui compte
+    if (sig === signature) return; signature = sig;
+    bande.replaceChildren();
+    const vus = new Set<string>();
+    for (const fi of etat.fiches) {
+      if (vus.has(fi.persoId) || !ficheDe(fi.persoId)) continue; vus.add(fi.persoId); // un seul par personnage
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'jeton-medaillon'; peindre(b, fi.persoId);
+      b.setAttribute('aria-label', `Jeton de ${nomDe(fi.persoId)} : glisser vers la table`);
+      const aGlisse = armerGlisser(b, () => ({ jeton: { persoId: fi.persoId }, nom: nomDe(fi.persoId) }), () => undefined); // glisser = poser un jeton
+      b.addEventListener('click', () => { if (!aGlisse()) f.voirFiche(fi.persoId); }); // toucher : va à la fiche
+      bande.append(b);
+    }
+    bande.hidden = vus.size === 0; // rien à montrer sans fiche posée
+  };
+
+  // Jeton lâché depuis un médaillon.
+  brancherDepot((c: Glissee, clientX: number, clientY: number) => {
+    if (!('jeton' in c)) return; // une carte ou une fiche : un autre module
+    const r = table.getBoundingClientRect(); const v = etat.vue;
+    const centre = versCanevas(v, clientX - r.left, clientY - r.top);
+    const avant = etat.jetons.length;
+    etat.jetons = poserJeton(etat.jetons, crypto.randomUUID(), c.jeton.persoId, centre, r.width / v.zoom, f.zExtremes().max);
+    if (etat.jetons.length === avant) { showToast('Trop de jetons sur la table.', 'error'); return; }
+    modifie();
+  });
+
+  // Un personnage a changé (nom) ou disparu : on met les jetons et médaillons à jour.
+  surChangement(() => {
+    const restants = garderJetons(etat.jetons, new Set(bibliotheque().fiches.map((x) => x.id)));
+    if (restants.length !== etat.jetons.length) { etat.jetons = restants; f.sauver(); }
+    synchroniser(); medaillons();
+  });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && choisi && !document.querySelector('dialog[open]')) { const t = e.target as HTMLElement | null; if (!t || (t.tagName !== 'INPUT' && t.tagName !== 'TEXTAREA')) choisir(null); } });
+
+  etat.jetons = garderJetons(etat.jetons, new Set(bibliotheque().fiches.map((x) => x.id))); // au démarrage
+  synchroniser(); medaillons();
+  return {
+    redessiner: () => { for (const o of etat.jetons) { const d = dessins.get(o.id); if (d) placer(o, d); } },
+    deselectionner: () => choisir(null),
+    rafraichir: medaillons,
+  };
+}

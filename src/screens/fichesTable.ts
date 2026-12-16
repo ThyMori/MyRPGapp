@@ -70,7 +70,7 @@ export function initFiches(f: FournituresFiches): FichesTable {
     const fiche = ficheDe(o.persoId); // le personnage
     if (!fiche) { d.feuille = null; return; } // disparu : sera retiré
     const m = creerFeuille({
-      fiche, enregistrer: (x) => { enregistrerFiche(x, d.source); }, // même donnée que le volet
+      fiche, verrou: true, enregistrer: (x) => { enregistrerFiche(x, d.source); }, // même donnée que le volet ; sur la table seuls Endurance, Espoir et les états se changent
       echelle: () => ((trouver(o.id)?.w ?? o.w) / FICHE_L) * zoom(), // échelle à l'écran (bulles et menus lisibles)
     });
     d.feuille = m; d.el.prepend(m.feuille); // sous le calque d'édition
