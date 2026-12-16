@@ -1171,3 +1171,4 @@
 .tb-fenetre-corps { position: relative; flex: 1; min-height: 0; }
 .tb-fenetre-coin { position: absolute; right: 0; bottom: 0; width: 22px; height: 22px; cursor: nwse-resize; touch-action: none; background: linear-gradient(135deg, transparent 55%, var(--parchemin-bord) 55%, var(--parchemin-bord) 62%, transparent 62%, transparent 72%, var(--parchemin-bord) 72%, var(--parchemin-bord) 79%, transparent 79%); }
 .tb-fenetre-pleine .tb-fenetre-coin { display: none; }
+.tb-portrait-rond { background-size: cover; background-position: center; }

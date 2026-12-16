@@ -10,10 +10,12 @@ import { byId, all } from './dom'; // éléments
 import { closeDrawer, currentScreen, showScreen } from './nav'; // navigation
 import { showToast } from './toast'; // messages
 import { ouvrirFenetre } from './fenetres'; // fenêtres flottantes
+import { COTE_PORTRAIT, carreCentral, clePortrait, nettoyerPortraits, type Portraits } from '../table/portraits'; // portraits
 import type { ScreenId } from '../state/settings'; // écrans
 
 // Une ligne de la boîte.
 interface Rangee {
+  portrait?: string; // clé du portrait (jeu:identifiant), pour les personnages
   cle: string; // identité stable (pour savoir si la liste a changé)
   titre: string; // nom
   sous: string; // petite ligne
@@ -42,7 +44,7 @@ const SECTIONS: Section[] = [
   { // fiches de l'Anneau Unique
     ecran: 'characters', vide: 'Aucune fiche : crée-en une.',
     rangees: () => entreesPerso().filter((e) => e.jeu === 'tor' && !e.copie).map((e) => ({
-      cle: `tor:${e.persoId}:${e.nom}:${e.pnj}`, titre: e.nom, sous: e.sous, chose: { sorte: 'perso', e },
+      cle: `tor:${e.persoId}:${e.nom}:${e.pnj}`, portrait: clePortrait('tor', e.persoId), titre: e.nom, sous: e.sous, chose: { sorte: 'perso', e },
       ouvrir: () => { if (characterOuvrir(e.persoId)) gros('characters'); },
       pnj: { est: e.pnj, basculer: () => { characterBasculerPnj(e.persoId); } },
     })),
@@ -50,7 +52,7 @@ const SECTIONS: Section[] = [
   { // fiches BRP
     ecran: 'perso', vide: 'Aucune fiche : crée-en une dans « Personnages BRP ».',
     rangees: () => entreesPerso().filter((e) => e.jeu === 'brp' && !e.copie).map((e) => ({
-      cle: `brp:${e.persoId}:${e.nom}:${e.pnj}`, titre: e.nom, sous: e.sous, chose: { sorte: 'perso', e },
+      cle: `brp:${e.persoId}:${e.nom}:${e.pnj}`, portrait: clePortrait('brp', e.persoId), titre: e.nom, sous: e.sous, chose: { sorte: 'perso', e },
       ouvrir: () => { const c = brpListe().find((x) => x.id === e.persoId); if (c) { brpOuvrir(c); gros('fiche'); } },
       pnj: { est: e.pnj, basculer: () => { brpBasculerPnj(e.persoId); } },
     })),
@@ -174,6 +176,25 @@ function rangeesJoueurs(): Rangee[] {
 }
 
 let signaturePortraits = ''; // portraits affichés
+let images: Portraits = nettoyerPortraits(loadJson('table.portraits')); // images des médaillons
+
+// Choisit une image, la découpe au carré central, la réduit (128 px, JPEG) et la garde pour ce personnage.
+function choisirImage(cle: string): void {
+  const champ = document.createElement('input'); champ.type = 'file'; champ.accept = 'image/*'; // sélecteur de fichier
+  champ.addEventListener('change', () => {
+    const f = champ.files?.[0]; if (!f) return; // rien choisi
+    void createImageBitmap(f).then((b) => {
+      const c = carreCentral(b.width, b.height); // carré central
+      const toile = document.createElement('canvas'); toile.width = COTE_PORTRAIT; toile.height = COTE_PORTRAIT; // petite toile
+      toile.getContext('2d')?.drawImage(b, c.x, c.y, c.c, c.c, 0, 0, COTE_PORTRAIT, COTE_PORTRAIT); // découpe et réduit
+      b.close(); // libère
+      images = { ...images, [cle]: toile.toDataURL('image/jpeg', 0.82) }; // gardé
+      saveJson('table.portraits', images); // sur l'appareil
+      signaturePortraits = ''; majPortraits(); // redessine
+    }).catch(() => showToast("Cette image n'a pas pu être lue.", 'error')); // illisible
+  });
+  champ.click(); // ouvre le sélecteur
+}
 
 // Initiales d'un nom (deux lettres au plus).
 function initiales(nom: string): string {
@@ -191,15 +212,20 @@ function majPortraits(): void {
   const zone = document.getElementById('tb-portraits'); // zone (absente avant le montage)
   if (!zone) return;
   const rangees = rangeesJoueurs(); // PJ
-  const sig = rangees.map((r) => r.cle).join('|'); // empreinte
+  const sig = rangees.map((r) => `${r.cle}${r.portrait && images[r.portrait] ? '+' : ''}`).join('|'); // empreinte (l'image compte)
   if (sig === signaturePortraits) return; // rien n'a changé
   signaturePortraits = sig; // retenue
   zone.replaceChildren(...rangees.map((r) => {
     const b = el('div', 'tb-portrait'); // médaillon
     b.tabIndex = 0; b.setAttribute('role', 'button'); // clavier
     b.style.setProperty('--tb-teinte', String(teinteDe(r.titre))); // couleur propre au personnage
-    b.title = `${r.titre} : toucher pour ouvrir, glisser sur la table pour poser la fiche`; // aide
-    b.append(el('span', 'tb-portrait-rond', initiales(r.titre)), el('span', 'tb-portrait-nom', r.titre)); // rond et nom
+    b.title = `${r.titre} : toucher pour ouvrir, glisser sur la table pour poser la fiche, clic droit ou double-clic pour choisir son image`; // aide
+    const img = r.portrait ? images[r.portrait] : undefined; // image choisie ?
+    const rond = el('span', 'tb-portrait-rond', img ? '' : initiales(r.titre)); // rond (initiales sans image)
+    if (img) rond.style.backgroundImage = `url(${img})`; // image du personnage
+    b.append(rond, el('span', 'tb-portrait-nom', r.titre)); // rond et nom
+    const cle = r.portrait; // clé
+    if (cle) { b.addEventListener('contextmenu', (e) => { e.preventDefault(); choisirImage(cle); }); b.addEventListener('dblclick', () => choisirImage(cle)); } // choisir l'image
     brancherGlisse(b, r); // même geste que la boîte
     return b;
   }));
