@@ -1,8 +1,20 @@
-// Géométrie de la vue : déplacement, zoom à la molette, pincement à deux doigts. Fonctions pures, testées.
-import { COORD_MAX, vueDepart, type ObjetTable, type Vue } from './model'; // types
+// Géométrie de la vue de la table : déplacement, zoom à la molette, pincement à deux doigts. Fonctions pures, testées.
+
+// La vue : décalage de l'écran (en pixels) et zoom. Un point du canevas (x, y) s'affiche en (x * zoom + tx, y * zoom + ty).
+export interface Vue {
+  tx: number; // décalage horizontal
+  ty: number; // décalage vertical
+  zoom: number; // 1 = taille réelle
+}
 
 export const ZOOM_MIN = 0.1; // on voit dix fois plus large que nature
 export const ZOOM_MAX = 4; // on agrandit quatre fois
+export const COORD_MAX = 1_000_000; // limite des coordonnées du canevas (infini « pratique »)
+
+// La vue de départ : origine en haut à gauche, taille réelle.
+export function vueDepart(): Vue {
+  return { tx: 0, ty: 0, zoom: 1 }; // neutre
+}
 
 // Ramène le zoom dans ses limites (et remet une vue illisible à zéro).
 export function borner(v: Vue): Vue {
@@ -15,11 +27,6 @@ export function borner(v: Vue): Vue {
 // Point de l'écran → point du canevas.
 export function versCanevas(v: Vue, px: number, py: number): { x: number; y: number } {
   return { x: (px - v.tx) / v.zoom, y: (py - v.ty) / v.zoom }; // inverse de la transformation
-}
-
-// Point du canevas → point de l'écran.
-export function versEcran(v: Vue, x: number, y: number): { px: number; py: number } {
-  return { px: x * v.zoom + v.tx, py: y * v.zoom + v.ty }; // transformation
 }
 
 // Fait glisser la vue de (dx, dy) pixels.
@@ -57,35 +64,9 @@ export function pincer(v0: Vue, a0: Pt, b0: Pt, a1: Pt, b1: Pt): Vue {
   return borner({ zoom, tx: mx - m0.x * zoom, ty: my - m0.y * zoom }); // le point suit les doigts
 }
 
-// Vue centrée sur un point du canevas, dans une fenêtre de largeur × hauteur pixels.
-export function centrerSur(x: number, y: number, zoom: number, largeur: number, hauteur: number): Vue {
-  const z = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, zoom)); // zoom borné
-  return borner({ zoom: z, tx: largeur / 2 - x * z, ty: hauteur / 2 - y * z }); // le point au milieu de la fenêtre
-}
-
-// Vue qui cadre UN objet : il remplit la fenêtre (à la marge près), pour le lire et l'éditer à l'aise.
-export function cadrer(o: { x: number; y: number; w: number; h: number }, largeur: number, hauteur: number, marge = 24): Vue {
-  const zx = (largeur - 2 * marge) / Math.max(1, o.w); // zoom pour la largeur
-  const zy = (hauteur - 2 * marge) / Math.max(1, o.h); // zoom pour la hauteur
-  return centrerSur(o.x + o.w / 2, o.y + o.h / 2, Math.min(zx, zy), largeur, hauteur); // centré sur l'objet
-}
-
-// Vue qui montre tous les objets (avec une marge en pixels). Sans objet : vue neutre centrée sur l'origine.
-export function toutVoir(objets: ObjetTable[], largeur: number, hauteur: number, marge = 40): Vue {
-  if (!objets.length) return centrerSur(0, 0, 1, largeur, hauteur); // table vide
-  const x0 = Math.min(...objets.map((o) => o.x)); // bord gauche
-  const y0 = Math.min(...objets.map((o) => o.y)); // bord haut
-  const x1 = Math.max(...objets.map((o) => o.x + o.w)); // bord droit
-  const y1 = Math.max(...objets.map((o) => o.y + o.h)); // bord bas
-  const zx = (largeur - 2 * marge) / Math.max(1, x1 - x0); // zoom pour la largeur
-  const zy = (hauteur - 2 * marge) / Math.max(1, y1 - y0); // zoom pour la hauteur
-  const zoom = Math.min(1, zx, zy); // jamais plus grand que nature
-  return centrerSur((x0 + x1) / 2, (y0 + y1) / 2, zoom, largeur, hauteur); // centré sur l'ensemble
-}
-
-// Pas de la grille de fond en pixels d'écran : 40 unités de canevas, ×5 tant que les traits seraient trop serrés (les traits restent alignés).
+// Pas de la grille en pixels d'écran : 40 unités de canevas, ×5 tant que les traits seraient trop serrés (les traits restent alignés).
 export function pasDeGrille(zoom: number, base = 40, minimum = 14): number {
-  let pas = base * zoom; // pas à l'écran
+  let pas = base * (Number.isFinite(zoom) && zoom > 0 ? zoom : 1); // pas à l'écran
   while (pas < minimum) pas *= 5; // trop serré : on ne dessine qu'un trait sur cinq
   return pas;
 }

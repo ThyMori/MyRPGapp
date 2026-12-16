@@ -1,0 +1,70 @@
+// État de la table : tout ce qui se sauvegarde (fond, vue, volet). Pur, sans DOM : séparé de l'affichage pour une future synchro multi-joueurs.
+import { borner, vueDepart, type Vue } from './vue'; // la vue (déplacement, zoom)
+
+// Un fond de table : « uni » (couleur pleine avec quadrillage) ou une texture (image CC0 dans public/table/).
+export interface Fond {
+  id: string; // identifiant gardé dans l'état
+  nom: string; // nom affiché
+  fichier: string; // image dans public/table/ ('' = couleur pleine)
+}
+
+// Les fonds proposés (le premier est celui de départ).
+export const FONDS: readonly Fond[] = [
+  { id: 'uni', nom: 'Uni avec quadrillage', fichier: '' },
+  { id: 'bois', nom: 'Bois', fichier: 'bois.jpg' },
+  { id: 'tapis-bleu', nom: 'Tapis bleu', fichier: 'tapis-bleu.jpg' },
+  { id: 'tapis-vert', nom: 'Tapis vert', fichier: 'tapis-vert.jpg' },
+];
+
+export const FOND_COTE = 512; // côté de l'image de texture, en pixels à zoom 100 %
+export const COULEUR_DEPART = '#2b2f36'; // gris ardoise : couleur de la table unie au départ
+export const VERSION_ETAT = 1; // à monter si la forme de l'état change
+
+// L'état complet de la table.
+export interface EtatTable {
+  version: number; // version du format
+  fond: string; // id du fond
+  couleur: string; // couleur du fond uni, « #rrggbb »
+  vue: Vue; // position et zoom
+  volet: boolean; // volet de gauche ouvert ?
+}
+
+// L'état d'une table neuve.
+export function etatDepart(): EtatTable {
+  return { version: VERSION_ETAT, fond: 'uni', couleur: COULEUR_DEPART, vue: vueDepart(), volet: true }; // départ
+}
+
+// Un identifiant de fond sûr (inconnu : « uni »).
+export function fondSur(id: unknown): string {
+  return typeof id === 'string' && FONDS.some((f) => f.id === id) ? id : 'uni'; // connu ou repli
+}
+
+// Le fond d'un identifiant.
+export function fondDe(id: unknown): Fond {
+  return FONDS.find((f) => f.id === fondSur(id)) ?? FONDS[0]; // trouvé
+}
+
+// Une couleur « #rrggbb » sûre (sinon la couleur de départ).
+export function couleurSure(c: unknown): string {
+  return typeof c === 'string' && /^#[0-9a-fA-F]{6}$/.test(c) ? c.toLowerCase() : COULEUR_DEPART; // forme stricte
+}
+
+// Taille d'une tuile de texture à l'écran : elle suit le zoom, dans des limites raisonnables.
+export function tailleFond(zoom: number): number {
+  return Math.round(Math.min(2048, Math.max(64, FOND_COTE * (Number.isFinite(zoom) ? zoom : 1)))); // pixels
+}
+
+// Nettoie un état lu du stockage (ou d'un futur fichier) : jamais d'erreur, toujours un état utilisable.
+export function nettoyerEtat(brut: unknown): EtatTable {
+  const base = etatDepart(); // valeurs de repli
+  if (typeof brut !== 'object' || brut === null) return base; // rien d'exploitable
+  const o = brut as Record<string, unknown>; // lecture champ par champ
+  const v = typeof o.vue === 'object' && o.vue !== null ? (o.vue as Record<string, unknown>) : {}; // vue brute
+  return {
+    version: VERSION_ETAT, // toujours la version courante
+    fond: fondSur(o.fond), // fond sûr
+    couleur: couleurSure(o.couleur), // couleur sûre
+    vue: borner({ tx: Number(v.tx), ty: Number(v.ty), zoom: Number(v.zoom) }), // vue bornée (absurde : neutre)
+    volet: typeof o.volet === 'boolean' ? o.volet : base.volet, // volet ouvert ou fermé
+  };
+}

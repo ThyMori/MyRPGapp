@@ -7,10 +7,6 @@ export default defineConfig({
   build: {
     // Dossier produit par "npm run build" et publié sur GitHub Pages.
     outDir: 'dist',
-    // La bibliothèque 3D est lourde : on la met dans son propre fichier pour que le cache la garde entre deux versions.
-    rollupOptions: { output: { manualChunks: (id: string) => (id.includes('node_modules/three') ? 'three' : undefined) } },
-    // Évite un avertissement inutile : le fichier 3D dépasse 500 ko, c'est attendu.
-    chunkSizeWarningLimit: 800,
   },
   test: {
     // Les tests vivent à côté du code, dans des fichiers *.test.ts.

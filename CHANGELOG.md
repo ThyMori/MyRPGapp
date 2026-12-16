@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.64.0 — 2026-12-16
+- Repartir de zéro : table (canevas infini), volet de menu à gauche, texture de table (uni quadrillé, bois, tapis bleu, tapis vert). L'ancienne app est dans le commit 57c94ec
+
 ## 0.63.0 — 2026-12-16
 - Table : images de portrait pour les médaillons des personnages
 
