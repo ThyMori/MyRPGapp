@@ -1,5 +1,6 @@
 // État de la table : tout ce qui se sauvegarde (fond, vue, volet). Pur, sans DOM : séparé de l'affichage pour une future synchro multi-joueurs.
 import { borner, vueDepart, type Vue } from './vue'; // la vue (déplacement, zoom)
+import { nettoyerObjets, type ObjetCarte } from './objets'; // cartes posées
 
 // Un fond de table : « uni » (couleur pleine avec quadrillage) ou une texture (image CC0 dans public/table/).
 export interface Fond {
@@ -27,11 +28,12 @@ export interface EtatTable {
   couleur: string; // couleur du fond uni, « #rrggbb »
   vue: Vue; // position et zoom
   volet: boolean; // volet de gauche ouvert ?
+  objets: ObjetCarte[]; // cartes posées sur la table
 }
 
 // L'état d'une table neuve.
 export function etatDepart(): EtatTable {
-  return { version: VERSION_ETAT, fond: 'uni', couleur: COULEUR_DEPART, vue: vueDepart(), volet: true }; // départ
+  return { version: VERSION_ETAT, fond: 'uni', couleur: COULEUR_DEPART, vue: vueDepart(), volet: true, objets: [] }; // départ
 }
 
 // Un identifiant de fond sûr (inconnu : « uni »).
@@ -66,5 +68,6 @@ export function nettoyerEtat(brut: unknown): EtatTable {
     couleur: couleurSure(o.couleur), // couleur sûre
     vue: borner({ tx: Number(v.tx), ty: Number(v.ty), zoom: Number(v.zoom) }), // vue bornée (absurde : neutre)
     volet: typeof o.volet === 'boolean' ? o.volet : base.volet, // volet ouvert ou fermé
+    objets: nettoyerObjets(o.objets), // cartes posées, nettoyées
   };
 }

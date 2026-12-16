@@ -14,6 +14,7 @@ import { ouvrirVisionneuse } from './visionneuseCarte'; // vue en grand
 import { miniature, reduireImage } from './imageReduite'; // réduction des images
 import { ouvrirPdf, pagePdfEnFichier } from './pdfCarte'; // lecture des PDF
 import { showToast } from './toast'; // messages
+import { armerGlisser, signalerGrille, signalerImagesEffacees } from './pontCartes'; // glisser vers la table
 
 const CLE = 'cartes'; // clé de stockage (la liste ; les images sont dans IndexedDB)
 
@@ -44,7 +45,7 @@ export function initVoletCartes(): void {
   // Applique une nouvelle bibliothèque, sauvegarde et redessine.
   const appliquer = (n: Bibliotheque): void => { bib = n; sauver(); dessiner(); }; // mise à jour
   // Efface des images de la banque.
-  const effacer = async (ids: string[]): Promise<void> => { if (ids.length === 0) return; const b = await obtenirBanque(); for (const id of ids) await b.supprimer(id); }; // effacement
+  const effacer = async (ids: string[]): Promise<void> => { if (ids.length === 0) return; signalerImagesEffacees(ids); const b = await obtenirBanque(); for (const id of ids) await b.supprimer(id); }; // effacement
 
   // Un petit bouton « ⋯ » d'actions.
   const boutonActions = (libelle: string, clic: () => void): HTMLButtonElement => {
@@ -103,7 +104,7 @@ export function initVoletCartes(): void {
     await ouvrirVisionneuse({
       nom: c.nom, image: img, w: c.w, h: c.h, grille: c.grille, // la carte
       renommer: (n) => { const avant = bib.cartes.find((x) => x.id === id)?.nom ?? c.nom; appliquer(renommerCarte(bib, id, n)); return bib.cartes.find((x) => x.id === id)?.nom ?? avant; }, // renommage depuis le titre
-      enregistrerGrille: (g) => { bib = reglerGrilleCarte(bib, id, g); sauver(); }, // grille enregistrée (la liste n'a pas besoin d'être redessinée)
+      enregistrerGrille: (g) => { bib = reglerGrilleCarte(bib, id, g); sauver(); signalerGrille(id, g); }, // grille enregistrée (la liste n'a pas besoin d'être redessinée)
     }); // vue en grand : zoom, hexagones, nom modifiable
   };
 
@@ -137,7 +138,9 @@ export function initVoletCartes(): void {
         const mini = document.createElement('span'); // miniature
         mini.className = 'cartes-mini'; // style
         nom.append(mini, document.createTextNode(c.nom)); // miniature + nom (texte)
-        nom.addEventListener('click', () => void ouvrirCarte(c.id)); // ouvre en grand
+        let mini64: string | undefined; // miniature chargée (sert d'aperçu pendant le glisser)
+        const aGlisse = armerGlisser(nom, () => { const x = bib.cartes.find((e) => e.id === c.id) ?? c; return { carteId: x.id, imageId: x.imageId, nom: x.nom, w: x.w, h: x.h, grille: x.grille }; }, () => mini64); // glisser la carte vers la table
+        nom.addEventListener('click', () => { if (!aGlisse()) void ouvrirCarte(c.id); }); // ouvre en grand (sauf après un glisser)
         const crayon = document.createElement('button'); // bouton « renommer » toujours visible
         crayon.type = 'button'; // pas d'envoi
         crayon.className = 'icon-btn cartes-plus'; // style
@@ -147,7 +150,7 @@ export function initVoletCartes(): void {
         crayon.addEventListener('click', (e) => { e.stopPropagation(); void renommerCarteUI(c.id); }); // renomme
         ligne.append(nom, crayon, boutonActions(`Actions de la carte ${c.nom}`, () => void actionsCarte(c.id))); // ligne
         conteneur.append(ligne); // ajoute
-        void obtenirBanque().then((b) => b.lire(c.imageId + MINI)).then((m) => { if (estImageSure(m)) mini.style.backgroundImage = `url(${m})`; }); // miniature chargée à part
+        void obtenirBanque().then((b) => b.lire(c.imageId + MINI)).then((m) => { if (estImageSure(m)) { mini.style.backgroundImage = `url(${m})`; mini64 = m; } }); // miniature chargée à part
       }
     };
     remplir(null, arbre, 0); // tout l'arbre

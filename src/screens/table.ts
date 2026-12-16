@@ -4,6 +4,7 @@ import { FONDS, couleurSure, fondDe, nettoyerEtat, tailleFond, type EtatTable } 
 import { deplacer, facteurMolette, pasDeGrille, pincer, vueDepart, zoomerAutour, type Pt, type Vue } from '../table/vue'; // géométrie
 import { byId } from '../ui/dom'; // recherche d'élément
 import { initVolet } from '../ui/volet'; // volet de gauche
+import { initObjets, type ObjetsTable } from './objetsTable'; // cartes posées
 
 const CLE = 'table-vierge'; // clé de stockage (les anciennes données de l'app ne sont pas touchées)
 
@@ -13,6 +14,7 @@ export function initTable(): void {
   const monde = byId('table-monde'); // repère du canevas
   const etat: EtatTable = nettoyerEtat(loadJson(CLE)); // état sauvegardé, nettoyé
   let minuteur: number | undefined; // sauvegarde différée
+  let objets: ObjetsTable | undefined; // cartes posées (créées plus bas)
 
   // Sauvegarde un peu plus tard (évite d'écrire à chaque mouvement).
   const sauver = (): void => {
@@ -24,6 +26,7 @@ export function initTable(): void {
   const afficher = (): void => {
     const { tx, ty, zoom } = etat.vue; // vue courante
     monde.style.transform = `translate(${tx}px, ${ty}px) scale(${zoom})`; // les objets suivent la vue
+    objets?.redessiner(); // les poignées suivent aussi
     const fond = fondDe(etat.fond); // fond choisi
     if (fond.fichier) {
       const t = tailleFond(zoom); // taille d'une tuile à l'écran
@@ -96,7 +99,9 @@ export function initTable(): void {
     const r = table.getBoundingClientRect(); // la table peut être décalée par le volet
     return { x: e.clientX - r.left, y: e.clientY - r.top }; // position dans la table
   };
+  objets = initObjets({ table, monde, etat, sauver }); // cartes posées sur la table
   table.addEventListener('pointerdown', (e) => {
+    objets?.deselectionner(); // un clic dans le vide désélectionne (les cartes arrêtent l'événement avant)
     table.setPointerCapture(e.pointerId); // on suit le doigt même hors de la table
     pointeurs.set(e.pointerId, position(e)); // retient
     table.classList.add('saisie'); // curseur « main fermée »

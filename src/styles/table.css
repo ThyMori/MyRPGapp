@@ -103,3 +103,34 @@
   .visionneuse-panneau { display: none; width: auto; max-height: 42dvh; border-left: 0; border-top: 1px solid var(--line); padding-bottom: calc(12px + var(--safe-bottom)); }
   .visionneuse.reglages-ouverts .visionneuse-panneau { display: grid; }
 }
+
+/* Cartes posées sur la table. */
+.objet-carte { position: absolute; touch-action: none; cursor: move; } /* touch-action : le code gère les gestes */
+.objet-clip { position: absolute; inset: 0; overflow: hidden; background: var(--bg-raised); box-shadow: 0 2px 12px var(--shade); }
+.objet-img, .objet-ombre { position: absolute; max-width: none; user-select: none; -webkit-user-drag: none; display: block; }
+.objet-ombre { opacity: 0.3; pointer-events: none; } /* image entière, pâle, pendant le rognage */
+.objet-ombre[hidden] { display: none; }
+.objet-grille { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.objet-carte.manquante .objet-clip::after { content: 'Image introuvable'; position: absolute; inset: 0; display: grid; place-items: center; color: var(--text-dim); font-size: 0.9rem; }
+.objet-carte.en-rognage .objet-clip { box-shadow: none; }
+
+/* Poignées, cadre et barre d'actions : en pixels d'écran, par-dessus la table. */
+.objet-calque { position: absolute; inset: 0; pointer-events: none; z-index: 5; }
+.objet-calque[hidden] { display: none; }
+.objet-cadre { position: absolute; border: 2px solid var(--accent); pointer-events: none; }
+.objet-cadre.rognage { border-style: dashed; border-color: var(--accent-strong); }
+.objet-poignee { position: absolute; width: 44px; height: 44px; margin: -22px 0 0 -22px; display: grid; place-items: center; pointer-events: auto; touch-action: none; }
+.objet-poignee[hidden] { display: none; }
+.objet-poignee span { width: 16px; height: 16px; border-radius: 50%; background: var(--accent); border: 2px solid var(--bg); }
+.objet-poignee.p-no, .objet-poignee.p-se { cursor: nwse-resize; }
+.objet-poignee.p-ne, .objet-poignee.p-so { cursor: nesw-resize; }
+.objet-poignee.p-n, .objet-poignee.p-s { cursor: ns-resize; }
+.objet-poignee.p-e, .objet-poignee.p-o { cursor: ew-resize; }
+.objet-barre { position: absolute; display: flex; gap: 4px; padding: 4px; max-width: calc(100% - 16px); overflow-x: auto; background: var(--bg-raised); border: 1px solid var(--line); border-radius: var(--radius); pointer-events: auto; touch-action: pan-x; }
+.objet-bouton { flex: none; min-width: 44px; min-height: 44px; padding: 0 10px; border-radius: 6px; background: transparent; color: var(--text); border: 0; font: inherit; cursor: pointer; white-space: nowrap; }
+.objet-bouton:hover { background: var(--bg-hover); }
+.objet-bouton[hidden] { display: none; }
+
+/* Carte qu'on glisse depuis le menu. */
+.carte-fantome { position: fixed; z-index: 100; width: 88px; height: 88px; margin: -44px 0 0 -44px; border-radius: 8px; border: 2px solid var(--accent); background: var(--bg-raised) center / cover no-repeat; opacity: 0.9; touch-action: none; box-shadow: 0 4px 16px var(--shade); }
+body.glisse-carte { cursor: grabbing; user-select: none; -webkit-user-select: none; }
