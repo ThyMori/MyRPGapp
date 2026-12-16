@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.73.0 — 2026-12-16
+- Fiche : Garant en liste, Particularités et Défauts sur 2 lignes, Connaissance des ennemis avec précision, particularité Arpenteur, chevron et libellés recalés
+
 ## 0.72.0 — 2026-12-16
 - Textures de la table refaites (bois, tapis feutrés, parchemin, cuir, ardoise, quadrillage), volet sans barre horizontale
 

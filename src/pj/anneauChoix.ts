@@ -1,22 +1,31 @@
 // Listes à choix de l'en-tête de la fiche de L'Anneau Unique : nom + petit rappel de règle (reformulé, court).
-import { CULTURES, VOCATIONS, nomCompetence } from './anneauDonnees'; // données de règles
+import { CULTURES, ENNEMIS, GARANTS, VOCATIONS, nomCompetence } from './anneauDonnees'; // données de règles
 
 export interface Choix { nom: string; aide: string } // un choix proposé : nom écrit sur la fiche + rappel de règle
-export type ChampChoix = 'culture' | 'avantage' | 'vocation' | 'niveauVie' | 'voieOmbre' | 'particularites' | 'defauts'; // champs à choix
+export type ChampChoix = 'culture' | 'avantage' | 'vocation' | 'niveauVie' | 'voieOmbre' | 'particularites' | 'defauts' | 'garant'; // champs à choix
 
 // Normalise un texte pour comparer (minuscules, sans accents ni apostrophes typographiques).
 export const normaliser = (t: string): string => t.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[’`]/g, "'").trim().toLowerCase();
 
+// Nom sans précision entre parenthèses : « Connaissance des ennemis (Orques) » → « Connaissance des ennemis ».
+export const racine = (t: string): string => t.replace(/\s*\([^)]*\)\s*$/, '');
+
+// Particularités qui demandent une précision (le nom devient « Nom (précision) »), avec les précisions proposées.
+export const PRECISIONS: Record<string, { question: string; choix: string[] }> = {
+  'connaissance des ennemis': { question: 'Quelle sorte d’ennemi ?', choix: ENNEMIS },
+};
+export const precisionsDe = (nom: string): { question: string; choix: string[] } | undefined => PRECISIONS[normaliser(racine(nom))]; // précisions d'une particularité
+
 // Cherche le choix qui correspond à une valeur écrite (nom exact, accents et casse ignorés).
-export const trouverChoix = (liste: Choix[], valeur: string): Choix | undefined => { const v = normaliser(valeur); return v === '' ? undefined : liste.find((c) => normaliser(c.nom) === v); };
+export const trouverChoix = (liste: Choix[], valeur: string): Choix | undefined => { const v = normaliser(racine(valeur)); return v === '' ? undefined : liste.find((c) => normaliser(c.nom) === v); };
 
 // Découpe un champ à choix multiples (« Beau, Fier ») en éléments propres.
 export const elements = (valeur: string): string[] => valeur.split(',').map((s) => s.trim()).filter((s) => s !== '');
 
 // Ajoute ou retire un nom dans un champ à choix multiples, sans toucher aux saisies libres déjà présentes.
 export const basculer = (valeur: string, nom: string): string => {
-  const els = elements(valeur); const n = normaliser(nom); // éléments actuels
-  const reste = els.filter((e) => normaliser(e) !== n); // sans le nom
+  const els = elements(valeur); const n = normaliser(racine(nom)); // éléments actuels
+  const reste = els.filter((e) => normaliser(racine(e)) !== n); // sans le nom (précision ignorée)
   return reste.length < els.length ? reste.join(', ') : [...els, nom].join(', '); // retiré s'il y était, ajouté sinon
 };
 
@@ -91,8 +100,9 @@ for (const c of CULTURES) for (const p of c.particularites) {
   const deja = PART_CULTURE.find((x) => x.nom === p); // déjà vue
   if (deja) deja.aide += `, ${c.nom}`; else PART_CULTURE.push({ nom: p, aide: `Trait de caractère. Culture : ${c.nom}` });
 }
-const PART_VOCATION: Choix[] = VOCATIONS.map((v) => ({ nom: v.particularite, aide: `Particularité de la vocation ${v.nom}.` })); // une par vocation
-export const PARTICULARITES: Choix[] = [...PART_CULTURE, ...PART_VOCATION].sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
+const PART_VOCATION: Choix[] = VOCATIONS.map((v) => ({ nom: v.particularite, aide: `Particularité de la vocation ${v.nom}.${v.ennemi ? ' À préciser : la sorte d’ennemi (Araignées, Hommes Malfaisants, Morts-Vivants, Orques, Trolls, Wargs).' : ''}` })); // une par vocation
+const ARPENTEUR: Choix = { nom: 'Arpenteur', aide: 'Mode Arpenteur (Héros solitaire) : particularité en plus. En voyage, tu es considéré comme Inspiré pour tous tes jets de compétence.' };
+export const PARTICULARITES: Choix[] = [...PART_CULTURE, ...PART_VOCATION, ARPENTEUR].sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
 
 // Liste des choix d'un champ ; le champ Défauts dépend de la voie de l'Ombre écrite (sinon tous les Défauts).
 export function choixDe(champ: ChampChoix, voieOmbre = ''): Choix[] {
@@ -100,6 +110,7 @@ export function choixDe(champ: ChampChoix, voieOmbre = ''): Choix[] {
     case 'culture': return CULTURES.map((c) => ({ nom: c.nom, aide: `${c.avantage} : ${c.resume} Niveau de vie ${c.niveauVie}. Compétences favorites au choix : ${c.favorites.map(nomCompetence).join(' ou ')}.` }));
     case 'avantage': return CULTURES.map((c) => ({ nom: c.avantage, aide: `${c.resume} (${c.nom})` }));
     case 'vocation': return VOCATIONS.map((v) => ({ nom: v.nom, aide: `Favorites : ${v.favorites.map(nomCompetence).join(', ')}. Particularité : ${v.particularite}. Voie de l’Ombre : ${v.voie}.` }));
+    case 'garant': return GARANTS.map((g) => ({ nom: g.nom, aide: `Bonus de Communauté : ${g.communaute}. Vocations favorites : ${g.vocations}.` }));
     case 'niveauVie': return NIVEAUX;
     case 'voieOmbre': return VOIES;
     case 'particularites': return PARTICULARITES;

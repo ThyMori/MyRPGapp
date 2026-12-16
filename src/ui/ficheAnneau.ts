@@ -4,7 +4,7 @@
 import { chargeAttirail, NOM_MAX, srAttribut, type FicheAnneau } from '../pj/anneau'; // fiche
 import { ATTRIBUTS, COMBAT, COMPETENCES, CULTURES, type Attr } from '../pj/anneauDonnees'; // listes
 import { AIDE_ATTRIBUT, AIDE_COMPETENCE, aideLibelle } from '../pj/anneauAides'; // rappels des libellés
-import { aideDe, basculer, choixDe, elements, normaliser, type ChampChoix } from '../pj/anneauChoix'; // listes à choix
+import { aideDe, basculer, choixDe, elements, normaliser, precisionsDe, racine, type ChampChoix } from '../pj/anneauChoix'; // listes à choix
 import { el } from './dom'; // éléments
 
 const L = 1100; // largeur de la feuille (unités)
@@ -147,29 +147,50 @@ export function ouvrirFiche(o: OptionsFiche): Promise<void> {
     nom.addEventListener('blur', () => { nom.value = f.nom; }); // jamais vide
 
     // — En-tête —
-    const ligneChamp = (lib: string, x: number, y: number, w: number, lire: () => string, ecrire: (v: string) => void): void => { texteImprime(lib, x, y + 8); const c = champ(x, y, w, lire, ecrire, lib); c.style.paddingLeft = `${Math.ceil(lib.length * 5.4 + 8)}px`; }; // libellé sur la ligne, écriture à sa droite
+    const decalageLib = (lib: string): number => Math.ceil(lib.length * 5 + 6); // place prise par le libellé imprimé
+    const ligneChamp = (lib: string, x: number, y: number, w: number, lire: () => string, ecrire: (v: string) => void): void => { texteImprime(lib, x, y + 8); const c = champ(x, y, w, lire, ecrire, lib); c.style.paddingLeft = `${decalageLib(lib)}px`; }; // libellé sur la ligne, écriture à sa droite
     // Champ à choix : saisie libre + bouton ▾ qui ouvre la liste (nom + rappel de règle) ; le texte libre reste enregistré tel quel.
     let menuOuvert: HTMLElement | null = null; // menu actuellement ouvert
     const fermerMenu = (): void => { menuOuvert?.remove(); menuOuvert = null; };
     document.addEventListener('pointerdown', (e) => { if (menuOuvert && e.target instanceof Node && !menuOuvert.contains(e.target) && !(e.target instanceof HTMLElement && e.target.classList.contains('fp-fleche'))) fermerMenu(); }, true); // toucher ailleurs ferme
     d.addEventListener('close', fermerMenu);
-    const ligneChoix = (lib: string, x: number, y: number, w: number, type: ChampChoix, lire: () => string, ecrire: (v: string) => void, multiple = false, apres?: (nom: string) => void): void => {
+    const CHEVRON = 'M1.5 3.5 6 8l4.5-4.5'; // petit chevron (tracé SVG 12 × 12)
+    // haut : si donné, le champ est une zone de plusieurs lignes (le libellé sert d'alinéa de la première ligne).
+    const ligneChoix = (lib: string, x: number, y: number, w: number, type: ChampChoix, lire: () => string, ecrire: (v: string) => void, multiple = false, apres?: (nom: string) => void, haut?: number): void => {
       texteImprime(lib, x, y + 8);
-      const c = champ(x, y, w - 22, lire, ecrire, lib); c.style.paddingLeft = `${Math.ceil(lib.length * 5.4 + 8)}px`;
+      let c: HTMLInputElement | HTMLTextAreaElement; // le champ
+      if (haut === undefined) { c = champ(x, y, w, lire, ecrire, lib); c.style.paddingLeft = `${decalageLib(lib)}px`; }
+      else {
+        c = zone(x, y, w, haut, lire, ecrire, lib); c.style.fontSize = '17px'; c.style.setProperty('--lh', '20px'); c.style.textIndent = `${decalageLib(lib)}px`; // départ 17 px sur lignes de 20
+        c.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); c.blur(); } }); // pas de retour à la ligne : on valide
+      }
+      c.style.paddingRight = '20px'; // la place du chevron
       const liste = (): ReturnType<typeof choixDe> => choixDe(type, f.voieOmbre); // choix du moment (Défauts selon la voie)
       const infobulle = (): void => { c.title = aideDe(liste(), lire(), multiple); }; // rappel de règle au survol
       infobulle(); c.addEventListener('input', infobulle);
-      const b = poser(el('button', 'fp-fleche', '▾'), x + w - 22, y, 22, 26); b.type = 'button'; b.setAttribute('aria-label', `Choisir : ${lib}`);
+      const b = poser(el('button', 'fp-fleche'), x + w - 20, y, 20, 24); b.type = 'button'; b.setAttribute('aria-label', `Choisir : ${lib}`); // chevron collé à droite, sur la ligne du champ
+      const sv = document.createElementNS(NS, 'svg'); sv.setAttribute('viewBox', '0 0 12 12'); sv.setAttribute('width', '11'); sv.setAttribute('height', '11'); const tr = document.createElementNS(NS, 'path'); tr.setAttribute('d', CHEVRON); sv.append(tr); b.append(sv);
       const appliquer = (v: string): void => { c.value = v; ecrire(v); changer(); c.dispatchEvent(new Event('input')); }; // met à jour champ, fiche et taille de police
+      const menuPrecision = (m: HTMLElement, nom: string, pr: { question: string; choix: string[] }): void => { // 2e étape : préciser (ex. sorte d'ennemi)
+        m.replaceChildren(el('p', 'fp-question', `${nom} : ${pr.question}`));
+        for (const q of pr.choix) {
+          const o = el('button', 'fp-option'); o.type = 'button'; o.append(el('strong', '', q));
+          o.addEventListener('click', () => { appliquer(basculer(lire(), `${nom} (${q})`)); fermerMenu(); }); m.append(o);
+        }
+      };
       b.addEventListener('click', () => {
         if (menuOuvert) { fermerMenu(); return; }
-        const m = poser(el('div', 'fp-menu'), Math.min(x, L - 330), y + 27, 320); m.setAttribute('role', 'listbox'); menuOuvert = m; // menu sous le champ, dans la feuille
+        const m = poser(el('div', 'fp-menu'), Math.min(x, L - 330), y + (haut ?? 24) + 3, 320); m.setAttribute('role', 'listbox'); menuOuvert = m; // menu sous le champ, dans la feuille
         for (const ch of liste()) {
           const o = el('button', 'fp-option'); o.type = 'button'; o.title = ch.aide; o.setAttribute('role', 'option');
-          const actif = (): boolean => elements(lire()).some((e) => normaliser(e) === normaliser(ch.nom)); o.classList.toggle('actif', actif()); // ✓ si déjà écrit
+          const actif = (): boolean => elements(lire()).some((e) => normaliser(racine(e)) === normaliser(ch.nom)); o.classList.toggle('actif', actif()); // ✓ si déjà écrit
           o.append(el('strong', '', ch.nom), el('span', '', ch.aide));
           o.addEventListener('click', () => {
-            if (multiple) { appliquer(basculer(lire(), ch.nom)); o.classList.toggle('actif', actif()); return; } // reste ouvert pour en choisir plusieurs
+            if (multiple) {
+              const pr = precisionsDe(ch.nom);
+              if (pr && !actif()) { menuPrecision(m, ch.nom, pr); return; } // à préciser avant d'ajouter
+              appliquer(basculer(lire(), ch.nom)); o.classList.toggle('actif', actif()); return; // reste ouvert pour en choisir plusieurs
+            }
             appliquer(ch.nom); apres?.(ch.nom); fermerMenu();
           });
           m.append(o);
@@ -186,14 +207,14 @@ export function ouvrirFiche(o: OptionsFiche): Promise<void> {
     ligneChoix('Culture héroïque', 40, 90, 240, 'culture', () => f.culture, (v) => { f.culture = v; }, false, remplir);
     ligneChoix('Avantage culturel', 40, 116, 240, 'avantage', () => f.avantage, (v) => { f.avantage = v; });
     ligneChoix('Vocation', 40, 142, 240, 'vocation', () => f.vocation, (v) => { f.vocation = v; });
-    ligneChamp('Âge', 295, 90, 62, () => f.age, (v) => { f.age = v; });
-    ligneChoix('Niveau de vie', 365, 90, 132, 'niveauVie', () => f.niveauVie, (v) => { f.niveauVie = v; });
+    ligneChamp('Âge', 295, 90, 54, () => f.age, (v) => { f.age = v; });
+    ligneChoix('Niveau de vie', 355, 90, 142, 'niveauVie', () => f.niveauVie, (v) => { f.niveauVie = v; });
     texteImprime('Trésor', 507, 88); poser(el('div', 'fp-carre'), 505, 104, 36, 36);
     nombre(505, 108, 36, 28, () => f.tresor, (v) => { f.tresor = Math.max(0, v); }, 'Trésor', 99999);
-    ligneChamp('Garant', 295, 116, 202, () => f.garant, (v) => { f.garant = v; });
+    ligneChoix('Garant', 295, 116, 202, 'garant', () => f.garant, (v) => { f.garant = v; });
     ligneChoix('Voie de l’Ombre', 295, 142, 246, 'voieOmbre', () => f.voieOmbre, (v) => { f.voieOmbre = v; });
-    ligneChoix('Particularités', 557, 90, 248, 'particularites', () => f.particularites, (v) => { f.particularites = v; }, true);
-    ligneChoix('Défauts', 557, 142, 248, 'defauts', () => f.defauts, (v) => { f.defauts = v; }, true);
+    ligneChoix('Particularités', 557, 86, 250, 'particularites', () => f.particularites, (v) => { f.particularites = v; }, true, undefined, 40); // deux lignes, la police se réduit s'il y en a plus
+    ligneChoix('Défauts', 557, 128, 250, 'defauts', () => f.defauts, (v) => { f.defauts = v; }, true, undefined, 38);
     poser(el('div', 'fp-boite'), 828, 92, 232, 170); // zone du portrait : notes libres
     zone(832, 96, 224, 162, () => f.notes, (v) => { f.notes = v; }, 'Portrait et notes');
 
@@ -212,7 +233,7 @@ export function ouvrirFiche(o: OptionsFiche): Promise<void> {
       losange(x + 105, 255, 100, 'SR', sr); sr.style.left = `${x + 80}px`; sr.style.top = `${242}px`; sr.style.width = '50px'; sr.style.height = '28px';
       aide(texteImprime('SR', x + 62, 283, 'fp-lib fp-lib-gras'), aideLibelle('SR'));
       const val = nombre(0, 0, 0, 0, () => f.attributs[a.id], (v) => { f.attributs[a.id] = Math.max(0, v); }, `Valeur ${a.nom}`, 20);
-      losange(x + 185, 236, 48, 'Valeur', val); aide(texteImprime('VALEUR', x + 168, 198, 'fp-lib fp-lib-gras'), aideLibelle('VALEUR'));
+      losange(x + 185, 236, 48, 'Valeur', val); aide(texteImprime('VALEUR', x + 219, 230, 'fp-lib fp-lib-gras fp-valeur'), aideLibelle('VALEUR'));
       const dv = derivee[a.id];
       const der = nombre(0, 0, 0, 0, dv.lire, dv.ecrire, dv.lib, 200);
       losange(x + 185, 292, 48, dv.lib, der); aide(texteImprime(dv.lib, x + 168, 320, 'fp-lib fp-lib-gras'), aideLibelle(dv.lib));
