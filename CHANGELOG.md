@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.70.2 — 2026-12-16
+- Fiche : Entrée valide la case en cours (Ctrl+Entrée dans les zones multilignes)
+
 ## 0.70.1 — 2026-12-16
 - Fiche : écriture qui s'adapte à la place, croix pour les favorites, colonne Notes et Casque corrigées, losanges recalés
 

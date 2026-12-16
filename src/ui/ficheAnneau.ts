@@ -40,6 +40,12 @@ export function ouvrirFiche(o: OptionsFiche): Promise<void> {
     const cadre = el('div', 'fiche-cadre'); // taille réelle de la feuille mise à l'échelle
     const feuille = el('div', 'fiche-feuille'); // la feuille (1100 × 851), réduite par transform
     feuille.style.width = `${L}px`; feuille.style.height = `${H}px`;
+    // Entrée valide la case en cours (on quitte le champ) ; dans une zone multiligne : Ctrl/Cmd + Entrée valide, Entrée va à la ligne.
+    feuille.addEventListener('keydown', (e) => {
+      const c = e.target;
+      if (e.key !== 'Enter') return;
+      if (c instanceof HTMLInputElement || (c instanceof HTMLTextAreaElement && (e.ctrlKey || e.metaKey))) { e.preventDefault(); (c as HTMLElement).blur(); }
+    });
     cadre.append(feuille); zoneDefile.append(cadre); d.append(tete, zoneDefile);
 
     // Échelle de la feuille.
