@@ -61,8 +61,9 @@
           </button>
         </header>
         <nav class="volet-contenu" id="volet-contenu" aria-label="Contenu du menu">
-          <!-- Section « Table » : le choix de la texture. D'autres sections viendront au fil des besoins. -->
-          <details class="section" open>
+          <!-- Sections du menu : repliées au démarrage (pas d'attribut « open »). -->
+          <!-- Section « Table » : le choix de la texture. -->
+          <details class="section">
             <summary>Table</summary>
             <div class="section-corps">
               <p class="section-titre">Texture</p>
@@ -75,7 +76,7 @@
             </div>
           </details>
           <!-- Section « Cartes » : dossiers, images et PDF -->
-          <details class="section" open>
+          <details class="section">
             <summary>Cartes</summary>
             <div class="section-corps">
               <div class="cartes-barre">
@@ -85,6 +86,19 @@
               <p class="section-titre"><span id="cartes-lieu"></span> <button class="lien" type="button" id="btn-cartes-racine">(racine)</button></p>
               <div class="cartes-arbre" id="cartes-arbre"></div>
               <input type="file" id="cartes-fichier" accept="image/*,application/pdf,.pdf" multiple hidden />
+            </div>
+          </details>
+          <!-- Section « PJ » : les fiches de personnages, rangées par jeu (sous-menus) -->
+          <details class="section">
+            <summary>PJ</summary>
+            <div class="section-corps">
+              <details class="sous-section">
+                <summary>L'Anneau Unique</summary>
+                <div class="section-corps">
+                  <button class="btn btn-primary" type="button" id="btn-pj-anneau-nouveau">Nouveau personnage</button>
+                  <div class="cartes-arbre" id="pj-anneau-liste"></div>
+                </div>
+              </details>
             </div>
           </details>
         </nav>

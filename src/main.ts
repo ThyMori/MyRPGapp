@@ -5,11 +5,13 @@ import '@fontsource/source-sans-3/latin-600.css'; // texte en gras
 import './styles/tokens.css'; // couleurs et tailles
 import './styles/base.css'; // base
 import './styles/table.css'; // table et volet
+import './styles/pj.css'; // fiches de personnages
 import { registerServiceWorker, updateAndReload } from './pwa/register'; // mode hors ligne
 import { initTable } from './screens/table'; // la table
 import { byId } from './ui/dom'; // recherche d'élément
 import { initToast } from './ui/toast'; // messages
 import { initVoletCartes } from './ui/voletCartes'; // section Cartes du volet
+import { initVoletPj } from './ui/voletPj'; // section PJ du volet
 import { VERSION } from './version'; // numéro de version
 
 // Fonctions posées par le script de sécurité de index.html.
@@ -26,6 +28,7 @@ try {
   initToast(); // messages
   initTable(); // table, volet, textures
   initVoletCartes(); // cartes : dossiers, images, PDF
+  initVoletPj(); // personnages : fiches de PJ
   byId('btn-maj').addEventListener('click', () => void updateAndReload()); // « Chercher une mise à jour »
   document.addEventListener('gesturestart', (e) => e.preventDefault()); // iPhone : pas de zoom par pincement
   void registerServiceWorker(); // mode hors ligne

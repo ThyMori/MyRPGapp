@@ -11,3 +11,11 @@ export function byId<T extends HTMLElement = HTMLElement>(id: string): T {
 export function all<T extends Element = HTMLElement>(selector: string, root: ParentNode = document): T[] {
   return Array.from(root.querySelectorAll<T>(selector)); // liste des éléments trouvés
 }
+
+// Crée un élément avec une classe et un texte (jamais de HTML : le texte passe par textContent).
+export function el<K extends keyof HTMLElementTagNameMap>(balise: K, classe: string, texte?: string): HTMLElementTagNameMap[K] {
+  const e = document.createElement(balise); // élément
+  if (classe !== '') e.className = classe; // style
+  if (texte !== undefined) e.textContent = texte; // texte
+  return e; // élément
+}

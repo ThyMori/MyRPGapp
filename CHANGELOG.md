@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.69.0 — 2026-12-16
+- Menu PJ : fiches de L'Anneau Unique (assistant de création, fiche éditable, renommer, dupliquer, supprimer) ; menus du volet repliés au démarrage
+
 ## 0.68.0 — 2026-12-16
 - Cartes verrouillées (appui long = menu radial pour modifier), croix d'annulation au glisser depuis le menu, pincement libre
 
