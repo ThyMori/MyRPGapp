@@ -1,12 +1,11 @@
 // Jetons de personnages : la bande discrète de médaillons (un par fiche posée sur la table) et les jetons ronds posés sur la table.
 // Glisser un médaillon vers la table pose un jeton. Un jeton est verrouillé par défaut ; appui long ou clic droit : menu radial.
 import { bibliotheque, ficheDe, surChangement } from '../state/pjAnneau'; // bibliothèque partagée
-import { largeurJeton, abrege, deplacerJeton, garderJetons, ordreJeton, pincerJeton, poserJeton, redimensionnerJeton, retirerJeton, teinte, type ObjetJeton } from '../table/jetons'; // données des jetons
+import { angleVers, largeurJeton, orienterJeton, abrege, deplacerJeton, garderJetons, ordreJeton, pincerJeton, poserJeton, redimensionnerJeton, retirerJeton, teinte, type ObjetJeton } from '../table/jetons'; // données des jetons
 import type { EtatTable } from '../table/etat'; // état de la table
 import { versCanevas } from '../table/vue'; // géométrie de la vue
 import { armerGlisser, brancherDepot, type Glissee } from '../ui/pontCartes'; // glisser depuis un médaillon
 import { ouvrirRadial, radialOuvert, type EntreeRadial } from '../ui/menuRadial'; // menu radial
-import { armerAppuiLong } from '../ui/appuiLong'; // appui long
 import { showToast } from '../ui/toast'; // messages
 
 // Ce que la table fournit.
@@ -35,8 +34,10 @@ const nomDe = (persoId: string): string => ficheDe(persoId)?.nom ?? '?';
 export function initJetons(f: FournituresJetons): JetonsTable {
   const { table, monde, bande, etat } = f; // raccourcis
   const dessins = new Map<string, Dessin>(); // id → dessin
-  let choisi: string | null = null; // jeton en édition
+  let choisi: string | null = null; // jeton en redimensionnement (poignées)
+  let selection: string | null = null; // jeton sélectionné (surbrillance)
   const zoom = (): number => etat.vue.zoom; // zoom courant
+  let dernierTap: { id: string; t: number; x: number; y: number } | null = null; // dernier toucher bref sur un jeton
   const trouver = (id: string | null): ObjetJeton | undefined => (id === null ? undefined : etat.jetons.find((o) => o.id === id)); // l'objet
   const remplacer = (n: ObjetJeton): void => { etat.jetons = etat.jetons.map((o) => (o.id === n.id ? n : o)); }; // met à jour
 
@@ -52,6 +53,10 @@ export function initJetons(f: FournituresJetons): JetonsTable {
     d.el.style.cssText = `left:${o.x}px;top:${o.y}px;width:${o.w}px;height:${o.w}px;z-index:${o.z};font-size:${o.w * 0.36}px`; // place (le repère est déjà zoomé)
     d.el.style.setProperty('--jeton-teinte', String(teinte(o.persoId))); // couleur
     d.el.classList.toggle('en-edition', o.id === choisi); // marque
+    d.el.classList.toggle('selection', o.id === selection); // jeton sélectionné
+    let fl = d.el.querySelector<HTMLElement>('.jeton-fleche'); // flèche d'orientation
+    if (o.angle === null) fl?.remove();
+    else { if (!fl) { fl = document.createElement('span'); fl.className = 'jeton-fleche'; fl.setAttribute('aria-hidden', 'true'); d.el.append(fl); } fl.style.transform = `rotate(${o.angle}deg)`; } // petite pointe sur le bord, tournée vers la direction regardée
     const z = zoom(); // les boutons gardent leur taille à l'écran
     if (d.fin) d.fin.style.cssText = `width:${36 / z}px;height:${36 / z}px;font-size:${18 / z}px;right:${-12 / z}px;top:${-12 / z}px;border-width:${2 / z}px`;
     if (d.grip) d.grip.style.cssText = `width:${36 / z}px;height:${36 / z}px;font-size:${18 / z}px;right:${-12 / z}px;bottom:${-12 / z}px`;
@@ -65,13 +70,29 @@ export function initJetons(f: FournituresJetons): JetonsTable {
   const entrees = (id: string): EntreeRadial[] => {
     const o = trouver(id); if (!o) return []; // disparu
     const l: EntreeRadial[] = [];
+    l.push({ libelle: 'La fiche', signe: '▭', action: () => f.voirFiche(o.persoId) }); // recadre sur la fiche posée ou l'ouvre en grand
     if (choisi === id) l.push({ libelle: 'Terminer', signe: '✓', action: () => choisir(null) });
-    else l.push({ libelle: 'Modifier', signe: '✥', action: () => choisir(id) }); // déplacer, redimensionner
-    l.push({ libelle: 'La fiche', signe: '▭', action: () => f.voirFiche(o.persoId) }); // même effet que le double-clic
+    else l.push({ libelle: 'Taille', signe: '⤢', action: () => choisir(id) }); // poignées et pincement
+    l.push({ libelle: 'Orientation', signe: '➤', action: () => orienter(id) }); // la flèche suit la souris, un clic valide
+    if (o.angle !== null) l.push({ libelle: 'Sans flèche', signe: '○', action: () => { remplacer(orienterJeton(o, null)); modifie(); } });
     l.push({ libelle: 'Devant', signe: '▲', action: () => { etat.jetons = ordreJeton(etat.jetons, id, f.zExtremes().max + 1); modifie(); } });
     l.push({ libelle: 'Derrière', signe: '▼', action: () => { etat.jetons = ordreJeton(etat.jetons, id, f.zExtremes().min - 1); modifie(); } });
-    l.push({ libelle: 'Supprimer', signe: '🗑', danger: true, action: () => { etat.jetons = retirerJeton(etat.jetons, id); if (choisi === id) choisi = null; modifie(); } }); // seulement ce jeton
+    l.push({ libelle: 'Supprimer', signe: '🗑', danger: true, action: () => { etat.jetons = retirerJeton(etat.jetons, id); if (choisi === id) choisi = null; if (selection === id) selection = null; modifie(); } }); // seulement ce jeton
     return l;
+  };
+
+  // Orientation « libre » (depuis le menu) : la flèche suit le pointeur, un clic ou Échap valide.
+  const orienter = (id: string): void => {
+    const d = dessins.get(id); if (!d) return;
+    const suivre = (e: PointerEvent): void => {
+      const o = trouver(id); if (!o) return;
+      const r = d.el.getBoundingClientRect(); const dx = e.clientX - (r.left + r.width / 2); const dy = e.clientY - (r.top + r.height / 2);
+      if (Math.hypot(dx, dy) < 4) return; // trop près du centre
+      remplacer(orienterJeton(o, angleVers(dx, dy))); placer(trouver(id) as ObjetJeton, d); // la flèche tourne
+    };
+    const fini = (e: Event): void => { e.stopPropagation(); window.removeEventListener('pointermove', suivre); window.removeEventListener('pointerdown', fini, true); window.removeEventListener('keydown', fini, true); f.sauver(); };
+    window.addEventListener('pointermove', suivre); window.addEventListener('pointerdown', fini, true); window.addEventListener('keydown', fini, true); // se termine au prochain toucher ou à la prochaine touche
+    showToast('Bouge la souris ou le doigt pour tourner la flèche, puis touche pour valider.', 'ok');
   };
 
   // Calque d'édition : un doigt déplace, deux doigts redimensionnent, poignée ◢, ✓ pour finir.
@@ -105,8 +126,41 @@ export function initJetons(f: FournituresJetons): JetonsTable {
   const creer = (o: ObjetJeton): Dessin => {
     const el = document.createElement('div'); el.className = 'objet-jeton'; el.dataset.objetId = o.id; el.dataset.objetType = 'jeton'; monde.append(el); // sur la table
     const d: Dessin = { el, edition: null, fin: null, grip: null };
-    el.addEventListener('pointerdown', (e) => { if (e.button === 0) armerAppuiLong(e, (x, y, pid) => ouvrirRadial(table, x, y, entrees(o.id), pid)); }); // appui long : menu (la table peut encore bouger avant)
-    el.addEventListener('contextmenu', (e) => { e.preventDefault(); if (!radialOuvert()) ouvrirRadial(table, e.clientX, e.clientY, entrees(o.id)); });
+    // Gestes : toucher = sélectionner ; glisser = déplacer ; appui long puis glisser = orienter ; double toucher = menu radial.
+    el.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 || choisi === o.id) return; // clic droit : menu ; en redimensionnement, le calque s'en occupe
+      e.stopPropagation(); // la table ne bouge pas
+      el.setPointerCapture(e.pointerId);
+      selection = o.id; for (const [i, x] of dessins) x.el.classList.toggle('selection', i === o.id); // sélectionné tout de suite
+      const x0 = e.clientX; const y0 = e.clientY; const t0 = performance.now(); // départ
+      let mode: 'attente' | 'deplacer' | 'orienter' = 'attente'; // ce que fait ce geste
+      let base = trouver(o.id); let derX = x0; let derY = y0; // jeton au départ, dernière position
+      const minuteur = window.setTimeout(() => { if (mode === 'attente') { mode = 'orienter'; el.classList.add('orientation'); } }, 450); // appui long : orientation
+      const bouge = (ev: PointerEvent): void => {
+        if (ev.pointerId !== e.pointerId) return;
+        derX = ev.clientX; derY = ev.clientY;
+        const cur = trouver(o.id); if (!cur || !base) return;
+        if (mode === 'attente' && Math.hypot(ev.clientX - x0, ev.clientY - y0) > 6) { window.clearTimeout(minuteur); mode = 'deplacer'; } // il a bougé avant l'appui long : on déplace
+        if (mode === 'deplacer') { remplacer(deplacerJeton(base, (ev.clientX - x0) / zoom(), (ev.clientY - y0) / zoom())); placer(trouver(o.id) as ObjetJeton, d); }
+        else if (mode === 'orienter') {
+          const r = el.getBoundingClientRect(); const dx = ev.clientX - (r.left + r.width / 2); const dy = ev.clientY - (r.top + r.height / 2);
+          if (Math.hypot(dx, dy) >= 4) { remplacer(orienterJeton(cur, angleVers(dx, dy))); placer(trouver(o.id) as ObjetJeton, d); } // la flèche suit le doigt
+        }
+      };
+      const fin = (ev: PointerEvent): void => {
+        if (ev.pointerId !== e.pointerId) return;
+        window.clearTimeout(minuteur); el.classList.remove('orientation');
+        el.removeEventListener('pointermove', bouge); el.removeEventListener('pointerup', fin); el.removeEventListener('pointercancel', fin);
+        if (mode !== 'attente') { f.sauver(); return; } // déplacé ou orienté : enregistré
+        if (performance.now() - t0 > 350) return; // appui long sans mouvement : rien
+        const maintenant = performance.now(); // un toucher bref
+        if (dernierTap && dernierTap.id === o.id && maintenant - dernierTap.t < 350 && Math.hypot(derX - dernierTap.x, derY - dernierTap.y) < 24) { dernierTap = null; ouvrirRadial(table, ev.clientX, ev.clientY, entrees(o.id)); } // double toucher : menu radial
+        else dernierTap = { id: o.id, t: maintenant, x: derX, y: derY };
+        base = undefined;
+      };
+      el.addEventListener('pointermove', bouge); el.addEventListener('pointerup', fin); el.addEventListener('pointercancel', fin);
+    });
+    el.addEventListener('contextmenu', (e) => { e.preventDefault(); if (!radialOuvert()) { selection = o.id; ouvrirRadial(table, e.clientX, e.clientY, entrees(o.id)); } });
     return d;
   };
 
@@ -161,13 +215,16 @@ export function initJetons(f: FournituresJetons): JetonsTable {
     if (restants.length !== etat.jetons.length) { etat.jetons = restants; f.sauver(); }
     synchroniser(); medaillons();
   });
+  document.addEventListener('keydown', (e) => { // Suppr : efface le jeton sélectionné (seulement lui)
+    const t = e.target as HTMLElement | null; if ((e.key === 'Delete') && selection && !document.querySelector('dialog[open]') && !(t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA'))) { etat.jetons = retirerJeton(etat.jetons, selection); selection = null; modifie(); }
+  });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && choisi && !document.querySelector('dialog[open]')) { const t = e.target as HTMLElement | null; if (!t || (t.tagName !== 'INPUT' && t.tagName !== 'TEXTAREA')) choisir(null); } });
 
   etat.jetons = garderJetons(etat.jetons, new Set(bibliotheque().fiches.map((x) => x.id))); // au démarrage
   synchroniser(); medaillons();
   return {
     redessiner: () => { for (const o of etat.jetons) { const d = dessins.get(o.id); if (d) placer(o, d); } },
-    deselectionner: () => choisir(null),
+    deselectionner: () => { selection = null; for (const d of dessins.values()) d.el.classList.remove('selection'); choisir(null); },
     rafraichir: medaillons,
   };
 }

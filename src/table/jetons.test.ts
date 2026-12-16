@@ -1,7 +1,7 @@
 import type { ObjetCarte } from './objets'; // carte
 import { grilleDefaut } from './grilleCarte'; // grille
 import { describe, expect, it } from 'vitest'; // outils de test
-import { largeurJeton, largeurJetonDepart, abrege, garderJetons, nettoyerJetons, ordreJeton, pincerJeton, poserJeton, redimensionnerJeton, retirerJeton, teinte, JETON_W_MIN } from './jetons'; // fonctions testées
+import { angleVers, orienterJeton, largeurJeton, largeurJetonDepart, abrege, garderJetons, nettoyerJetons, ordreJeton, pincerJeton, poserJeton, redimensionnerJeton, retirerJeton, teinte, JETON_W_MIN } from './jetons'; // fonctions testées
 
 describe('jetons de personnages', () => {
   it('abrège un nom', () => {
@@ -39,5 +39,16 @@ describe('jetons de personnages', () => {
     expect(largeurJeton([carte], { x: 5000, y: 100 }, 1300)).toBeCloseTo(largeurJetonDepart(1300)); // hors carte
     expect(largeurJeton([], { x: 0, y: 0 }, 1300, 17)).toBe(17); // sans grille : comme le dernier jeton
     expect(largeurJetonDepart(1300)).toBeLessThan(30); // plus petit que le médaillon
+  });
+  it("calcule et garde l'orientation", () => {
+    expect(angleVers(0, -10)).toBeCloseTo(0); // vers le haut
+    expect(angleVers(10, 0)).toBeCloseTo(90); // vers la droite
+    expect(angleVers(0, 10)).toBeCloseTo(180); // vers le bas
+    expect(angleVers(-10, 0)).toBeCloseTo(270); // vers la gauche
+    const o = poserJeton([], 'a', 'p', { x: 0, y: 0 }, 40, 0)[0]; // un jeton
+    expect(o.angle).toBeNull(); // sans flèche au départ
+    expect(orienterJeton(o, -90).angle).toBe(270); // ramené dans 0..360
+    expect(orienterJeton(orienterJeton(o, 30), null).angle).toBeNull(); // effacée
+    expect(nettoyerJetons([{ type: 'jeton', id: 'x', persoId: 'p', angle: 450 }])[0].angle).toBe(90); // lu du stockage
   });
 });
