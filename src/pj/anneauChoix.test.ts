@@ -1,6 +1,6 @@
 // Tests des listes à choix de la fiche.
 import { describe, expect, it } from 'vitest';
-import { aideDe, basculer, choixDe, elements, trouverChoix, TOUS_DEFAUTS } from './anneauChoix';
+import { aideDe, basculer, choixDe, elements, precisionsDe, trouverChoix, TOUS_DEFAUTS } from './anneauChoix';
 
 describe('choix de la fiche', () => {
   it('reconnaît un choix sans tenir compte des accents ni de la casse', () => {
@@ -26,5 +26,15 @@ describe('choix de la fiche', () => {
   });
   it('rappelle chaque particularité reconnue', () => {
     expect(aideDe(choixDe('particularites'), 'Beau, zzz', true)).toMatch(/^Beau :/);
+  });
+  it('propose les six Garants et la particularité Arpenteur', () => {
+    expect(choixDe('garant')).toHaveLength(6);
+    expect(aideDe(choixDe('particularites'), 'Arpenteur', false)).toContain('Inspiré');
+  });
+  it('gère la précision de Connaissance des ennemis', () => {
+    expect(precisionsDe('Connaissance des ennemis')?.choix).toContain('Orques');
+    expect(basculer('Beau', 'Connaissance des ennemis (Orques)')).toBe('Beau, Connaissance des ennemis (Orques)');
+    expect(basculer('Beau, Connaissance des ennemis (Orques)', 'Connaissance des ennemis')).toBe('Beau');
+    expect(aideDe(choixDe('particularites'), 'Connaissance des ennemis (Orques)', true)).toContain('Champion');
   });
 });
