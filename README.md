@@ -15,12 +15,14 @@ Le 2026-12-16, Thierry a voulu tout enlever pour jouer une petite partie de JDR 
 - **Table** : canevas infini. Souris : glisser pour déplacer, molette pour zoomer. Tactile : un doigt déplace, deux doigts pincent. « Recentrer la vue » dans le volet.
 - **Volet de gauche** (façon Obsidian) : flèche ‹ pour le fermer, bouton ≡ sur la table pour le rouvrir, `Ctrl+B` pour basculer. Sur téléphone il recouvre la table (Échap ou toucher à côté le ferme) et démarre fermé.
 - **Texture de la table** : uni avec quadrillage (couleur au choix), bois, tapis bleu, tapis vert (textures CC0 ambientCG, voir `public/table/LICENCE.txt`).
+- **Cartes** (0.65.0) : section « Cartes » du volet. Dossiers et sous-dossiers (créer, renommer, déplacer, supprimer avec leur contenu), import d'images et de PDF (un PDF = une page à la fois, ou toutes les pages d'un coup, 40 au plus), miniatures. Toucher une carte l'ouvre en grand ; « ⋯ » : renommer, déplacer vers…, supprimer. Les nouveautés vont dans le dossier sélectionné (« Dans : … », « (racine) » pour revenir). La liste est dans `localStorage` (`myrpgapp.cartes`), les images (2048 px JPEG) dans IndexedDB `myrpgapp-table/images` ; pdf.js (Apache-2.0) n'est chargé qu'au premier PDF. Pas encore : poser une carte sur la table.
 - Le choix, la vue et l'état du volet sont mémorisés.
 
 ## Organisation
 
 - `src/table/etat.ts` : état sérialisable de la table (fond, vue, volet), nettoyé à la lecture. Pur, testé. Séparé de l'affichage pour une future synchro multi-joueurs.
 - `src/table/vue.ts` : déplacement, zoom, pincement. Pur, testé.
+- `src/table/cartes.ts` : dossiers et cartes (pur, testé) ; `images.ts`, `pdf.ts` : calculs purs. `src/ui/voletCartes.ts` (section du volet), `dialogue.ts` (boîtes), `imageReduite.ts`, `pdfCarte.ts`, `src/state/images.ts` (IndexedDB).
 - `src/screens/table.ts` : seul fichier qui touche au DOM de la table. `src/ui/volet.ts` : le volet.
 - Les futurs objets de la table iront dans `#table-monde` (repère du canevas, déplacé et zoomé par la vue).
 

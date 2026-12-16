@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.65.0 — 2026-12-16
+- Menu Cartes : dossiers et sous-dossiers, import d'images et de PDF, renommer, déplacer, supprimer
+
 ## 0.64.0 — 2026-12-16
 - Repartir de zéro : table (canevas infini), volet de menu à gauche, texture de table (uni quadrillé, bois, tapis bleu, tapis vert). L'ancienne app est dans le commit 57c94ec
 

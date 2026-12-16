@@ -9,6 +9,7 @@ import { registerServiceWorker, updateAndReload } from './pwa/register'; // mode
 import { initTable } from './screens/table'; // la table
 import { byId } from './ui/dom'; // recherche d'élément
 import { initToast } from './ui/toast'; // messages
+import { initVoletCartes } from './ui/voletCartes'; // section Cartes du volet
 import { VERSION } from './version'; // numéro de version
 
 // Fonctions posées par le script de sécurité de index.html.
@@ -24,6 +25,7 @@ try {
   byId('version').textContent = `v${VERSION}`; // numéro de version en bas du volet
   initToast(); // messages
   initTable(); // table, volet, textures
+  initVoletCartes(); // cartes : dossiers, images, PDF
   byId('btn-maj').addEventListener('click', () => void updateAndReload()); // « Chercher une mise à jour »
   document.addEventListener('gesturestart', (e) => e.preventDefault()); // iPhone : pas de zoom par pincement
   void registerServiceWorker(); // mode hors ligne
