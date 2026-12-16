@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.63.0 — 2026-12-16
+- Table : images de portrait pour les médaillons des personnages
+
 ## 0.62.0 — 2026-12-16
 - Table : fiches, carnets et oracles s'ouvrent dans des fenêtres flottantes (déplacer, redimensionner, fermer)
 

@@ -250,6 +250,9 @@ Inspiré de Fantasy Grounds : fond « Bureau en bois sombre » (par défaut pour
 ### Portraits et raccourcis de jets (0.61.0)
 En haut de la table, un **médaillon par personnage joueur** (initiales, couleur propre au nom) : toucher ouvre la fiche, glisser la pose sur la table (même geste que la boîte de gauche). En bas, une **barre de 8 raccourcis** : on touche une case vide pour écrire un jet prêt (« d20 + 3 », « 2d6 + d8 − 1 »), on le lance d'un toucher ou avec la touche 1 à 8 ; clic droit pour changer ou effacer. Code : `src/table/raccourcis.ts` (pur, testé), `src/ui/plateauDes.ts`, `src/ui/boite.ts` (portraits). Pas encore : vraies images de portrait, fenêtres flottantes.
 
+### Images de portrait (0.63.0)
+Sur la table, **clic droit (ou appui long) ou double-clic sur un médaillon** : on choisit une image, elle est découpée au carré central et réduite (128 px, JPEG), puis gardée sur l'appareil (`table.portraits`, une image par personnage). Sans image, le médaillon montre les initiales. Code : `src/table/portraits.ts` (pur, testé), `src/ui/boite.ts`. Les portraits ne sont pas dans l'export d'une table (ils tiennent au personnage, pas à la table).
+
 ### Fenêtres flottantes (0.62.0)
 Depuis la table, toucher un personnage, un carnet ou un oracle (boîte de gauche ou médaillon) l'ouvre dans une **fenêtre flottante** : on la déplace par sa barre de titre, on la redimensionne par le coin, on la ferme avec ×, et la table reste visible derrière. Sur téléphone la fenêtre prend toute la place. Hors de la table, l'ouverture reste en plein écran ; changer d'écran ferme les fenêtres. Code : `src/table/fenetres.ts` (géométrie pure, testée), `src/ui/fenetres.ts` (l'écran existant est déplacé dans la fenêtre puis remis en place), crochets dans `src/ui/nav.ts`.
 
