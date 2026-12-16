@@ -1,5 +1,9 @@
 # Journal des versions
 
+## 0.71.0 — 2026-12-16
+- Fiche : listes à choix + rappels de règles (compétences, attributs) ; glyphe « Tout voir » sur la table
+- Table : la texture de fond reste collée au canevas à tous les zooms (taille exactement proportionnelle, plus de plafond ni d’arrondi qui la faisaient glisser)
+
 ## 0.70.2 — 2026-12-16
 - Fiche : Entrée valide la case en cours (Ctrl+Entrée dans les zones multilignes)
 

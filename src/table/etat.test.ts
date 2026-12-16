@@ -1,6 +1,6 @@
 // Tests de l'état de la table (fonds, nettoyage).
 import { describe, expect, it } from 'vitest'; // outils de test
-import { COULEUR_DEPART, FONDS, couleurSure, etatDepart, fondDe, nettoyerEtat, tailleFond } from './etat'; // fonctions testées
+import { COULEUR_DEPART, FONDS, couleurSure, etatDepart, fondDe, nettoyerEtat, tailleFond, decalageFond } from './etat'; // fonctions testées
 
 describe('état de la table', () => {
   it('propose uni, bois, tapis bleu et tapis vert', () => {
@@ -28,9 +28,14 @@ describe('état de la table', () => {
   it('garde une vue valide', () => {
     expect(nettoyerEtat({ vue: { tx: 10, ty: -20, zoom: 2 }, volet: false }).vue).toEqual({ tx: 10, ty: -20, zoom: 2 }); // intacte
   });
-  it('borne la taille de la texture', () => {
+  it('garde la texture strictement proportionnelle au zoom (jamais de saut ni de plafond)', () => {
     expect(tailleFond(1)).toBe(512); // taille réelle
-    expect(tailleFond(0.01)).toBe(64); // minimum
-    expect(tailleFond(100)).toBe(2048); // maximum
+    for (const z of [0.1, 0.125, 0.37, 1, 3.3, 4, 12.5, 40]) expect(tailleFond(z) / z).toBeCloseTo(512, 9); // même rapport partout, bornes comprises
+  });
+  it('colle le motif au canevas : le décalage revient dans une tuile sans changer son effet', () => {
+    expect(decalageFond(1234.5, 512)).toBeCloseTo(210.5);
+    expect(decalageFond(-10, 512)).toBeCloseTo(502);
+    expect(decalageFond(5e8 + 3, 512) % 1).toBeCloseTo(3 % 1 + ((5e8 % 512) % 1)); // très loin de l'origine : reste précis
+    expect(decalageFond(Number.NaN, 512)).toBe(0);
   });
 });

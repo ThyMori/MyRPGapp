@@ -2,7 +2,9 @@
 // Une « feuille » de 1100 × 851 unités, mise à l'échelle de l'écran (boutons − / +), avec des zones à remplir en écriture manuscrite bleue.
 // SR et charge sont calculés mais restent modifiables à la main. Chaque changement est enregistré. Tout texte passe par textContent ou .value.
 import { chargeAttirail, NOM_MAX, srAttribut, type FicheAnneau } from '../pj/anneau'; // fiche
-import { ATTRIBUTS, COMBAT, COMPETENCES, type Attr } from '../pj/anneauDonnees'; // listes
+import { ATTRIBUTS, COMBAT, COMPETENCES, CULTURES, type Attr } from '../pj/anneauDonnees'; // listes
+import { AIDE_ATTRIBUT, AIDE_COMPETENCE, aideLibelle } from '../pj/anneauAides'; // rappels des libellés
+import { aideDe, basculer, choixDe, elements, normaliser, type ChampChoix } from '../pj/anneauChoix'; // listes à choix
 import { el } from './dom'; // éléments
 
 const L = 1100; // largeur de la feuille (unités)
@@ -75,6 +77,22 @@ export function ouvrirFiche(o: OptionsFiche): Promise<void> {
       e.style.position = 'absolute'; e.style.left = `${x}px`; e.style.top = `${y}px`; if (w !== undefined) e.style.width = `${w}px`; if (h !== undefined) e.style.height = `${h}px`; feuille.append(e); return e;
     };
     const texteImprime = (t: string, x: number, y: number, classe = 'fp-lib', w?: number): HTMLElement => poser(el('span', classe, t), x, y, w); // libellé imprimé
+    // Rappel de règle sur un libellé : infobulle au survol (PC) et petite bulle au toucher (tactile).
+    let bulle: HTMLElement | null = null; // bulle ouverte
+    const fermerBulle = (): void => { bulle?.remove(); bulle = null; };
+    document.addEventListener('pointerdown', (e) => { if (bulle && !(e.target instanceof HTMLElement && e.target.classList.contains('fp-aide'))) fermerBulle(); }, true);
+    d.addEventListener('close', fermerBulle);
+    const aide = (e: HTMLElement, texte: string): HTMLElement => {
+      if (texte === '') return e;
+      e.classList.add('fp-aide'); e.title = texte; e.tabIndex = 0; e.setAttribute('role', 'button');
+      const montrer = (): void => {
+        const ouverte = bulle?.dataset.pour === texte; fermerBulle(); if (ouverte) return; // retoucher ferme
+        const x = Math.max(4, Math.min(parseFloat(e.style.left) || 0, L - 264)); const y = (parseFloat(e.style.top) || 0) + 22; // sous le libellé, dans la feuille
+        const b = poser(el('div', 'fp-bulle', texte), x, y, 260); b.dataset.pour = texte; bulle = b;
+      };
+      e.addEventListener('click', montrer); e.addEventListener('keydown', (k) => { if (k.key === 'Enter' || k.key === ' ') { k.preventDefault(); k.stopPropagation(); montrer(); } });
+      return e;
+    };
     const trait = (x: number, y: number, w: number, h: number): void => { poser(el('div', 'fp-trait'), x, y, w, h); }; // trait rouge plein
     // Champ texte manuscrit sur une ligne soulignée.
     const champ = (x: number, y: number, w: number, lire: () => string, ecrire: (v: string) => void, nom: string, max = 80): HTMLInputElement => {
@@ -130,17 +148,52 @@ export function ouvrirFiche(o: OptionsFiche): Promise<void> {
 
     // — En-tête —
     const ligneChamp = (lib: string, x: number, y: number, w: number, lire: () => string, ecrire: (v: string) => void): void => { texteImprime(lib, x, y + 8); const c = champ(x, y, w, lire, ecrire, lib); c.style.paddingLeft = `${Math.ceil(lib.length * 5.4 + 8)}px`; }; // libellé sur la ligne, écriture à sa droite
-    ligneChamp('Culture héroïque', 40, 90, 240, () => f.culture, (v) => { f.culture = v; });
-    ligneChamp('Avantage culturel', 40, 116, 240, () => f.avantage, (v) => { f.avantage = v; });
-    ligneChamp('Vocation', 40, 142, 240, () => f.vocation, (v) => { f.vocation = v; });
+    // Champ à choix : saisie libre + bouton ▾ qui ouvre la liste (nom + rappel de règle) ; le texte libre reste enregistré tel quel.
+    let menuOuvert: HTMLElement | null = null; // menu actuellement ouvert
+    const fermerMenu = (): void => { menuOuvert?.remove(); menuOuvert = null; };
+    document.addEventListener('pointerdown', (e) => { if (menuOuvert && e.target instanceof Node && !menuOuvert.contains(e.target) && !(e.target instanceof HTMLElement && e.target.classList.contains('fp-fleche'))) fermerMenu(); }, true); // toucher ailleurs ferme
+    d.addEventListener('close', fermerMenu);
+    const ligneChoix = (lib: string, x: number, y: number, w: number, type: ChampChoix, lire: () => string, ecrire: (v: string) => void, multiple = false, apres?: (nom: string) => void): void => {
+      texteImprime(lib, x, y + 8);
+      const c = champ(x, y, w - 22, lire, ecrire, lib); c.style.paddingLeft = `${Math.ceil(lib.length * 5.4 + 8)}px`;
+      const liste = (): ReturnType<typeof choixDe> => choixDe(type, f.voieOmbre); // choix du moment (Défauts selon la voie)
+      const infobulle = (): void => { c.title = aideDe(liste(), lire(), multiple); }; // rappel de règle au survol
+      infobulle(); c.addEventListener('input', infobulle);
+      const b = poser(el('button', 'fp-fleche', '▾'), x + w - 22, y, 22, 26); b.type = 'button'; b.setAttribute('aria-label', `Choisir : ${lib}`);
+      const appliquer = (v: string): void => { c.value = v; ecrire(v); changer(); c.dispatchEvent(new Event('input')); }; // met à jour champ, fiche et taille de police
+      b.addEventListener('click', () => {
+        if (menuOuvert) { fermerMenu(); return; }
+        const m = poser(el('div', 'fp-menu'), Math.min(x, L - 330), y + 27, 320); m.setAttribute('role', 'listbox'); menuOuvert = m; // menu sous le champ, dans la feuille
+        for (const ch of liste()) {
+          const o = el('button', 'fp-option'); o.type = 'button'; o.title = ch.aide; o.setAttribute('role', 'option');
+          const actif = (): boolean => elements(lire()).some((e) => normaliser(e) === normaliser(ch.nom)); o.classList.toggle('actif', actif()); // ✓ si déjà écrit
+          o.append(el('strong', '', ch.nom), el('span', '', ch.aide));
+          o.addEventListener('click', () => {
+            if (multiple) { appliquer(basculer(lire(), ch.nom)); o.classList.toggle('actif', actif()); return; } // reste ouvert pour en choisir plusieurs
+            appliquer(ch.nom); apres?.(ch.nom); fermerMenu();
+          });
+          m.append(o);
+        }
+      });
+    };
+    const remplir = (nom: string): void => { // choisir une culture propose son avantage et son niveau de vie si ces cases sont vides
+      const cu = CULTURES.find((k) => k.nom === nom); if (!cu) return;
+      for (const [vide, champ_, val, ecrire] of [[f.avantage, 'avantage', cu.avantage, (v: string) => { f.avantage = v; }], [f.niveauVie, 'niveauVie', cu.niveauVie as string, (v: string) => { f.niveauVie = v; }]] as const) {
+        if (vide.trim() !== '') continue; ecrire(val); const i = feuille.querySelector<HTMLInputElement>(`input[aria-label="${champ_ === 'avantage' ? 'Avantage culturel' : 'Niveau de vie'}"]`); if (i) { i.value = val; i.dispatchEvent(new Event('input')); }
+      }
+      changer();
+    };
+    ligneChoix('Culture héroïque', 40, 90, 240, 'culture', () => f.culture, (v) => { f.culture = v; }, false, remplir);
+    ligneChoix('Avantage culturel', 40, 116, 240, 'avantage', () => f.avantage, (v) => { f.avantage = v; });
+    ligneChoix('Vocation', 40, 142, 240, 'vocation', () => f.vocation, (v) => { f.vocation = v; });
     ligneChamp('Âge', 295, 90, 62, () => f.age, (v) => { f.age = v; });
-    ligneChamp('Niveau de vie', 365, 90, 132, () => f.niveauVie, (v) => { f.niveauVie = v; });
+    ligneChoix('Niveau de vie', 365, 90, 132, 'niveauVie', () => f.niveauVie, (v) => { f.niveauVie = v; });
     texteImprime('Trésor', 507, 88); poser(el('div', 'fp-carre'), 505, 104, 36, 36);
     nombre(505, 108, 36, 28, () => f.tresor, (v) => { f.tresor = Math.max(0, v); }, 'Trésor', 99999);
     ligneChamp('Garant', 295, 116, 202, () => f.garant, (v) => { f.garant = v; });
-    ligneChamp('Voie de l’Ombre', 295, 142, 246, () => f.voieOmbre, (v) => { f.voieOmbre = v; });
-    ligneChamp('Particularités', 557, 90, 248, () => f.particularites, (v) => { f.particularites = v; });
-    ligneChamp('Défauts', 557, 142, 248, () => f.defauts, (v) => { f.defauts = v; });
+    ligneChoix('Voie de l’Ombre', 295, 142, 246, 'voieOmbre', () => f.voieOmbre, (v) => { f.voieOmbre = v; });
+    ligneChoix('Particularités', 557, 90, 248, 'particularites', () => f.particularites, (v) => { f.particularites = v; }, true);
+    ligneChoix('Défauts', 557, 142, 248, 'defauts', () => f.defauts, (v) => { f.defauts = v; }, true);
     poser(el('div', 'fp-boite'), 828, 92, 232, 170); // zone du portrait : notes libres
     zone(832, 96, 224, 162, () => f.notes, (v) => { f.notes = v; }, 'Portrait et notes');
 
@@ -153,22 +206,22 @@ export function ouvrirFiche(o: OptionsFiche): Promise<void> {
     };
     for (const a of ATTRIBUTS) {
       const x = X0[a.id];
-      texteImprime(a.nom.toUpperCase(), x + 60, 172, 'fp-titre fp-titre-grand'); // titre de la colonne
+      aide(texteImprime(a.nom.toUpperCase(), x + 60, 172, 'fp-titre fp-titre-grand'), AIDE_ATTRIBUT[a.id] ?? ''); // titre de la colonne
       // grand losange du SR, losanges Valeur (haut) et dérivée (bas)
       const sr = nombre(0, 0, 0, 0, () => srAttribut(f, a.id), (v) => { f.srAjust[a.id] = v - (20 - f.attributs[a.id]); }, `SR ${a.nom}`, 40, 'fp-champ fp-num fp-num-sr');
       losange(x + 105, 255, 100, 'SR', sr); sr.style.left = `${x + 80}px`; sr.style.top = `${242}px`; sr.style.width = '50px'; sr.style.height = '28px';
-      texteImprime('SR', x + 62, 283, 'fp-lib fp-lib-gras');
+      aide(texteImprime('SR', x + 62, 283, 'fp-lib fp-lib-gras'), aideLibelle('SR'));
       const val = nombre(0, 0, 0, 0, () => f.attributs[a.id], (v) => { f.attributs[a.id] = Math.max(0, v); }, `Valeur ${a.nom}`, 20);
-      losange(x + 185, 236, 48, 'Valeur', val); texteImprime('VALEUR', x + 168, 198, 'fp-lib fp-lib-gras');
+      losange(x + 185, 236, 48, 'Valeur', val); aide(texteImprime('VALEUR', x + 168, 198, 'fp-lib fp-lib-gras'), aideLibelle('VALEUR'));
       const dv = derivee[a.id];
       const der = nombre(0, 0, 0, 0, dv.lire, dv.ecrire, dv.lib, 200);
-      losange(x + 185, 292, 48, dv.lib, der); texteImprime(dv.lib, x + 168, 320, 'fp-lib fp-lib-gras');
+      losange(x + 185, 292, 48, dv.lib, der); aide(texteImprime(dv.lib, x + 168, 320, 'fp-lib fp-lib-gras'), aideLibelle(dv.lib));
       rafraichir.push(() => { sr.value = String(srAttribut(f, a.id)); });
       // compétences communes de la colonne
       COMPETENCES.filter((c) => c.attr === a.id).forEach((c, i) => {
         const y = 357 + i * 25;
         caseCoche(x + 12, y + 1, () => f.competences[c.id]?.favorite === true, (v) => { const k = f.competences[c.id]; if (k) k.favorite = v; }, `${c.nom} favorite`);
-        texteImprime(c.nom, x + 36, y + 2, 'fp-lib fp-lib-comp'); trait(x + 33, y + 20, 92, 1);
+        aide(texteImprime(c.nom, x + 36, y + 2, 'fp-lib fp-lib-comp'), AIDE_COMPETENCE[c.id] ?? ''); trait(x + 33, y + 20, 92, 1);
         rangs(x + 125, y - 1, () => f.competences[c.id]?.rang ?? 0, (v) => { const k = f.competences[c.id]; if (k) k.rang = v; }, c.nom);
       });
     }
@@ -178,14 +231,14 @@ export function ouvrirFiche(o: OptionsFiche): Promise<void> {
     // compétences de combat (sous le Corps)
     trait(30, 515, 255, 2); texteImprime('COMPÉTENCES DE COMBAT', 52, 524, 'fp-titre');
     COMBAT.forEach((c, i) => {
-      const y = 556 + i * 25; texteImprime(c.nom, 40, y + 3, 'fp-lib fp-lib-comp'); trait(36, y + 22, 92, 1);
+      const y = 556 + i * 25; aide(texteImprime(c.nom, 40, y + 3, 'fp-lib fp-lib-comp'), AIDE_COMPETENCE[c.id] ?? ''); trait(36, y + 22, 92, 1);
       rangs(155, y, () => f.combat[c.id] ?? 0, (v) => { f.combat[c.id] = v; }, c.nom);
     });
     // récompenses et vertus
-    trait(295, 515, 255, 2); texteImprime('RÉCOMPENSES', 302, 524, 'fp-titre'); texteImprime('VAILLANCE', 470, 520, 'fp-lib fp-lib-gras');
+    trait(295, 515, 255, 2); texteImprime('RÉCOMPENSES', 302, 524, 'fp-titre'); aide(texteImprime('VAILLANCE', 470, 520, 'fp-lib fp-lib-gras'), aideLibelle('VAILLANCE'));
     const vai = nombre(0, 0, 0, 0, () => f.vaillance, (v) => { f.vaillance = Math.min(6, Math.max(0, v)); }, 'Vaillance', 6); losange(517, 551, 34, 'Vaillance', vai);
     zone(302, 566, 240, 92, () => f.recompenses, (v) => { f.recompenses = v; }, 'Récompenses');
-    trait(558, 515, 250, 2); texteImprime('VERTUS', 565, 524, 'fp-titre'); texteImprime('SAGESSE', 735, 520, 'fp-lib fp-lib-gras');
+    trait(558, 515, 250, 2); texteImprime('VERTUS', 565, 524, 'fp-titre'); aide(texteImprime('SAGESSE', 735, 520, 'fp-lib fp-lib-gras'), aideLibelle('SAGESSE'));
     const sag = nombre(0, 0, 0, 0, () => f.sagesse, (v) => { f.sagesse = Math.min(6, Math.max(0, v)); }, 'Sagesse', 6); losange(780, 551, 34, 'Sagesse', sag);
     zone(565, 566, 240, 92, () => f.vertus, (v) => { f.vertus = v; }, 'Vertus');
 
@@ -196,13 +249,13 @@ export function ouvrirFiche(o: OptionsFiche): Promise<void> {
       ['points de communauté', 1003, () => f.pointsCommunaute, (v) => { f.pointsCommunaute = Math.max(0, v); }],
     ];
     for (const [lib, cx, lire, ecrire] of paquets) {
-      texteImprime(lib, cx - 18, 280, 'fp-titre fp-titre-petit', 78);
+      aide(texteImprime(lib, cx - 18, 280, 'fp-titre fp-titre-petit', 78), aideLibelle(lib));
       const n = nombre(0, 0, 0, 0, lire, ecrire, lib, 9999); losange(cx + 22, 338, 56, lib, n);
     }
-    texteImprime('ENDURANCE ACTUELLE', 838, 372, 'fp-titre fp-titre-petit', 100); texteImprime('ESPOIR ACTUEL', 950, 372, 'fp-titre fp-titre-petit', 100);
+    aide(texteImprime('ENDURANCE ACTUELLE', 838, 372, 'fp-titre fp-titre-petit', 100), aideLibelle('ENDURANCE ACTUELLE')); aide(texteImprime('ESPOIR ACTUEL', 950, 372, 'fp-titre fp-titre-petit', 100), aideLibelle('ESPOIR ACTUEL'));
     const ea = nombre(0, 0, 0, 0, () => f.enduranceActuelle, (v) => { f.enduranceActuelle = Math.max(0, v); }, 'Endurance actuelle', 200); losange(886, 450, 90, 'Endurance actuelle', ea);
     const ha = nombre(0, 0, 0, 0, () => f.espoirActuel, (v) => { f.espoirActuel = Math.max(0, v); }, 'Espoir actuel', 200); losange(996, 450, 90, 'Espoir actuel', ha);
-    texteImprime('CHARGE', 906, 400, 'fp-lib fp-lib-gras'); texteImprime('FATIGUE', 904, 497, 'fp-lib fp-lib-gras');
+    aide(texteImprime('CHARGE', 906, 400, 'fp-lib fp-lib-gras'), aideLibelle('CHARGE')); aide(texteImprime('FATIGUE', 904, 497, 'fp-lib fp-lib-gras'), aideLibelle('FATIGUE'));
     const charge = nombre(0, 0, 0, 0, () => (f.chargeManuelle !== '' ? f.chargeManuelle : chargeAttirail(f) + f.fatigue), () => { /* voir plus bas */ }, 'Charge', 999);
     charge.title = 'Calculée (armes, armure, casque, bouclier + fatigue) ; tape un nombre pour la fixer, vide pour revenir au calcul';
     charge.addEventListener('input', () => { f.chargeManuelle = charge.value.trim() === '' ? '' : String(Math.max(0, Math.round(Number(charge.value)) || 0)); changer(); });
@@ -210,7 +263,7 @@ export function ouvrirFiche(o: OptionsFiche): Promise<void> {
     losange(922, 432, 36, 'Charge', charge);
     rafraichir.push(() => { if (f.chargeManuelle === '' && document.activeElement !== charge) charge.value = String(chargeAttirail(f) + f.fatigue); });
     const fat = nombre(0, 0, 0, 0, () => f.fatigue, (v) => { f.fatigue = Math.max(0, v); }, 'Fatigue', 99); losange(922, 476, 36, 'Fatigue', fat);
-    texteImprime('OMBRE', 1022, 400, 'fp-lib fp-lib-gras'); texteImprime('SÉQUELLES', 1010, 497, 'fp-lib fp-lib-gras');
+    aide(texteImprime('OMBRE', 1022, 400, 'fp-lib fp-lib-gras'), aideLibelle('OMBRE')); aide(texteImprime('SÉQUELLES', 1010, 497, 'fp-lib fp-lib-gras'), aideLibelle('SÉQUELLES'));
     const om = nombre(0, 0, 0, 0, () => f.ombre, (v) => { f.ombre = Math.max(0, v); }, 'Ombre', 99); losange(1036, 432, 36, 'Ombre', om);
     const seq = champ(0, 0, 10, () => f.sequelles, (v) => { f.sequelles = v; }, 'Séquelles', 6); seq.classList.add('fp-sans-trait'); losange(1036, 476, 36, 'Séquelles', seq);
     const avis = texteImprime('', 835, 528, 'fp-avis', 225); // rappel Épuisé / Mélancolique
@@ -221,9 +274,9 @@ export function ouvrirFiche(o: OptionsFiche): Promise<void> {
       avis.textContent = m.join(' · ');
     });
     trait(820, 560, 240, 2); texteImprime('ÉTATS', 915, 566, 'fp-titre');
-    caseCoche(835, 593, () => f.epuise, (v) => { f.epuise = v; }, 'Épuisé'); texteImprime('Épuisé', 859, 594, 'fp-lib fp-lib-comp');
-    caseCoche(835, 617, () => f.melancolique, (v) => { f.melancolique = v; }, 'Mélancolique'); texteImprime('Mélancolique', 859, 618, 'fp-lib fp-lib-comp');
-    caseCoche(835, 641, () => f.blesse, (v) => { f.blesse = v; }, 'Blessé'); texteImprime('Blessé', 859, 642, 'fp-lib fp-lib-comp');
+    caseCoche(835, 593, () => f.epuise, (v) => { f.epuise = v; }, 'Épuisé'); aide(texteImprime('Épuisé', 859, 594, 'fp-lib fp-lib-comp'), aideLibelle('Épuisé'));
+    caseCoche(835, 617, () => f.melancolique, (v) => { f.melancolique = v; }, 'Mélancolique'); aide(texteImprime('Mélancolique', 859, 618, 'fp-lib fp-lib-comp'), aideLibelle('Mélancolique'));
+    caseCoche(835, 641, () => f.blesse, (v) => { f.blesse = v; }, 'Blessé'); aide(texteImprime('Blessé', 859, 642, 'fp-lib fp-lib-comp'), aideLibelle('Blessé'));
     texteImprime('Blessure', 948, 594, 'fp-lib fp-lib-ital'); poser(el('div', 'fp-boite'), 944, 612, 116, 40); champ(948, 619, 108, () => f.blessure, (v) => { f.blessure = v; }, 'Blessure', 40);
     trait(820, 668, 240, 2); texteImprime('ÉQUIPEMENT DE VOYAGE', 850, 676, 'fp-titre');
     zone(832, 702, 228, 100, () => f.equipement, (v) => { f.equipement = v; }, 'Équipement de voyage');

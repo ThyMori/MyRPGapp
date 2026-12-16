@@ -1,7 +1,8 @@
 // La table : un canevas infini (déplacer, zoomer) avec un fond au choix. Seul fichier qui touche au DOM de la table ; l'état est dans src/table/etat.ts.
+import { vueTout } from '../table/vueTout'; // vue « voir tout »
 import { loadJson, saveJson } from '../state/storage'; // stockage local
-import { FONDS, couleurSure, fondDe, nettoyerEtat, tailleFond, type EtatTable } from '../table/etat'; // état et fonds
-import { deplacer, facteurMolette, pasDeGrille, pincer, vueDepart, zoomerAutour, type Pt, type Vue } from '../table/vue'; // géométrie
+import { FONDS, couleurSure, fondDe, nettoyerEtat, tailleFond, decalageFond, type EtatTable } from '../table/etat'; // état et fonds
+import { deplacer, facteurMolette, pasDeGrille, pincer, zoomerAutour, type Pt, type Vue } from '../table/vue'; // géométrie
 import { byId } from '../ui/dom'; // recherche d'élément
 import { initVolet } from '../ui/volet'; // volet de gauche
 import { initObjets, type ObjetsTable } from './objetsTable'; // cartes posées
@@ -32,14 +33,14 @@ export function initTable(): void {
       const t = tailleFond(zoom); // taille d'une tuile à l'écran
       table.style.backgroundColor = ''; // pas de couleur pleine
       table.style.backgroundImage = `url(/table/${fond.fichier})`; // texture
-      table.style.backgroundSize = `${t}px ${t}px`; // suit le zoom
-      table.style.backgroundPosition = `${tx}px ${ty}px`; // suit le déplacement
+      table.style.backgroundSize = `${t}px ${t}px`; // suit le zoom exactement
+      table.style.backgroundPosition = `${decalageFond(tx, t)}px ${decalageFond(ty, t)}px`; // collée au canevas
     } else {
       const pas = pasDeGrille(zoom); // pas du quadrillage
       table.style.backgroundColor = etat.couleur; // couleur pleine
       table.style.backgroundImage = 'linear-gradient(rgb(255 255 255 / 0.09) 1px, transparent 1px), linear-gradient(90deg, rgb(255 255 255 / 0.09) 1px, transparent 1px)'; // traits fins
       table.style.backgroundSize = `${pas}px ${pas}px`; // pas à l'écran
-      table.style.backgroundPosition = `${tx}px ${ty}px`; // alignée sur le canevas
+      table.style.backgroundPosition = `${decalageFond(tx, pas)}px ${decalageFond(ty, pas)}px`; // alignée sur le canevas
     }
   };
 
@@ -89,7 +90,10 @@ export function initTable(): void {
     afficher(); // redessine
     sauver(); // mémorise
   });
-  byId('btn-recentrer').addEventListener('click', () => regler(vueDepart())); // retour à l'origine
+  // « Voir tout » : une seule logique pour le bouton du volet et le glyphe de la table.
+  const voirTout = (): void => { const r = table.getBoundingClientRect(); regler(vueTout(etat.objets, r.width, r.height)); };
+  byId('btn-recentrer').addEventListener('click', voirTout);
+  byId('btn-voir-tout').addEventListener('click', voirTout);
   marquer(); // état initial
 
   // Gestes : un doigt ou la souris déplace, deux doigts pincent, la molette zoome.
