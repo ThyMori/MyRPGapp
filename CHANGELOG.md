@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.70.1 — 2026-12-16
+- Fiche : écriture qui s'adapte à la place, croix pour les favorites, colonne Notes et Casque corrigées, losanges recalés
+
 ## 0.70.0 — 2026-12-16
 - Fiche L'Anneau Unique façon feuille papier (écriture manuscrite bleue, plus d'assistant), volet en superposition, boutons du volet en icônes, zoom maxi ×40
 
