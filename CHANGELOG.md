@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.66.1 — 2026-12-16
+- Grille : réglage fin (champs, − / +, curseur log), hexagones bien plus petits, calage à la main (glisser / pincer), mise en page du panneau corrigée
+
 ## 0.66.0 — 2026-12-16
 - Carte en grand (zoom, déplacement), nom modifiable, grille d'hexagones N/S ou E/O avec échelle, décalage, couleur
 

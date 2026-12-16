@@ -2,7 +2,7 @@
 // La logique (réglage, tracé) est dans src/table/grilleCarte.ts ; ici, uniquement le DOM. Tout texte passe par textContent.
 import { borner, deplacer, facteurMolette, pincer, vueDepart, zoomerAutour, type Pt, type Vue, ZOOM_MAX, ZOOM_MIN } from '../table/vue'; // géométrie de la vue
 import {
-  cheminHexagones, echelleTexte, grilleDefaut, largeurCarte, modifierGrille, TAILLE_MAX, TAILLE_MIN, type GrilleCarte, type Orientation, type Unite,
+  cheminHexagones, echelleTexte, glisserGrille, grilleDefaut, largeurCarte, modifierGrille, redimensionnerGrille, TAILLE_MAX, TAILLE_MIN, type GrilleCarte, type Orientation, type Unite,
 } from '../table/grilleCarte'; // grille
 import { NOM_MAX } from '../table/cartes'; // nom sûr
 
@@ -83,37 +83,81 @@ export function ouvrirVisionneuse(o: OptionsVisionneuse): Promise<void> {
 
     // Panneau de réglages.
     const panneau = el('div', 'visionneuse-panneau'); // réglages de la grille
-    panneau.append(el('h3', 'visionneuse-h', 'Grille d\'hexagones')); // titre
-    const champ = (libelle: string, controle: HTMLElement): HTMLLabelElement => { const l = el('label', 'visionneuse-champ'); l.append(el('span', '', libelle), controle); return l; }; // ligne étiquette + contrôle
-    const curseur = (min: number, max: number, pas: number): HTMLInputElement => { const i = el('input', ''); i.type = 'range'; i.min = String(min); i.max = String(max); i.step = String(pas); return i; }; // curseur
+    panneau.append(el('h3', 'visionneuse-h', "Grille d'hexagones")); // titre
+    const mettreAJour: Array<(g: GrilleCarte, sauf: HTMLElement | null) => void> = []; // mises à jour des contrôles
+    // Un bloc « libellé au-dessus, contrôle en dessous ».
+    const bloc = (libelle: string, ...contenu: HTMLElement[]): HTMLElement => { const b = el('div', 'reglage'); b.append(el('div', 'reglage-titre', libelle), ...contenu); return b; }; // bloc
 
+    // Case « Afficher la grille » (libellé à côté de la case).
     const cocheActif = el('input', ''); // grille visible ?
     cocheActif.type = 'checkbox'; // case
+    const ligneCoche = el('label', 'reglage-coche'); // case + libellé
+    ligneCoche.append(cocheActif, el('span', '', 'Afficher la grille')); // assemble
+    // Orientation.
     const orient = el('select', 'champ'); // orientation
-    for (const [v, t] of [['ns', 'N / S : côtés plats au nord et au sud'], ['eo', 'E / O : côtés plats à l\'est et à l\'ouest']] as const) { const op = el('option', '', t); op.value = v; orient.append(op); } // choix
-    const taille = curseur(TAILLE_MIN, TAILLE_MAX, 0.001); // taille des hexagones
+    for (const [v, t] of [['ns', 'N / S : côtés plats au nord et au sud'], ['eo', "E / O : côtés plats à l'est et à l'ouest"]] as const) { const op = el('option', '', t); op.value = v; orient.append(op); } // choix
+    // Échelle.
     const echelle = el('input', 'champ'); // valeur de l'échelle
     echelle.type = 'number'; // nombre
     echelle.min = '0.001'; // minimum
     echelle.step = 'any'; // décimales libres
+    echelle.inputMode = 'decimal'; // clavier numérique
     const unite = el('select', 'champ'); // unité
     for (const [v, t] of [['m', 'mètres'], ['km', 'kilomètres'], ['mi', 'miles']] as const) { const op = el('option', '', t); op.value = v; unite.append(op); } // choix
-    const ligneEchelle = el('div', 'visionneuse-ligne'); // « 1 hexagone = [valeur] [unité] »
+    const ligneEchelle = el('div', 'reglage-ligne'); // [valeur] [unité]
     ligneEchelle.append(echelle, unite); // assemble
-    const dx = curseur(0, 1, 0.005); // décalage horizontal
-    const dy = curseur(0, 1, 0.005); // décalage vertical
-    const couleur = el('input', ''); // couleur du trait
+
+    // Réglage fin : −− − [nombre] + ++ puis un curseur. `pas` = petit pas ; les boutons doubles font 10 pas.
+    interface CfgFin { libelle: string; min: number; max: number; pas: number; decimales: number; unite: string; log: boolean; lire: (g: GrilleCarte) => number; ecrire: (v: number) => Partial<GrilleCarte> }
+    const fin = (c: CfgFin): HTMLElement => {
+      const nb = el('input', 'champ reglage-nombre'); // valeur exacte
+      nb.type = 'number'; // nombre
+      nb.step = String(c.pas); // pas fin du clavier et des flèches
+      nb.inputMode = 'decimal'; // clavier numérique
+      const cur = el('input', 'reglage-curseur'); // curseur
+      cur.type = 'range'; // curseur
+      cur.min = '0'; // 0..1000 (position)
+      cur.max = '1000'; // fin
+      cur.step = '1'; // finesse du curseur
+      const versPos = (v: number): number => Math.round(1000 * (c.log ? Math.log(v / c.min) / Math.log(c.max / c.min) : (v - c.min) / (c.max - c.min))); // valeur → position
+      const depuisPos = (p: number): number => (c.log ? c.min * Math.pow(c.max / c.min, p / 1000) : c.min + ((c.max - c.min) * p) / 1000); // position → valeur
+      const arrondi = (v: number): number => Number(v.toFixed(c.decimales)); // valeur propre
+      const appliquer = (v: number, source: HTMLElement | null): void => {
+        if (!Number.isFinite(v)) return; // saisie incomplète
+        grille = modifierGrille(grille, c.ecrire(arrondi(v))); // enregistre (nettoyé)
+        o.enregistrerGrille(grille); // sauvegarde
+        for (const m of mettreAJour) m(grille, source); // met les autres contrôles d'accord
+        rafraichir(); // redessine
+      };
+      const bouton = (t: string, delta: number, aide: string): HTMLButtonElement => { const b = el('button', 'btn reglage-bouton', t); b.type = 'button'; b.title = aide; b.setAttribute('aria-label', aide); b.addEventListener('click', () => appliquer(c.lire(grille) + delta, null)); return b; }; // bouton − ou +
+      nb.addEventListener('input', () => appliquer(nb.valueAsNumber, nb)); // saisie
+      cur.addEventListener('input', () => appliquer(depuisPos(Number(cur.value)), cur)); // curseur
+      const ligne = el('div', 'reglage-fin'); // ligne de boutons
+      ligne.append(bouton('−−', -10 * c.pas, 'Beaucoup moins'), bouton('−', -c.pas, 'Un peu moins'), nb, bouton('+', c.pas, 'Un peu plus'), bouton('++', 10 * c.pas, 'Beaucoup plus')); // assemble
+      mettreAJour.push((g, sauf) => { const v = c.lire(g); if (sauf !== nb) nb.value = v.toFixed(c.decimales); if (sauf !== cur) cur.value = String(Math.min(1000, Math.max(0, versPos(Math.min(c.max, Math.max(c.min, v)))))); }); // suit le réglage
+      return bloc(`${c.libelle}${c.unite !== '' ? ` (${c.unite})` : ''}`, ligne, cur); // bloc complet
+    };
+    const taille = fin({ libelle: 'Taille des hexagones', unite: '% de la largeur', min: TAILLE_MIN * 100, max: TAILLE_MAX * 100, pas: 0.01, decimales: 3, log: true, lire: (g) => g.taille * 100, ecrire: (v) => ({ taille: v / 100 }) }); // taille
+    const dx = fin({ libelle: 'Décalage horizontal', unite: '% du motif', min: 0, max: 100, pas: 0.1, decimales: 2, log: false, lire: (g) => g.dx * 100, ecrire: (v) => ({ dx: v / 100 }) }); // décalage x
+    const dy = fin({ libelle: 'Décalage vertical', unite: '% du motif', min: 0, max: 100, pas: 0.1, decimales: 2, log: false, lire: (g) => g.dy * 100, ecrire: (v) => ({ dy: v / 100 }) }); // décalage y
+    const opacite = fin({ libelle: 'Opacité', unite: '%', min: 5, max: 100, pas: 5, decimales: 0, log: false, lire: (g) => g.opacite * 100, ecrire: (v) => ({ opacite: v / 100 }) }); // opacité
+    const epaisseur = fin({ libelle: 'Épaisseur des traits', unite: 'px', min: 0.5, max: 6, pas: 0.5, decimales: 1, log: false, lire: (g) => g.epaisseur, ecrire: (v) => ({ epaisseur: v }) }); // épaisseur
+    // Couleur.
+    const couleur = el('input', 'reglage-couleur'); // couleur du trait
     couleur.type = 'color'; // sélecteur
-    const opacite = curseur(0.05, 1, 0.05); // opacité
-    const epaisseur = curseur(0.5, 6, 0.5); // épaisseur
+    // Mode « caler à la main ».
+    let calage = false; // un doigt glisse la grille, deux doigts la redimensionnent
+    const btnCalage = el('button', 'btn reglage-calage', 'Caler à la main : désactivé'); // bascule
+    btnCalage.type = 'button'; // pas d'envoi
+    btnCalage.addEventListener('click', () => { calage = !calage; btnCalage.textContent = calage ? 'Caler à la main : activé' : 'Caler à la main : désactivé'; btnCalage.classList.toggle('actif', calage); zone.classList.toggle('calage', calage); indice.textContent = calage ? 'Calage : glisse pour déplacer la grille · pince pour la redimensionner' : 'Glisse pour déplacer · molette ou pincement pour zoomer'; }); // bascule
+    const aideCalage = el('p', 'visionneuse-resume', 'Quand c\'est activé, un doigt déplace la grille et deux doigts changent sa taille (molette sur PC). Désactive pour redéplacer la carte.'); // aide
     const resume = el('p', 'visionneuse-resume'); // « Carte ≈ 100 km de large »
     const raz = el('button', 'btn', 'Remettre les réglages de départ'); // remise à zéro
     raz.type = 'button'; // pas d'envoi
-    raz.addEventListener('click', () => { grille = { ...grilleDefaut(), actif: true }; enregistrer(); refleter(); }); // départ, grille visible
+    raz.addEventListener('click', () => { grille = { ...grilleDefaut(), actif: true }; o.enregistrerGrille(grille); refleter(); }); // départ, grille visible
     panneau.append(
-      champ('Afficher la grille', cocheActif), champ('Orientation', orient), champ('Taille des hexagones', taille),
-      champ('Échelle : 1 hexagone =', ligneEchelle), champ('Décalage horizontal', dx), champ('Décalage vertical', dy),
-      champ('Couleur des traits', couleur), champ('Opacité', opacite), champ('Épaisseur', epaisseur), resume, raz,
+      ligneCoche, bloc('Orientation', orient), btnCalage, aideCalage, taille, bloc('Échelle : 1 hexagone =', ligneEchelle), dx, dy,
+      bloc('Couleur des traits', couleur), opacite, epaisseur, resume, raz,
     ); // le panneau
 
     const corps = el('div', 'visionneuse-corps'); // zone + panneau
@@ -133,37 +177,33 @@ export function ouvrirVisionneuse(o: OptionsVisionneuse): Promise<void> {
       chemin.setAttribute('stroke-width', String(grille.epaisseur)); // épaisseur
       echelleEtiquette.textContent = echelleTexte(grille); // échelle
     };
-    // Met les contrôles d'accord avec le réglage.
-    const refleter = (): void => {
-      cocheActif.checked = grille.actif; // case
-      orient.value = grille.orientation; // orientation
-      taille.value = String(grille.taille); // taille
-      echelle.value = String(Number(grille.echelle.toPrecision(6))); // échelle
-      unite.value = grille.unite; // unité
-      dx.value = String(grille.dx); // décalage
-      dy.value = String(grille.dy); // décalage
-      couleur.value = grille.couleur; // couleur
-      opacite.value = String(grille.opacite); // opacité
-      epaisseur.value = String(grille.epaisseur); // épaisseur
+    // Résumé + dessin.
+    function rafraichir(): void {
       resume.textContent = grille.actif ? `La carte fait environ ${largeurCarte(grille)} de large.` : 'La grille est cachée.'; // résumé
       dessinerGrille(); // redessine
-    };
-    // Enregistre le réglage (nettoyé) dans la carte.
-    const enregistrer = (): void => { grille = modifierGrille(grille, {}); o.enregistrerGrille(grille); }; // sauvegarde
-    // Branche un contrôle : à chaque changement on lit la valeur, on enregistre et on redessine (sans toucher au contrôle en cours de saisie).
+    }
+    // Met tous les contrôles d'accord avec le réglage.
+    function refleter(): void {
+      cocheActif.checked = grille.actif; // case
+      orient.value = grille.orientation; // orientation
+      echelle.value = String(Number(grille.echelle.toPrecision(6))); // échelle
+      unite.value = grille.unite; // unité
+      couleur.value = grille.couleur; // couleur
+      for (const m of mettreAJour) m(grille, null); // curseurs et nombres
+      rafraichir(); // redessine
+    }
+    // Branche un contrôle simple : à chaque changement on lit la valeur, on enregistre et on redessine.
     const brancher = (c: HTMLElement, lire: () => Partial<GrilleCarte>, evt: string): void => {
-      c.addEventListener(evt, () => { grille = modifierGrille(grille, lire()); o.enregistrerGrille(grille); resume.textContent = grille.actif ? `La carte fait environ ${largeurCarte(grille)} de large.` : 'La grille est cachée.'; dessinerGrille(); }); // met à jour
+      c.addEventListener(evt, () => { grille = modifierGrille(grille, lire()); o.enregistrerGrille(grille); for (const m of mettreAJour) m(grille, null); rafraichir(); }); // met à jour
     };
     brancher(cocheActif, () => ({ actif: cocheActif.checked }), 'change'); // visible
     brancher(orient, () => ({ orientation: orient.value as Orientation }), 'change'); // orientation
-    brancher(taille, () => ({ taille: Number(taille.value) }), 'input'); // taille
     brancher(echelle, () => ({ echelle: Number(echelle.value) }), 'input'); // échelle
     brancher(unite, () => ({ unite: unite.value as Unite }), 'change'); // unité
-    brancher(dx, () => ({ dx: Number(dx.value) }), 'input'); // décalage
-    brancher(dy, () => ({ dy: Number(dy.value) }), 'input'); // décalage
     brancher(couleur, () => ({ couleur: couleur.value }), 'input'); // couleur
-    brancher(opacite, () => ({ opacite: Number(opacite.value) }), 'input'); // opacité
-    brancher(epaisseur, () => ({ epaisseur: Number(epaisseur.value) }), 'input'); // épaisseur
+    // Quand le calage à la main change la grille, on remet les contrôles d'accord.
+    const apresCalage = (): void => { o.enregistrerGrille(grille); echelle.value = String(Number(grille.echelle.toPrecision(6))); for (const m of mettreAJour) m(grille, null); rafraichir(); }; // synchronise
+
 
     // Ajuste la vue pour voir toute la carte, centrée.
     const ajuster = (): void => {
@@ -177,17 +217,21 @@ export function ouvrirVisionneuse(o: OptionsVisionneuse): Promise<void> {
     btnAjuster.addEventListener('click', ajuster); // recentre
     zone.append(btnAjuster); // dans la zone
 
-    // Gestes : un pointeur déplace, deux pointeurs pincent, la molette zoome.
+
+    // Gestes : un pointeur déplace (ou, en mode calage, déplace la grille), deux pointeurs pincent, la molette zoome.
     const pointeurs = new Map<number, Pt>(); // pointeurs actifs (position dans la zone)
     let debutPince: { a: Pt; b: Pt; v: Vue } | null = null; // départ d'un pincement
+    let distPrec = 0; // écartement précédent (calage)
     const pos = (e: PointerEvent): Pt => { const r = zone.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }; // position dans la zone
     const deux = (): [Pt, Pt] | null => { const p = [...pointeurs.values()]; return p.length >= 2 ? [p[0], p[1]] : null; }; // les deux premiers
+    const enLargeurs = (p: Pt): Pt => ({ x: (p.x - vue.tx) / vue.zoom / LARGEUR_SCENE, y: (p.y - vue.ty) / vue.zoom / LARGEUR_SCENE }); // point d'écran → largeurs de carte
     zone.addEventListener('pointerdown', (e) => {
       if (e.target instanceof Element && e.target.closest('button')) return; // un bouton garde son clic
       zone.setPointerCapture(e.pointerId); // suit le pointeur hors de la zone
       pointeurs.set(e.pointerId, pos(e)); // mémorise
       const p = deux(); // deux doigts ?
       debutPince = p ? { a: p[0], b: p[1], v: vue } : null; // départ du pincement
+      distPrec = p ? Math.hypot(p[1].x - p[0].x, p[1].y - p[0].y) : 0; // écartement
     });
     zone.addEventListener('pointermove', (e) => {
       const avant = pointeurs.get(e.pointerId); // ancienne position
@@ -195,20 +239,29 @@ export function ouvrirVisionneuse(o: OptionsVisionneuse): Promise<void> {
       const maintenant = pos(e); // nouvelle position
       pointeurs.set(e.pointerId, maintenant); // mémorise
       const p = deux(); // deux doigts ?
+      if (calage && grille.actif) { // calage : la grille bouge, la carte reste
+        if (p) { // pincement : taille autour du milieu des doigts
+          const dist = Math.hypot(p[1].x - p[0].x, p[1].y - p[0].y); // écartement actuel
+          if (distPrec > 1 && dist > 1) { const m = enLargeurs({ x: (p[0].x + p[1].x) / 2, y: (p[0].y + p[1].y) / 2 }); grille = redimensionnerGrille(grille, dist / distPrec, m.x, m.y); apresCalage(); } // redimensionne
+          distPrec = dist; // mémorise
+        } else if (pointeurs.size === 1) { grille = glisserGrille(grille, (maintenant.x - avant.x) / vue.zoom / LARGEUR_SCENE, (maintenant.y - avant.y) / vue.zoom / LARGEUR_SCENE); apresCalage(); } // glisse
+        return; // la vue ne bouge pas
+      }
       if (p && debutPince) vue = pincer(debutPince.v, debutPince.a, debutPince.b, p[0], p[1]); // pincement
       else if (pointeurs.size === 1) vue = deplacer(vue, maintenant.x - avant.x, maintenant.y - avant.y); // déplacement
       poserVue(); // applique
     });
-    const lacher = (e: PointerEvent): void => { pointeurs.delete(e.pointerId); debutPince = null; const p = deux(); if (p) debutPince = { a: p[0], b: p[1], v: vue }; }; // fin d'un pointeur
+    const lacher = (e: PointerEvent): void => { pointeurs.delete(e.pointerId); debutPince = null; const p = deux(); if (p) { debutPince = { a: p[0], b: p[1], v: vue }; distPrec = Math.hypot(p[1].x - p[0].x, p[1].y - p[0].y); } }; // fin d'un pointeur
     zone.addEventListener('pointerup', lacher); // relâché
     zone.addEventListener('pointercancel', lacher); // interrompu
     zone.addEventListener('wheel', (e) => {
       e.preventDefault(); // pas de défilement de la page
       const r = zone.getBoundingClientRect(); // zone
-      vue = zoomerAutour(vue, facteurMolette(e.deltaY, e.deltaMode, e.ctrlKey), e.clientX - r.left, e.clientY - r.top); // zoom autour du curseur
+      const f = facteurMolette(e.deltaY, e.deltaMode, e.ctrlKey); // facteur
+      if (calage && grille.actif) { const m = enLargeurs({ x: e.clientX - r.left, y: e.clientY - r.top }); grille = redimensionnerGrille(grille, f, m.x, m.y); apresCalage(); return; } // calage : taille de la grille
+      vue = zoomerAutour(vue, f, e.clientX - r.left, e.clientY - r.top); // zoom autour du curseur
       poserVue(); // applique
     }, { passive: false });
-
     // Panneau des réglages : sur téléphone, il s'ouvre et se ferme.
     btnReglages.addEventListener('click', () => { d.classList.toggle('reglages-ouverts'); }); // bascule
 
