@@ -105,7 +105,8 @@
 }
 
 /* Cartes posées sur la table. */
-.objet-carte { position: absolute; touch-action: none; cursor: move; } /* touch-action : le code gère les gestes */
+.objet-carte { position: absolute; touch-action: none; } /* verrouillée : un glisser dessus déplace la table */
+.objet-carte.en-edition { cursor: move; }
 .objet-clip { position: absolute; inset: 0; overflow: hidden; background: var(--bg-raised); box-shadow: 0 2px 12px var(--shade); }
 .objet-img, .objet-ombre { position: absolute; max-width: none; user-select: none; -webkit-user-drag: none; display: block; }
 .objet-ombre { opacity: 0.3; pointer-events: none; } /* image entière, pâle, pendant le rognage */
@@ -126,11 +127,21 @@
 .objet-poignee.p-ne, .objet-poignee.p-so { cursor: nesw-resize; }
 .objet-poignee.p-n, .objet-poignee.p-s { cursor: ns-resize; }
 .objet-poignee.p-e, .objet-poignee.p-o { cursor: ew-resize; }
-.objet-barre { position: absolute; display: flex; gap: 4px; padding: 4px; max-width: calc(100% - 16px); overflow-x: auto; background: var(--bg-raised); border: 1px solid var(--line); border-radius: var(--radius); pointer-events: auto; touch-action: pan-x; }
-.objet-bouton { flex: none; min-width: 44px; min-height: 44px; padding: 0 10px; border-radius: 6px; background: transparent; color: var(--text); border: 0; font: inherit; cursor: pointer; white-space: nowrap; }
-.objet-bouton:hover { background: var(--bg-hover); }
-.objet-bouton[hidden] { display: none; }
 
 /* Carte qu'on glisse depuis le menu. */
 .carte-fantome { position: fixed; z-index: 100; width: 88px; height: 88px; margin: -44px 0 0 -44px; border-radius: 8px; border: 2px solid var(--accent); background: var(--bg-raised) center / cover no-repeat; opacity: 0.9; touch-action: none; box-shadow: 0 4px 16px var(--shade); }
 body.glisse-carte { cursor: grabbing; user-select: none; -webkit-user-select: none; }
+
+/* Menu radial : une couronne de boutons autour du doigt (appui long sur une carte, ou clic droit). */
+.tb-radial { position: absolute; z-index: 4000; width: 0; height: 0; touch-action: none; user-select: none; -webkit-user-select: none; }
+.tb-radial::before { content: ''; position: absolute; left: -112px; top: -112px; width: 224px; height: 224px; border-radius: 50%; background: var(--shade); opacity: 0.35; pointer-events: none; }
+.tb-radial-bouton { position: absolute; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 56px; height: 56px; padding: 0; color: var(--text); background: var(--bg-raised); border: 2px solid var(--line); border-radius: 50%; box-shadow: 0 4px 14px var(--shade); font: inherit; cursor: pointer; }
+.tb-radial-bouton.vise, .tb-radial-bouton:hover { border-color: var(--focus); transform: scale(1.12); }
+.tb-radial-bouton.danger { border-color: var(--bad); }
+.tb-radial-signe { font-size: 1.25rem; line-height: 1; }
+.tb-radial-mot { font-size: 0.62rem; line-height: 1.1; }
+.tb-radial-centre { position: absolute; left: -18px; top: -18px; width: 36px; height: 36px; padding: 0; color: var(--text-dim); background: var(--bg-raised); border: 1px solid var(--line); border-radius: 50%; font: inherit; cursor: pointer; }
+
+/* Zone « annuler » en bas de l'écran pendant qu'on glisse une carte du menu : lâcher dessus ne pose rien. */
+.zone-annuler { position: fixed; z-index: 99; left: 50%; bottom: calc(24px + var(--safe-bottom)); width: 72px; height: 72px; margin-left: -36px; display: grid; place-items: center; border-radius: 50%; background: var(--bg-raised); border: 2px solid var(--line); color: var(--text); font-size: 1.6rem; box-shadow: 0 4px 16px var(--shade); pointer-events: none; }
+.zone-annuler.active { border-color: var(--bad); background: var(--bad); color: var(--accent-ink); transform: scale(1.2); }

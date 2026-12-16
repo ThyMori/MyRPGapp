@@ -1,4 +1,5 @@
-// Les cartes posées sur la table : dessin, sélection, déplacement, redimensionnement (poignées, pincement), rognage.
+// Les cartes posées sur la table : dessin, menu radial (appui long), puis édition (déplacement, redimensionnement, rognage).
+// Une carte est VERROUILLÉE par défaut : la toucher ou la glisser déplace la table. Seul l'appui long (menu radial › Modifier) l'édite.
 // Les données (src/table/objets.ts) sont pures ; ici, uniquement le DOM et les gestes.
 import { ouvrirBanque } from '../state/images'; // banque d'images
 import { estImageSure, type BanqueImages } from '../table/images'; // contrôle des images
@@ -10,6 +11,8 @@ import {
 import type { EtatTable } from '../table/etat'; // état de la table
 import { versCanevas, type Vue } from '../table/vue'; // géométrie de la vue
 import { brancherDepot, ecouter, type CarteGlissee } from '../ui/pontCartes'; // glisser depuis le volet
+import { ouvrirRadial, radialOuvert, type EntreeRadial } from '../ui/menuRadial'; // menu radial
+import { DELAI_APPUI_LONG, aBouge } from '../table/radial'; // appui long
 import { showToast } from '../ui/toast'; // messages
 
 const NS = 'http://www.w3.org/2000/svg'; // espace de noms SVG
@@ -48,20 +51,16 @@ export function initObjets(f: Fournitures): ObjetsTable {
   const dessins = new Map<string, Dessin>(); // id → dessin
   const images = new Map<string, Promise<string | undefined>>(); // images lues (cache)
   let banque: Promise<BanqueImages> | undefined; // banque ouverte une fois
-  let choisi: string | null = null; // objet sélectionné
+  let choisi: string | null = null; // carte en édition (null = toutes verrouillées)
   let rognage = false; // mode rognage ?
 
-  // Calque des poignées et de la barre d'actions, en pixels d'écran (il ne grossit pas avec le zoom).
+  // Calque des poignées, en pixels d'écran (il ne grossit pas avec le zoom).
   const calque = document.createElement('div'); // calque
   calque.className = 'objet-calque'; // style
   table.append(calque); // dans la table
   const cadre = document.createElement('div'); // cadre de sélection
   cadre.className = 'objet-cadre'; // style
-  const barre = document.createElement('div'); // barre d'actions
-  barre.className = 'objet-barre'; // style
-  barre.setAttribute('role', 'toolbar'); // pour les lecteurs d'écran
-  barre.setAttribute('aria-label', 'Actions sur la carte'); // nom
-  calque.append(cadre, barre); // ajoute
+  calque.append(cadre); // ajoute
 
   const trouver = (id: string | null): ObjetCarte | undefined => (id === null ? undefined : etat.objets.find((o) => o.id === id)); // l'objet
   const remplacer = (n: ObjetCarte): void => { etat.objets = etat.objets.map((o) => (o.id === n.id ? n : o)); }; // met à jour un objet
@@ -118,6 +117,7 @@ export function initObjets(f: Fournitures): ObjetsTable {
     d.ombre.style.cssText = geo; // ombre au même endroit
     d.ombre.hidden = !(rognage && o.id === choisi); // pâle seulement pendant le rognage de cet objet
     d.el.classList.toggle('en-rognage', rognage && o.id === choisi); // marque
+    d.el.classList.toggle('en-edition', o.id === choisi); // la carte en édition seule réagit au doigt
     if (d.imageId !== o.imageId) { // nouvelle image
       d.imageId = o.imageId; // retenue
       d.el.classList.remove('manquante'); // on réessaie
@@ -149,26 +149,6 @@ export function initObjets(f: Fournitures): ObjetsTable {
     placer(); // poignées
   };
 
-  // Un bouton de la barre.
-  const bouton = (texte: string, titre: string, clic: () => void): HTMLButtonElement => {
-    const b = document.createElement('button'); // bouton
-    b.type = 'button'; // pas d'envoi
-    b.className = 'objet-bouton'; // style
-    b.textContent = texte; // texte (jamais de HTML)
-    b.title = titre; // aide
-    b.setAttribute('aria-label', titre); // nom accessible
-    b.addEventListener('pointerdown', (e) => e.stopPropagation()); // la table ne déplace pas
-    b.addEventListener('click', clic); // action
-    return b; // bouton
-  };
-  const bRogner = bouton('✂ Rogner', 'Rogner la carte (cadre ajustable)', () => { rognage = !rognage; synchroniser(); }); // entre et sort du rognage
-  const bSans = bouton('Tout l’image', 'Enlever le rognage', () => { const o = trouver(choisi); if (o) { remplacer(sansRogne(o)); modifie(); } }); // ré-affiche toute l'image
-  const bOrigine = bouton('1:1', "Remettre à la taille d'origine", () => { const o = trouver(choisi); if (o) { remplacer(tailleOrigine(o)); modifie(); } }); // taille d'origine
-  const bDevant = bouton('▲ Devant', 'Mettre devant les autres', () => { if (choisi) { etat.objets = changerOrdre(etat.objets, choisi, 'devant'); modifie(); } }); // devant
-  const bDerriere = bouton('▼ Derrière', 'Mettre derrière les autres', () => { if (choisi) { etat.objets = changerOrdre(etat.objets, choisi, 'derriere'); modifie(); } }); // derrière
-  const bRetirer = bouton('🗑 Retirer', 'Retirer de la table (la carte reste dans le menu)', () => retirer()); // retire
-  barre.append(bRogner, bSans, bOrigine, bDevant, bDerriere, bRetirer); // dans la barre
-
   // Retire l'objet choisi de la table.
   const retirer = (): void => {
     if (!choisi) return; // rien de choisi
@@ -194,7 +174,7 @@ export function initObjets(f: Fournitures): ObjetsTable {
     return p; // prête
   };
 
-  // Place le cadre, les poignées et la barre selon l'objet choisi et la vue.
+  // Place le cadre et les poignées selon la carte en édition et la vue.
   function placer(): void {
     const o = trouver(choisi); // objet choisi
     calque.hidden = !o; // rien à montrer sans sélection
@@ -212,14 +192,6 @@ export function initObjets(f: Fournitures): ObjetsTable {
       const py = b.includes('n') ? y : b.includes('s') ? y + h : y + h / 2; // position verticale
       p.style.left = `${px}px`; p.style.top = `${py}px`; // place
     }
-    bRogner.textContent = rognage ? '✓ Fini' : '✂ Rogner'; // libellé selon le mode
-    bSans.hidden = !(rognage && (o.rogne.w < 1 || o.rogne.h < 1)); // « tout l'image » seulement s'il y a un rognage
-    const largeurBarre = barre.offsetWidth; // largeur de la barre
-    const zone = table.getBoundingClientRect(); // taille de la table
-    const bas = y + h + 8; // sous la carte
-    const top = y - 56 >= 8 ? y - 56 : bas + 56 <= zone.height ? bas : 8; // au-dessus si possible, sinon dessous, sinon en haut
-    barre.style.left = `${Math.max(8, Math.min(zone.width - largeurBarre - 8, x + w / 2 - largeurBarre / 2))}px`; // centrée, dans la table
-    barre.style.top = `${top}px`; // hauteur
   }
 
   // Sélectionne un objet (met-le en évidence).
@@ -229,27 +201,67 @@ export function initObjets(f: Fournitures): ObjetsTable {
     synchroniser(); // redessine
   };
 
-  // Gestes sur une carte : un doigt déplace, deux doigts redimensionnent (pincement).
+  // Entrées du menu radial d'une carte (ce qui change selon qu'elle est déjà en édition).
+  const entrees = (id: string): EntreeRadial[] => {
+    const o = trouver(id); // la carte
+    if (!o) return []; // disparue
+    const edition = choisi === id; // déjà en édition ?
+    const l: EntreeRadial[] = [];
+    if (edition) l.push({ libelle: 'Terminer', signe: '✓', action: () => choisir(null) }); // quitte l'édition
+    else l.push({ libelle: 'Modifier', signe: '✥', action: () => choisir(id) }); // entre en édition (poignées)
+    l.push({ libelle: rognage && edition ? 'Fini' : 'Rogner', signe: '✂', action: () => { choisi = id; rognage = !(rognage && edition); synchroniser(); } }); // rognage
+    if (edition && rognage && (o.rogne.w < 1 || o.rogne.h < 1)) l.push({ libelle: 'Tout l’image', signe: '▣', action: () => { remplacer(sansRogne(o)); modifie(); } }); // enlève le rognage
+    l.push({ libelle: '1:1', signe: '⊡', action: () => { remplacer(tailleOrigine(o)); modifie(); } }); // taille d'origine
+    l.push({ libelle: 'Devant', signe: '▲', action: () => { etat.objets = changerOrdre(etat.objets, id, 'devant'); modifie(); } }); // devant
+    l.push({ libelle: 'Derrière', signe: '▼', action: () => { etat.objets = changerOrdre(etat.objets, id, 'derriere'); modifie(); } }); // derrière
+    l.push({ libelle: 'Retirer', signe: '🗑', danger: true, action: () => { choisi = id; retirer(); } }); // retire (la carte du menu reste)
+    return l; // les boutons
+  };
+
+  // Gestes sur une carte. Verrouillée : l'événement continue vers la table (déplacement, pincement) et seul l'appui long ouvre le menu radial.
+  // En édition : un doigt déplace la carte, deux doigts la redimensionnent.
   function brancherGestes(id: string, el: HTMLElement): void {
-    const doigts = new Map<number, { x: number; y: number }>(); // doigts posés sur cette carte (écran)
-    let depart: { o: ObjetCarte; p: { x: number; y: number }; d: number } | null = null; // état au début du geste
+    const doigts = new Map<number, { x: number; y: number }>(); // doigts posés sur cette carte (écran), utilisés en édition
+    let depart: { o: ObjetCarte; p: { x: number; y: number }; d: number } | null = null; // état au début du geste d'édition
     const pos = (e: PointerEvent): { x: number; y: number } => { const r = table.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }; // position dans la table
     const commencer = (): void => {
       const o = trouver(id); // l'objet
       if (!o) { depart = null; return; } // disparu
       const [a, b] = [...doigts.values()]; // doigts
+      if (!a) { depart = null; return; } // plus aucun doigt
       depart = { o, p: a, d: b ? Math.hypot(b.x - a.x, b.y - a.y) : 0 }; // point de départ
     };
+    // Appui long : un seul doigt, qui ne bouge presque pas, pendant DELAI_APPUI_LONG ms.
+    const armerAppuiLong = (e: PointerEvent): void => {
+      const x0 = e.clientX; const y0 = e.clientY; // départ
+      const id0 = e.pointerId; // doigt surveillé
+      const arreter = (): void => {
+        window.clearTimeout(minuteur); // plus d'attente
+        window.removeEventListener('pointermove', bouge); window.removeEventListener('pointerup', fin, true); window.removeEventListener('pointercancel', fin, true); window.removeEventListener('pointerdown', autre, true); // plus d'écoute
+      };
+      const bouge = (ev: PointerEvent): void => { if (ev.pointerId === id0 && aBouge(ev.clientX - x0, ev.clientY - y0)) arreter(); }; // il a bougé : ce n'est pas un appui long
+      const fin = (ev: PointerEvent): void => { if (ev.pointerId === id0) arreter(); }; // levé ou interrompu
+      const autre = (ev: PointerEvent): void => { if (ev.pointerId !== id0) arreter(); }; // un deuxième doigt : c'est un pincement
+      const minuteur = window.setTimeout(() => {
+        arreter(); // une seule fois
+        ouvrirRadial(table, x0, y0, entrees(id), id0); // menu autour du doigt (glisser puis lever, ou lever puis toucher)
+      }, DELAI_APPUI_LONG);
+      window.addEventListener('pointermove', bouge); window.addEventListener('pointerup', fin, true); window.addEventListener('pointercancel', fin, true); window.addEventListener('pointerdown', autre, true); // écoute
+    };
     el.addEventListener('pointerdown', (e) => {
-      if (e.button !== 0) return; // clic principal seulement (le clic droit reste libre)
-      e.stopPropagation(); // la table ne déplace pas sa vue
+      if (e.button === 0) armerAppuiLong(e); // appui long (doigt ou souris)
+      if (e.button !== 0 || choisi !== id) return; // verrouillée : la table déplace sa vue (pas de stopPropagation)
+      e.stopPropagation(); // en édition : la table ne déplace pas sa vue
       el.setPointerCapture(e.pointerId); // on suit le doigt partout
       doigts.set(e.pointerId, pos(e)); // retient
-      choisir(id); // sélectionne
       commencer(); // nouveau départ (un ou deux doigts)
     });
+    el.addEventListener('contextmenu', (e) => { // clic droit (souris) ou appui long natif (Android) : menu radial
+      e.preventDefault(); // pas le menu du navigateur
+      if (!radialOuvert()) ouvrirRadial(table, e.clientX, e.clientY, entrees(id)); // ouvre s'il n'est pas déjà là
+    });
     el.addEventListener('pointermove', (e) => {
-      if (!doigts.has(e.pointerId) || !depart) return; // pas enfoncé
+      if (!doigts.has(e.pointerId) || !depart || choisi !== id) return; // pas enfoncé, ou carte verrouillée
       doigts.set(e.pointerId, pos(e)); // nouvelle position
       const z = vue().zoom; // zoom de la vue
       let n: ObjetCarte; // objet modifié

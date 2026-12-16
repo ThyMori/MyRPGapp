@@ -1,6 +1,7 @@
 // Pont entre le menu Cartes (volet) et la table : glisser une carte vers la table, et prévenir la table quand une carte change.
 // Pas de logique de jeu ici : seulement le geste de glisser (doigt ou souris) et de petits messages.
 import { byId } from './dom'; // recherche d'élément
+import { dansRectangle } from '../table/zone'; // point dans un rectangle
 import type { GrilleCarte } from '../table/grilleCarte'; // grille d'hexagones
 
 // Ce qu'on emporte en glissant une carte.
@@ -49,10 +50,14 @@ export function armerGlisser(el: HTMLElement, carte: () => CarteGlissee, miniatu
     glisse = false; // nouveau geste
     const x0 = e.clientX; const y0 = e.clientY; // départ
     let fant: HTMLElement | null = null; // l'image qui suit le doigt
+    let croix: HTMLElement | null = null; // zone « annuler » en bas de l'écran
+    const surCroix = (ev: PointerEvent): boolean => croix !== null && dansRectangle(ev.clientX, ev.clientY, croix.getBoundingClientRect(), 16); // doigt sur la croix ?
     const fin = (ev: PointerEvent, deposer: boolean): void => {
       el.removeEventListener('pointermove', bouger); el.removeEventListener('pointerup', lever); el.removeEventListener('pointercancel', annuler); // plus d'écoute
       if (fant) { fant.removeEventListener('pointermove', bougerFantome); fant.removeEventListener('pointerup', leverFantome); fant.removeEventListener('pointercancel', annulerFantome); fant.remove(); } // retire le fantôme
-      if (fant && deposer) {
+      const annule = surCroix(ev); // lâché sur la croix : rien n'est posé
+      croix?.remove(); croix = null; // retire la croix
+      if (fant && deposer && !annule) {
         const r = byId('table').getBoundingClientRect(); // la table
         const dedans = ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= r.top && ev.clientY <= r.bottom; // lâché sur la table ?
         if (dedans && depot) depot(carte(), ev.clientX, ev.clientY); // pose la carte
@@ -60,7 +65,7 @@ export function armerGlisser(el: HTMLElement, carte: () => CarteGlissee, miniatu
       document.body.classList.remove('glisse-carte'); // curseur normal
       fant = null; // fini
     };
-    const placer = (ev: PointerEvent): void => { if (fant) { fant.style.left = `${ev.clientX}px`; fant.style.top = `${ev.clientY}px`; } }; // suit le doigt
+    const placer = (ev: PointerEvent): void => { if (fant) { fant.style.left = `${ev.clientX}px`; fant.style.top = `${ev.clientY}px`; croix?.classList.toggle('active', surCroix(ev)); } }; // suit le doigt, la croix s'allume dessous
     const bougerFantome = (ev: PointerEvent): void => placer(ev); // le fantôme reçoit les mouvements une fois le glisser lancé
     const leverFantome = (ev: PointerEvent): void => fin(ev, true); // lâché
     const annulerFantome = (ev: PointerEvent): void => fin(ev, false); // interrompu
@@ -76,6 +81,11 @@ export function armerGlisser(el: HTMLElement, carte: () => CarteGlissee, miniatu
       const m = miniature(); // petite image
       if (m) fant.style.backgroundImage = `url(${m})`; // aperçu
       document.body.append(fant); // visible
+      croix = document.createElement('div'); // croix d'annulation
+      croix.className = 'zone-annuler'; // style
+      croix.textContent = '✕'; // signe
+      croix.setAttribute('aria-label', 'Lâcher ici pour annuler'); // nom lu
+      document.body.append(croix); // visible
       document.body.classList.add('glisse-carte'); // curseur
       fant.setPointerCapture(e.pointerId); // le fantôme reçoit la suite du geste (même si la ligne disparaît)
       fant.addEventListener('pointermove', bougerFantome); fant.addEventListener('pointerup', leverFantome); fant.addEventListener('pointercancel', annulerFantome); // écoute

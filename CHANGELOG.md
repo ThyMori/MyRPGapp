@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.68.0 — 2026-12-16
+- Cartes verrouillées (appui long = menu radial pour modifier), croix d'annulation au glisser depuis le menu, pincement libre
+
 ## 0.67.0 — 2026-12-16
 - Cartes posées sur la table : glisser depuis le menu, déplacer, redimensionner, rogner
 
