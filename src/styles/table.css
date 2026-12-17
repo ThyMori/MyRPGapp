@@ -346,7 +346,7 @@ body.glisse-carte { cursor: grabbing; user-select: none; -webkit-user-select: no
 .chat-entete h2 { margin: 0; font-family: var(--font-title); font-size: 1.1rem; color: var(--accent-strong); }
 .chat-fermer { width: 44px; height: 44px; }
 .chat-fermer svg { transform: rotate(-90deg); }
-.chat-liste { flex: 1; min-height: 0; overflow-y: auto; padding: 8px 10px; display: flex; flex-direction: column; gap: 8px; overscroll-behavior: contain; }
+.chat-liste { scrollbar-color: hsl(var(--h) 6% 6%) transparent; scrollbar-width: thin; flex: 1; min-height: 0; overflow-y: auto; padding: 8px 10px; display: flex; flex-direction: column; gap: 8px; overscroll-behavior: contain; }
 .chat-msg { --teinte: 210; font-size: 0.95rem; line-height: 1.35; overflow-wrap: anywhere; }
 .chat-tete { display: flex; gap: 8px; align-items: baseline; }
 .chat-nom { font-weight: 600; color: hsl(var(--teinte) 55% 72%); }
@@ -388,3 +388,8 @@ body.glisse-carte { cursor: grabbing; user-select: none; -webkit-user-select: no
 @media (min-width: 700px) and (pointer: coarse) and (max-height: 600px) {
   .app { --chat-largeur: 340px; }
 }
+/* Ascenseur du chat : noir, plus discret que le blanc (WebKit/Blink ; Firefox : scrollbar-color ci-dessus). */
+.chat-liste::-webkit-scrollbar { width: 8px; }
+.chat-liste::-webkit-scrollbar-track { background: transparent; }
+.chat-liste::-webkit-scrollbar-thumb { background: hsl(var(--h) 6% 6%); border-radius: 4px; }
+.chat-liste::-webkit-scrollbar-thumb:hover { background: hsl(var(--h) 6% 3%); }

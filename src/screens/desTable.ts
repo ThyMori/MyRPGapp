@@ -1,6 +1,6 @@
 // Dés sur la table : l'outil sous les jetons (toucher = choisir les dés, appui long = menu radial des réglages), les dés qui roulent et restent posés, l'infobulle du jet, l'effacement.
 // Les données (jets) sont dans l'état de la table (src/table/jets.ts) ; ce fichier ne fait que le dessin et les gestes.
-import { BARRE_DES, COULEURS, MATIERES, MULTIPLICATEURS, NOM_DE, TAILLES, choixMultiple, texteModif, desPhysiques, faceAuHasard, resumer, rngSur, tailleDe, typeLance, type Choix, type DePhysique, type Forme, type TypeChoix } from '../table/des'; // dés
+import { BARRE_DES, COULEURS, MATIERES, MULTIPLICATEURS, NOM_DE, TAILLES, choixMultiple, texteModif, desPhysiques, faceAuHasard, resumer, rngSur, tailleDe, typeLance, type Choix, type DePhysique, type DeTire, type ModeJet, type Forme, type TypeChoix } from '../table/des'; // dés
 import { resumerTable } from '../table/totalTable'; // total de tous les jets
 import { ajusterModif, basculerMode, tirerAvecMode } from '../table/modif'; // modificateur, avantage
 import { creerJet, poserJet, retirerJet, type ObjetJet } from '../table/jets'; // jets
@@ -34,7 +34,13 @@ export interface FournituresDes {
 
 const MS_ROULE = [850, 1350]; // durée du roulement d'un dé (ms)
 
-export function initDes(f: FournituresDes): void {
+// Ce que les dés rendent à la table.
+export interface DesTable {
+  // Jette dans le bac du chat des dés choisis par `fabrique` (qui reçoit l'avantage et le modificateur en attente) ; `fin` est appelé quand les dés sont posés.
+  lancerDansBac: (fabrique: (mode: ModeJet, modif: number) => { des: DeTire[]; fin: () => void }) => Promise<void>;
+}
+
+export function initDes(f: FournituresDes): DesTable {
   const { table, monde, etat } = f;
   installerDefsDes(); // dégradés partagés
   const dessins = new Map<string, HTMLElement>(); // id du jet → son dessin
@@ -199,7 +205,7 @@ export function initDes(f: FournituresDes): void {
   let racineBac: HTMLElement | null = null;
   const viderBac = (): void => { racineBac?.remove(); racineBac = null; f.bac?.classList.add('vide'); };
   f.bac?.addEventListener('click', viderBac);
-  const lancerBac = (des: import('../table/des').DeTire[], reduit: boolean, reg: typeof etat.des.reglages, modif: number, mode: typeof etat.des.mode): void => {
+  const lancerBac = (des: DeTire[], reduit: boolean, reg: typeof etat.des.reglages, modif: number, mode: ModeJet, fin: (jet: ObjetJet) => void = (j) => f.surJetBac?.(j)): void => {
     const bac = f.bac as HTMLElement; viderBac();
     const r = bac.getBoundingClientRect(), n = Math.max(1, desPhysiques(des).length);
     const cols = Math.max(1, Math.ceil(Math.sqrt(n * 1.3))), lignes = Math.ceil(n / cols);
@@ -211,7 +217,7 @@ export function initDes(f: FournituresDes): void {
     const ms = rouler(jet, anim);
     jouerLancer(jet.matiere, desPhysiques(jet.des).length, ms / 1000);
     f.sauver();
-    window.setTimeout(() => f.surJetBac?.(jet), ms + 80); // l'étiquette arrive dans la conversation quand les dés sont posés
+    window.setTimeout(() => fin(jet), ms + 80); // l'étiquette arrive dans la conversation quand les dés sont posés
   };
 
   // ---------- Lancer ----------
@@ -384,6 +390,14 @@ export function initDes(f: FournituresDes): void {
 
   // ---------- Au démarrage : les jets restés sur la table ----------
   const reposer = (): void => { for (const j of etat.jets) { if (dessins.has(j.id)) continue; const { racine, anim } = construire(j); dessins.set(j.id, racine); brancher(racine, j); for (const x of anim.figures) x.fig.face(x.p); } };
-  if (etat.jets.length > 0) void assurer3D().then(() => { reposer(); rafraichirTotal(); }); // la 3D (ou le repli 2D) se prépare, puis les dés réapparaissent
+  const lancerDansBac: DesTable['lancerDansBac'] = async (fabrique) => {
+    if (!f.bac) return;
+    await assurer3D(); // (déjà prête, en général)
+    const { des, fin } = fabrique(etat.des.mode, etat.des.modif);
+    etat.des.modif = 0; etat.des.mode = 'normal'; majBoite(); // le modificateur et l'avantage ne servent qu'une fois
+    lancerBac(des, false, etat.des.reglages, 0, 'normal', () => fin());
+  };
 
+  if (etat.jets.length > 0) void assurer3D().then(() => { reposer(); rafraichirTotal(); }); // la 3D (ou le repli 2D) se prépare, puis les dés réapparaissent
+  return { lancerDansBac };
 }

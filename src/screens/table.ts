@@ -16,6 +16,10 @@ import { vueSur, type Rect } from '../table/vueSur'; // cadrage d'un rectangle
 import { radialOuvert } from '../ui/menuRadial'; // menu radial ouvert ?
 import { initDes } from './desTable'; // dés posés sur la table
 import { initChat, type ChatTable } from './chatTable'; // chat de la table
+import { surLancerCompetence } from '../ui/lancerFiche'; // jet d'une compétence depuis une fiche
+import { desJetAnneau, evaluerJetAnneau, parametresJet } from '../pj/jetAnneau'; // règles du jet
+import { rngSur } from '../table/des'; // hasard sûr
+import { showToast } from '../ui/toast'; // messages
 import { rectJet } from '../table/jets'; // rectangle d'un jet de dés
 import { versCanevas } from '../table/vue'; // point de l'écran → canevas
 
@@ -153,7 +157,7 @@ export function initTable(): void {
   jetons = initJetons({ table, monde, bande: byId('jetons-bande'), etat, sauver, zExtremes, voirFiche }); // jetons et médaillons
   // Dés : l'outil sous les jetons ; les jets restent posés sur la table.
   chat = initChat({ etat, sauver }); // chat : historique et menu « qui parle »
-  initDes({ table, monde, barre: byId('barre-des'), resultat: byId('des-resultat'), surJet: (j) => chat?.ecrireJet(j), surJetBac: (j) => chat?.ecrireJet(j), bac: byId('chat-bac'), panneauChat: byId('chat-fenetre'), chatOuvert: () => etat.chat.ouvert, etat, sauver, zExtremes, zoom: () => etat.vue.zoom, pointCanevas: (cx, cy) => { const t = table.getBoundingClientRect(); return versCanevas(etat.vue, cx - t.left, cy - t.top); }, centreVisible: () => {
+  const des = initDes({ table, monde, barre: byId('barre-des'), resultat: byId('des-resultat'), surJet: (j) => chat?.ecrireJet(j), surJetBac: (j) => chat?.ecrireJet(j), bac: byId('chat-bac'), panneauChat: byId('chat-fenetre'), chatOuvert: () => etat.chat.ouvert, etat, sauver, zExtremes, zoom: () => etat.vue.zoom, pointCanevas: (cx, cy) => { const t = table.getBoundingClientRect(); return versCanevas(etat.vue, cx - t.left, cy - t.top); }, centreVisible: () => {
     const t = table.getBoundingClientRect(); const volet = byId('volet').getBoundingClientRect(); // partie libre : le volet vient sur la table
     const cache = etat.volet ? Math.max(0, Math.min(t.width * 0.7, volet.right - t.left)) : 0;
     const c = versCanevas(etat.vue, cache + (t.width - cache) / 2, t.height / 2);
@@ -218,6 +222,16 @@ export function initTable(): void {
     regler(zoomerAutour(etat.vue, facteurMolette(e.deltaY, e.deltaMode, e.ctrlKey), p.x, p.y)); // zoom autour du curseur
   }, { passive: false });
 
+  // Toucher une compétence sur une fiche : le personnage lance ses dés dans le bac du chat, l'étiquette est dite par lui.
+  surLancerCompetence((fiche, id) => {
+    const p = parametresJet(fiche, id); if (!p) return;
+    chat?.ouvrir(); // le bac doit être visible pour que les dés y roulent
+    void des.lancerDansBac((mode, modif) => {
+      const lances = desJetAnneau(p.rang, mode, rngSur); const r = evaluerJetAnneau(lances, p, mode, modif);
+      return { des: lances, fin: () => chat?.ecrireResultat({ type: 'perso', persoId: fiche.id, nom: fiche.nom.trim() || 'Sans nom' }, r.lignes, r.total) };
+    });
+    if (document.querySelector('dialog[open]')) showToast(`${p.nom} : dés lancés dans le chat de la table.`, 'ok'); // fiche ouverte en grand : le chat est derrière
+  });
   window.addEventListener('pagehide', () => void saveJson(CLE, etat)); // dernière sauvegarde à la fermeture
   afficher(); // premier dessin
 }

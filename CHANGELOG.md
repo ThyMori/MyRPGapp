@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.93.0 — 2026-12-17
+- Compétence touchée sur une fiche = jet dans le bac du chat, dit par le personnage ; ascenseur du chat noir
+
 ## 0.92.0 — 2026-12-17
 - Chat pleine hauteur avec bac à dés : les dés jetés dans le chat s'écrivent en étiquette sous le locuteur choisi
 

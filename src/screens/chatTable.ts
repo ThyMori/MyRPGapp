@@ -1,5 +1,5 @@
 // Chat de la table : fenêtre repliable en bas à droite, historique (paroles et jets de dés) et menu « qui parle ». Seul fichier qui touche au DOM du chat ; les données sont dans src/table/chat.ts.
-import { ajouterMessage, choixLocuteurs, heureMessage, locuteurDe, messageJet, messageTexte, type MessageChat, type PersoTable } from '../table/chat'; // données du chat
+import { ajouterMessage, choixLocuteurs, heureMessage, locuteurDe, messageJet, messageTexte, type Locuteur, type MessageChat, type PersoTable } from '../table/chat'; // données du chat
 import { teinte } from '../table/jetons'; // teinte propre à un personnage
 import { resumer } from '../table/des'; // résumé d'un jet
 import type { ObjetJet } from '../table/jets'; // jets
@@ -15,6 +15,8 @@ export interface FournituresChat {
 
 // Ce que le chat rend à la table.
 export interface ChatTable {
+  ecrireResultat: (qui: Locuteur, lignes: readonly string[], total: number) => void; // écrit une étiquette de jet dite par ce locuteur (ex. une compétence de fiche)
+  ouvrir: () => void; // déplie la fenêtre
   ecrireJet: (jet: ObjetJet) => void; // écrit un jet de dés dans l'historique, sous le locuteur choisi
   rafraichirQui: () => void; // remet à jour le menu « qui parle » (personnages posés ou retirés)
 }
@@ -113,6 +115,8 @@ export function initChat(f: FournituresChat): ChatTable {
   toutDessiner(); afficherEtat(); majBadge(); rafraichirQui();
 
   return {
+    ecrireResultat: (q, lignes, total) => poser(messageJet(crypto.randomUUID(), Date.now(), q, lignes, total)),
+    ouvrir: () => { if (!chat.ouvert) ouvrir(true); },
     ecrireJet: (jet) => { const r = resumer(jet.des, jet.modif, jet.mode); poser(messageJet(crypto.randomUUID(), Date.now(), locuteurDe(chat.quiCle, persos()).locuteur, r.lignes, r.total)); },
     rafraichirQui,
   };

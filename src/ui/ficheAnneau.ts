@@ -6,6 +6,7 @@ import { ATTRIBUTS, COMBAT, COMPETENCES, CULTURES, type Attr } from '../pj/annea
 import { AIDE_ATTRIBUT, AIDE_COMPETENCE, aideLibelle } from '../pj/anneauAides'; // rappels des libellés
 import { aideDe, basculer, choixDe, elements, normaliser, precisionsDe, racine, type ChampChoix } from '../pj/anneauChoix'; // listes à choix
 import { el } from './dom'; // éléments
+import { lancerCompetence } from './lancerFiche'; // jet d'une compétence dans le chat de la table
 
 const L = 1100; // largeur de la feuille (unités)
 const H = 851; // hauteur de la feuille
@@ -81,6 +82,13 @@ export function creerFeuille(o: OptionsFeuille): FeuilleAnneau {
         const b = poser(el('div', 'fp-bulle', texte), x, y, larg); b.dataset.pour = texte; bulle = b; contreEchelle(b);
       };
       e.addEventListener('click', montrer); e.addEventListener('keydown', (k) => { if (k.key === 'Enter' || k.key === ' ') { k.preventDefault(); k.stopPropagation(); montrer(); } });
+      return e;
+    };
+    // Nom d'une compétence : toucher = lancer ses dés dans le chat de la table ; l'infobulle garde le rappel de règle.
+    const jet = (e: HTMLElement, id: string, texte: string): HTMLElement => {
+      e.classList.add('fp-aide', 'fp-jet'); e.title = `${texte}${texte ? '\n' : ''}Toucher : lancer les dés`; e.tabIndex = 0; e.setAttribute('role', 'button');
+      const lancer = (): void => { fermerBulle(); lancerCompetence(f, id); };
+      e.addEventListener('click', lancer); e.addEventListener('keydown', (k) => { if (k.key === 'Enter' || k.key === ' ') { k.preventDefault(); k.stopPropagation(); lancer(); } });
       return e;
     };
     const trait = (x: number, y: number, w: number, h: number): void => { poser(el('div', 'fp-trait'), x, y, w, h); }; // trait rouge plein
@@ -232,7 +240,7 @@ export function creerFeuille(o: OptionsFeuille): FeuilleAnneau {
       COMPETENCES.filter((c) => c.attr === a.id).forEach((c, i) => {
         const y = 357 + i * 25;
         caseCoche(x + 12, y + 1, () => f.competences[c.id]?.favorite === true, (v) => { const k = f.competences[c.id]; if (k) k.favorite = v; }, `${c.nom} favorite`);
-        aide(texteImprime(c.nom, x + 36, y + 2, 'fp-lib fp-lib-comp'), AIDE_COMPETENCE[c.id] ?? ''); trait(x + 33, y + 20, 92, 1);
+        jet(texteImprime(c.nom, x + 36, y + 2, 'fp-lib fp-lib-comp'), c.id, AIDE_COMPETENCE[c.id] ?? ''); trait(x + 33, y + 20, 92, 1);
         rangs(x + 125, y - 1, () => f.competences[c.id]?.rang ?? 0, (v) => { const k = f.competences[c.id]; if (k) k.rang = v; }, c.nom);
       });
     }
@@ -242,7 +250,7 @@ export function creerFeuille(o: OptionsFeuille): FeuilleAnneau {
     // compétences de combat (sous le Corps)
     trait(30, 515, 255, 2); texteImprime('COMPÉTENCES DE COMBAT', 52, 524, 'fp-titre');
     COMBAT.forEach((c, i) => {
-      const y = 556 + i * 25; aide(texteImprime(c.nom, 40, y + 3, 'fp-lib fp-lib-comp'), AIDE_COMPETENCE[c.id] ?? ''); trait(36, y + 22, 92, 1);
+      const y = 556 + i * 25; jet(texteImprime(c.nom, 40, y + 3, 'fp-lib fp-lib-comp'), c.id, AIDE_COMPETENCE[c.id] ?? ''); trait(36, y + 22, 92, 1);
       rangs(155, y, () => f.combat[c.id] ?? 0, (v) => { f.combat[c.id] = v; }, c.nom);
     });
     // récompenses et vertus
