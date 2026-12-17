@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.90.0 — 2026-12-17
+- Tout voir en haut à droite (plus recouvert par les dés), colonne de dés décalée du volet en paysage, mesures décalées sur téléphone
+
 ## 0.89.0 — 2026-12-17
 - Téléphone : dés en colonne à gauche, boîte Modifier en bas, repli dans les deux dispositions
 
