@@ -330,7 +330,7 @@ body.glisse-carte { cursor: grabbing; user-select: none; -webkit-user-select: no
   .app:not(.volet-ferme) .mesure-barre { left: calc(var(--volet-largeur) + 70px); }
 }
 
-/* ---------- Chat de la table (0.92.0) : bouton replié en bas à droite, fenêtre au-dessus ---------- */
+/* ---------- Chat de la table (0.91.0) : bouton replié en bas à droite, fenêtre au-dessus ---------- */
 .chat { position: absolute; right: 8px; bottom: calc(8px + var(--safe-bottom)); z-index: 8; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; pointer-events: none; }
 .chat > * { pointer-events: auto; }
 .chat-bouton { position: relative; width: 48px; height: 48px; display: grid; place-items: center; border-radius: var(--radius); border: 1px solid var(--line); background: var(--bg-raised); color: var(--text); box-shadow: 0 4px 18px var(--shade); cursor: pointer; }
