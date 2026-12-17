@@ -86,3 +86,6 @@ L'outil dé sous les jetons et la boîte « Quels dés lancer ? » sont remplac�
 - **Icônes de la barre en mini-rendus 3D** (même scène que les dés posés : matière et couleur réglées, D12 Anneau, D6 runes, D100 = deux D10) ; dessin 2D en repli.
 - **Plusieurs dés** (clic droit ou appui long sur un dé → ×2 … ×20) : les dés **suivent la souris** sur la table, un **clic** les lance là, **Échap** annule (clic ailleurs ou clic droit aussi). Au doigt : toucher la table lance à l'endroit touché.
 - La barre se centre sur la partie libre quand le volet est ouvert.
+
+### Total de la table (0.88.0)
+L'**infobulle** (survol d'un dé ; au doigt, un premier toucher) donne le détail et le total de CE jet ; un clic (ou un second toucher) l'efface. La **fenêtre du bas** donne le détail de chaque jet encore posé (6 dernières lignes) et le **total de la table** : somme de tous les jets posés. Elle se met à jour quand les dés d'un nouveau jet s'arrêtent et quand un jet est effacé, et disparaît quand la table n'a plus de dés ; la toucher la masque jusqu'au prochain changement. Pur et testé : `src/table/totalTable.ts`.
