@@ -4,7 +4,7 @@
 import { ficheDe, bibliotheque, enregistrerFiche, remplacerBibliotheque, surChangement } from '../state/pjAnneau'; // bibliothèque partagée
 import { FICHE_L, deplacerFiche, garderExistantes, hauteurFiche, ordreFiche, pincerFiche, poserFiche, redimensionnerFiche, retirerFiche, type ObjetFiche } from '../table/fiches'; // données des fiches posées
 import type { EtatTable } from '../table/etat'; // état de la table
-import type { Rect } from '../table/vueSur'; // rectangle du canevas
+import { assezGrand, type Rect } from '../table/vueSur'; // rectangle du canevas, seuil de surface
 import { versCanevas } from '../table/vue'; // géométrie de la vue
 import { brancherDepot, type Glissee } from '../ui/pontCartes'; // glisser depuis le volet
 import { ouvrirRadial, radialOuvert, type EntreeRadial } from '../ui/menuRadial'; // menu radial
@@ -55,6 +55,10 @@ export function initFiches(f: FournituresFiches): FichesTable {
     d.el.style.cssText = `left:${o.x}px;top:${o.y}px;width:${o.w}px;height:${h}px;z-index:${o.z}`; // place (le repère du monde est déjà zoomé)
     if (d.feuille) { d.feuille.feuille.style.transform = `scale(${o.w / FICHE_L})`; d.feuille.feuille.style.transformOrigin = '0 0'; } // la feuille (1100 unités) remplit la largeur
     const z = zoom(); // les boutons gardent la même taille à l'écran
+    const t = table.getBoundingClientRect(); const utile = assezGrand({ w: o.w, h: h }, z, t.width, t.height); // la fiche prend-elle au moins 75 % de la table ?
+    d.el.classList.toggle('fiche-inactive', !utile); // trop petite : tout est inactif (infobulles, + et −, états, jets)
+    d.el.title = utile ? '' : 'Double-clic : zoomer pour utiliser la fiche';
+    if (d.feuille) d.feuille.feuille.inert = !utile; // pas de focus clavier non plus
     d.el.classList.toggle('en-edition', o.id === choisi); // marque
     if (d.edition) {
       d.el.style.outline = o.id === choisi ? `${2 / z}px solid var(--accent)` : ''; // cadre de sélection

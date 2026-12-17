@@ -90,7 +90,7 @@ export function creerFeuille(o: OptionsFeuille): FeuilleAnneau {
       if (!o.verrou) return true; // fiche ouverte en grand : plein écran
       const t = document.getElementById('table'); if (!t) return true;
       const r = feuille.getBoundingClientRect(), z = t.getBoundingClientRect();
-      return r.width >= z.width * 0.75 || r.height >= z.height * 0.75; // la largeur OU la hauteur prend au moins 75 % de la table
+      return r.width * r.height >= z.width * z.height * 0.75; // la surface de la feuille à l'écran atteint au moins 75 % de celle de la table
     };
     const jet = (e: HTMLElement, id: string, texte: string): HTMLElement => {
       aide(e, texte || 'Compétence'); e.title = `${texte}${texte ? '\n' : ''}Plein écran : toucher lance les dés`; // l'aide garde la bulle de règle

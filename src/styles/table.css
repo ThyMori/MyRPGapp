@@ -410,3 +410,6 @@ body.glisse-carte { cursor: grabbing; user-select: none; -webkit-user-select: no
   .bord-balayage[data-cote='gauche'] { left: 0; }
   .bord-balayage[data-cote='droite'] { right: 0; }
 }
+/* Fiche posée trop petite (moins de 75 % de la surface de la table) : rien n'est actif ; un double-clic la zoome. */
+.fiche-inactive { cursor: zoom-in; }
+.fiche-inactive > .fiche-feuille { pointer-events: none; filter: saturate(0.55) brightness(0.92); }

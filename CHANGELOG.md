@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.94.1 — 2026-12-17
+- Fiche posée utilisable seulement si sa surface atteint 75 % de la table ; double-clic = couvrir la table
+
 ## 0.94.0 — 2026-12-17
 - Jets de table privés (plus écrits dans le chat) ; balayages tactiles pour le volet et le chat
 
