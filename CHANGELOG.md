@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.85.0 — 2026-12-17
+- Dés en vrai 3D (Three.js à la demande) : polyèdres gravés, matières à shader (résine marbrée, bois, métal, verre, pierre, os), ombres, roulé jusqu'à la face tirée, repli 2D
+
 ## 0.84.0 — 2026-12-17
 - Dés sur la table : outil dé sous les jetons, boîte de choix, dés qui roulent et restent (jets sérialisables), infobulle, effacement, menu radial (matière, taille, couleur, D12 Anneau, D6 runes)
 
