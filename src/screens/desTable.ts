@@ -1,11 +1,10 @@
 // Dés sur la table : l'outil sous les jetons (toucher = choisir les dés, appui long = menu radial des réglages), les dés qui roulent et restent posés, l'infobulle du jet, l'effacement.
 // Les données (jets) sont dans l'état de la table (src/table/jets.ts) ; ce fichier ne fait que le dessin et les gestes.
-import { COULEURS, MATIERES, TAILLES, desPhysiques, faceAuHasard, resumer, rngSur, tailleDe, tirer, type DePhysique } from '../table/des'; // dés
+import { BARRE_DES, COULEURS, MATIERES, MULTIPLICATEURS, NOM_DE, TAILLES, choixMultiple, desPhysiques, faceAuHasard, resumer, rngSur, tailleDe, tirer, typeLance, type Choix, type DePhysique, type Forme, type TypeChoix } from '../table/des'; // dés
 import { creerJet, poserJet, retirerJet, type ObjetJet } from '../table/jets'; // jets
 import type { EtatTable } from '../table/etat'; // état de la table
 import { jouerLancer } from '../audio/sonDes'; // sons
 import { creerFigureDe, installerDefsDes } from '../ui/figureDe'; // dessin des dés
-import { demanderDes } from '../ui/dialogueDes'; // boîte de choix
 import { armerAppuiLong } from '../ui/appuiLong'; // appui long
 import { ouvrirRadial, type EntreeRadial } from '../ui/menuRadial'; // menu radial
 import { showToast } from '../ui/toast'; // messages
@@ -16,11 +15,12 @@ import { couleursDe, grainePourId } from '../dice3d/couleurs'; // couleurs du d�
 export interface FournituresDes {
   table: HTMLElement; // zone de la table
   monde: HTMLElement; // repère du canevas
-  bouton: HTMLElement; // l'outil dé (sous les jetons)
+  barre: HTMLElement; // la barre de dés, en bas
   resultat: HTMLElement; // zone du résultat, en bas
   etat: EtatTable; // état
   sauver: () => void; // sauvegarde différée
   zExtremes: () => { min: number; max: number }; // z des objets
+  pointCanevas: (clientX: number, clientY: number) => { x: number; y: number }; // point de l'écran → canevas
   zoom: () => number; // zoom de la table (netteté de la 3D)
   centreVisible: () => { x: number; y: number; largeur: number }; // centre de la partie visible (canevas) et sa largeur
 }
@@ -179,18 +179,16 @@ export function initDes(f: FournituresDes): void {
   };
 
   // ---------- Lancer ----------
-  const lancer = async (): Promise<void> => {
-    void assurer3D(); // la 3D se charge pendant que tu choisis les dés
-    const choix = await demanderDes(etat.des.dernier, etat.des.reglages);
-    if (!choix) return;
+  // Lance ces dés ; `ou` = où ils tombent (point du canevas), sinon au centre de ce qu'on voit.
+  const lancer = async (choix: Choix, ou?: { x: number; y: number }): Promise<void> => {
     await assurer3D(); // (déjà prête, en général)
-    etat.des.dernier = choix;
     const reg = etat.des.reglages;
     const des = tirer(choix, reg, rngSur);
     if (des.length === 0) return;
     const c = f.centreVisible();
     const hasard = c.largeur * 0.08;
-    const centre = { x: c.x + (Math.random() - 0.5) * hasard * 2, y: c.y + (Math.random() - 0.5) * hasard * 2 };
+    const base = ou ?? c;
+    const centre = { x: base.x + (Math.random() - 0.5) * hasard * 2, y: base.y + (Math.random() - 0.5) * hasard * 2 };
     const avant = etat.jets.length;
     const jet = creerJet(crypto.randomUUID(), centre, tailleDe(reg.taille, c.largeur), reg.matiere, reg.couleur, des, f.zExtremes().max + 1, Date.now(), rng);
     etat.jets = poserJet(etat.jets, jet);
@@ -204,7 +202,7 @@ export function initDes(f: FournituresDes): void {
 
   // ---------- Menu radial des réglages ----------
   const reglage = (): typeof etat.des.reglages => etat.des.reglages;
-  const noter = (): void => { f.sauver(); const r = reglage(); showToast(`Dés : ${MATIERES.find((m) => m.id === r.matiere)?.nom}, ${TAILLES.find((t) => t.id === r.taille)?.nom.toLowerCase()}, ${COULEURS.find((c) => c.id === r.couleur)?.nom.toLowerCase()}${r.anneau ? ', D12 Anneau' : ''}${r.runes ? ', D6 runes' : ''}.`, 'ok'); };
+  const noter = (): void => { f.sauver(); dessinerBarre(); const r = reglage(); showToast(`Dés : ${MATIERES.find((m) => m.id === r.matiere)?.nom}, ${TAILLES.find((t) => t.id === r.taille)?.nom.toLowerCase()}, ${COULEURS.find((c) => c.id === r.couleur)?.nom.toLowerCase()}${r.anneau ? ', D12 Anneau' : ''}${r.runes ? ', D6 runes' : ''}.`, 'ok'); };
   const entrees = (): EntreeRadial[] => {
     const r = reglage();
     return [
@@ -218,15 +216,67 @@ export function initDes(f: FournituresDes): void {
     ];
   };
 
-  // ---------- Le bouton ----------
-  let appuiLongFait = false; // le menu radial vient de s'ouvrir : le clic qui suit ne lance pas la boîte
-  f.bouton.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0) return;
-    appuiLongFait = false;
-    armerAppuiLong(e, (x, y, pid) => { appuiLongFait = true; ouvrirRadial(table, x, y, entrees(), pid); });
-  });
-  f.bouton.addEventListener('click', () => { if (appuiLongFait) { appuiLongFait = false; return; } void lancer(); });
-  f.bouton.addEventListener('contextmenu', (e) => { e.preventDefault(); appuiLongFait = true; ouvrirRadial(table, e.clientX, e.clientY, entrees()); }); // clic droit : même menu
+  // ---------- La barre de dés ----------
+  const liste = f.barre.querySelector<HTMLElement>('#barre-des-liste') as HTMLElement;
+  const plier = f.barre.querySelector<HTMLElement>('#barre-des-plier') as HTMLElement;
+  const reglagesBtn = f.barre.querySelector<HTMLElement>('#barre-des-reglages') as HTMLElement;
+  // Ce qu'on écrit sur l'icône de chaque dé.
+  const ETIQUETTE: Record<TypeChoix, string> = { d2: '2', d4: '4', d6: '6', d8: '8', d10: '10', d12: '12', d20: '20', d100: '00' };
+  const dessinerBarre = (): void => {
+    const r = etat.des.reglages;
+    liste.replaceChildren();
+    for (const t of BARRE_DES) {
+      const reel = typeLance(t, r); // d6 ↔ d6 runes, d12 ↔ d12 Anneau
+      const forme: Forme = t === 'd100' ? 'dizaines' : (reel as Forme);
+      const bouton = document.createElement('button'); bouton.type = 'button'; bouton.className = 'de-bouton jet-des';
+      bouton.dataset.deMatiere = r.matiere; bouton.dataset.deCouleur = r.couleur; bouton.dataset.de = t;
+      bouton.setAttribute('aria-label', `Lancer un ${NOM_DE[reel]} (clic droit : plusieurs)`); bouton.title = `${NOM_DE[reel]} : toucher ou glisser sur la table. Clic droit : plusieurs.`;
+      const face = reel === 'd12a' ? 12 : reel === 'd6s' ? 6 : t === 'd100' ? 0 : t === 'd10' ? 10 : Number(t.slice(1));
+      const fig = creerFigureDe({ forme, face });
+      if (t === 'd10') { const tx = fig.el.querySelector('.de-chiffre'); if (tx) tx.textContent = ETIQUETTE.d10; } // le D10 écrit « 10 » sur son icône
+      bouton.append(fig.el); liste.append(bouton); brancherDe(bouton, t);
+    }
+  };
+  const replier = (oui: boolean): void => { f.barre.classList.toggle('repliee', oui); plier.setAttribute('aria-expanded', String(!oui)); plier.setAttribute('aria-label', oui ? 'Déplier la barre de dés' : 'Replier la barre de dés'); };
+  plier.addEventListener('click', () => { etat.des.barreRepliee = !etat.des.barreRepliee; replier(etat.des.barreRepliee); f.sauver(); });
+
+  // Radial des multiplicateurs : ×2 à ×20 (comme Fantasy Grounds).
+  const radialMultiples = (t: TypeChoix, x: number, y: number, pid?: number): void => {
+    ouvrirRadial(table, x, y, MULTIPLICATEURS.map((n) => ({ libelle: `×${n}`, signe: '⚄', action: () => { void lancer(choixMultiple(t, n)); } })), pid);
+  };
+
+  // Gestes d'un dé de la barre : toucher = lancer au centre ; glisser sur la table = lancer là où on lâche ; clic droit ou appui long = ×2…×20.
+  function brancherDe(bouton: HTMLElement, t: TypeChoix): void {
+    let radialFait = false; // le radial vient de s'ouvrir : le geste ne lance rien
+    bouton.addEventListener('contextmenu', (e) => { e.preventDefault(); radialFait = true; radialMultiples(t, e.clientX, e.clientY); });
+    bouton.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      radialFait = false; void assurer3D(); // la 3D se charge pendant qu'on prend le dé
+      armerAppuiLong(e, (x, y, pid) => { radialFait = true; radialMultiples(t, x, y, pid); });
+      const x0 = e.clientX, y0 = e.clientY; let fantome: HTMLElement | null = null;
+      const bouge = (ev: PointerEvent): void => {
+        if (radialFait || ev.pointerId !== e.pointerId) return;
+        if (!fantome && Math.hypot(ev.clientX - x0, ev.clientY - y0) > 10) { // il glisse : un dé suit le doigt
+          fantome = document.createElement('div'); fantome.className = 'de-fantome jet-des'; fantome.dataset.deMatiere = etat.des.reglages.matiere; fantome.dataset.deCouleur = etat.des.reglages.couleur;
+          const modele = bouton.querySelector('svg'); if (modele) fantome.append(modele.cloneNode(true)); document.body.append(fantome);
+        }
+        if (fantome) { fantome.style.left = `${ev.clientX}px`; fantome.style.top = `${ev.clientY}px`; }
+      };
+      const fin = (ev: PointerEvent): void => {
+        if (ev.pointerId !== e.pointerId) return;
+        window.removeEventListener('pointermove', bouge); window.removeEventListener('pointerup', fin, true); window.removeEventListener('pointercancel', fin, true);
+        const glisse = fantome !== null; fantome?.remove(); fantome = null;
+        if (radialFait || ev.type === 'pointercancel') return;
+        if (!glisse) { void lancer({ [t]: 1 }); return; } // simple toucher
+        const sur = document.elementFromPoint(ev.clientX, ev.clientY);
+        if (sur && table.contains(sur) && !f.barre.contains(sur)) void lancer({ [t]: 1 }, f.pointCanevas(ev.clientX, ev.clientY)); // lâché sur la table
+      };
+      window.addEventListener('pointermove', bouge); window.addEventListener('pointerup', fin, true); window.addEventListener('pointercancel', fin, true);
+    });
+  }
+
+  reglagesBtn.addEventListener('click', () => { const r = reglagesBtn.getBoundingClientRect(); ouvrirRadial(table, r.left + r.width / 2, r.top + r.height / 2, entrees()); });
+  replier(etat.des.barreRepliee); dessinerBarre();
 
   // ---------- Au démarrage : les jets restés sur la table ----------
   const reposer = (): void => { for (const j of etat.jets) { if (dessins.has(j.id)) continue; const { racine, anim } = construire(j); dessins.set(j.id, racine); brancher(racine, j); for (const x of anim.figures) x.fig.face(x.p); } };

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'; // outils de test
-import { desPhysiques, entier, faceEcrite, modifierChoix, nettoyerChoix, nettoyerEtatDes, nombreDeDes, resumer, tailleDe, tirer, typeLance, reglagesDepart, MAX_DES } from './des'; // fonctions testées
+import { BARRE_DES, MULTIPLICATEURS, TYPES_CHOIX, choixMultiple, etatDesDepart, desPhysiques, entier, faceEcrite, modifierChoix, nettoyerChoix, nettoyerEtatDes, nombreDeDes, resumer, tailleDe, tirer, typeLance, reglagesDepart, MAX_DES } from './des'; // fonctions testées
 import { creerJet, nettoyerJets, placerDes, poserJet, rectJet, retirerJet } from './jets'; // jets
 
 const suite = (...v: number[]) => { let i = 0; return () => v[i++ % v.length]; }; // hasard fixé
@@ -59,5 +59,26 @@ describe('jets posés', () => {
     expect(nettoyerJets(JSON.parse(JSON.stringify([j])))).toEqual([j]);
     const casse = nettoyerJets([{ ...j, poses: [], matiere: 'x' }, { type: 'jet', id: 'b', des: [] }, { ...j, id: 'c', des: [{ type: 'd6', valeur: 9 }] }, 5]);
     expect(casse).toHaveLength(1); expect(casse[0].poses).toHaveLength(3); expect(casse[0].matiere).toBe('resine');
+  });
+});
+
+describe('barre de dés', () => {
+  it('propose tous les types, une fois chacun', () => {
+    expect([...BARRE_DES].sort()).toEqual([...TYPES_CHOIX].sort());
+  });
+  it('les multiplicateurs sont croissants et tiennent dans le plafond', () => {
+    expect(MULTIPLICATEURS.every((n, i) => i === 0 || n > MULTIPLICATEURS[i - 1])).toBe(true);
+    expect(Math.max(...MULTIPLICATEURS)).toBeLessThanOrEqual(MAX_DES);
+  });
+  it('fabrique un choix multiple borné', () => {
+    expect(choixMultiple('d6', 5)).toEqual({ d6: 5 });
+    expect(choixMultiple('d20', 999)).toEqual({ d20: MAX_DES });
+    expect(choixMultiple('d4', 0)).toEqual({ d4: 1 });
+    expect(choixMultiple('d4', NaN)).toEqual({ d4: 1 });
+  });
+  it('garde l’état replié de la barre, faux par défaut', () => {
+    expect(etatDesDepart().barreRepliee).toBe(false);
+    expect(nettoyerEtatDes({ barreRepliee: true }).barreRepliee).toBe(true);
+    expect(nettoyerEtatDes({ barreRepliee: 'oui' }).barreRepliee).toBe(false);
   });
 });
