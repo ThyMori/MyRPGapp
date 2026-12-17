@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.93.2 — 2026-12-17
+- Jet de fiche : seuil à 75 % de la table (largeur ou hauteur)
+
 ## 0.93.1 — 2026-12-17
 - Jets de fiche automatisés : pastille par dé, Réussite/Échec en vert/rouge, favorite/Épuisé/Mélancolique, seulement fiche plein écran
 

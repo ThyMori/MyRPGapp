@@ -85,12 +85,12 @@ export function creerFeuille(o: OptionsFeuille): FeuilleAnneau {
       return e;
     };
     // Nom d'une compétence : toucher = lancer ses dés dans le chat de la table ; l'infobulle garde le rappel de règle.
-    // Le jet n'est possible que si la feuille couvre toute la table (fiche en grand, ou fiche posée assez zoomée) ; sinon le toucher montre seulement le rappel de règle.
+    // Le jet n'est possible que si la feuille prend au moins 75 % de la table en largeur ou en hauteur (fiche en grand, ou fiche posée assez zoomée) ; sinon le toucher montre seulement le rappel de règle.
     const assezGrande = (): boolean => {
       if (!o.verrou) return true; // fiche ouverte en grand : plein écran
       const t = document.getElementById('table'); if (!t) return true;
       const r = feuille.getBoundingClientRect(), z = t.getBoundingClientRect();
-      return r.width >= z.width * 0.98 && r.height >= z.height * 0.98;
+      return r.width >= z.width * 0.75 || r.height >= z.height * 0.75; // la largeur OU la hauteur prend au moins 75 % de la table
     };
     const jet = (e: HTMLElement, id: string, texte: string): HTMLElement => {
       aide(e, texte || 'Compétence'); e.title = `${texte}${texte ? '\n' : ''}Plein écran : toucher lance les dés`; // l'aide garde la bulle de règle
