@@ -1,0 +1,142 @@
+// Chat de la table : l'historique de ce qui se dit et se joue (paroles, jets de dés). Pur, sans DOM, sérialisable : séparé de l'affichage pour une future synchro multi-joueurs.
+
+export const CHAT_MAX = 500; // plafond de messages gardés (les plus anciens tombent)
+export const TEXTE_MAX = 2000; // longueur maximale d'un message
+export const NOM_LOC_MAX = 60; // longueur maximale d'un nom de locuteur
+
+// Qui parle : le MJ, la méta (hors personnage), ou un personnage de la table.
+export type TypeLocuteur = 'mj' | 'meta' | 'perso';
+export interface Locuteur {
+  type: TypeLocuteur; // genre de locuteur
+  persoId?: string; // pour un personnage : son identifiant dans la bibliothèque
+  nom: string; // nom affiché (copié dans le message : l'historique reste lisible si le personnage disparaît)
+}
+
+// Le contenu d'un jet de dés écrit dans l'historique.
+export interface JetChat {
+  lignes: string[]; // détail (une ligne par type de dé, modificateur…)
+  total: number; // total du jet
+}
+
+// Un message de l'historique.
+export interface MessageChat {
+  id: string; // identifiant
+  t: number; // date (ms)
+  qui: Locuteur; // qui parle
+  texte: string; // le texte (vide pour un jet)
+  jet?: JetChat; // présent pour un jet de dés
+}
+
+// L'état du chat sauvegardé avec la table.
+export interface EtatChat {
+  messages: MessageChat[]; // l'historique, du plus ancien au plus récent
+  ouvert: boolean; // fenêtre dépliée ?
+  quiCle: string; // locuteur choisi : « mj », « meta » ou l'identifiant d'un personnage
+}
+
+export const CLE_MJ = 'mj'; // clé du locuteur MJ
+export const CLE_META = 'meta'; // clé du locuteur méta
+
+// L'état d'un chat neuf.
+export function etatChatDepart(): EtatChat {
+  return { messages: [], ouvert: false, quiCle: CLE_MJ }; // fenêtre repliée, le MJ parle
+}
+
+// Un personnage posé sur la table (fiche ou jeton).
+export interface PersoTable { persoId: string; nom: string }
+
+// Une entrée du menu « qui parle ».
+export interface ChoixLocuteur { cle: string; etiquette: string; locuteur: Locuteur }
+
+// Les locuteurs possibles : MJ, méta, puis chaque personnage de la table (une fois chacun).
+export function choixLocuteurs(persos: readonly PersoTable[]): ChoixLocuteur[] {
+  const res: ChoixLocuteur[] = [
+    { cle: CLE_MJ, etiquette: 'MJ', locuteur: { type: 'mj', nom: 'MJ' } },
+    { cle: CLE_META, etiquette: 'Méta', locuteur: { type: 'meta', nom: 'Méta' } },
+  ];
+  const vus = new Set<string>();
+  for (const p of persos) {
+    if (vus.has(p.persoId)) continue; // une seule entrée par personnage
+    vus.add(p.persoId);
+    const nom = (p.nom.trim() || 'Sans nom').slice(0, NOM_LOC_MAX); // nom sûr
+    res.push({ cle: p.persoId, etiquette: nom, locuteur: { type: 'perso', persoId: p.persoId, nom } });
+  }
+  return res;
+}
+
+// Le locuteur d'une clé ; une clé disparue (personnage retiré de la table) retombe sur le MJ.
+export function locuteurDe(cle: string, persos: readonly PersoTable[]): ChoixLocuteur {
+  const liste = choixLocuteurs(persos);
+  return liste.find((c) => c.cle === cle) ?? liste[0];
+}
+
+// Ajoute un message en fin d'historique (le plafond fait tomber les plus anciens).
+export function ajouterMessage(messages: readonly MessageChat[], m: MessageChat): MessageChat[] {
+  return [...messages, m].slice(-CHAT_MAX);
+}
+
+// Crée un message de parole ; null si le texte est vide.
+export function messageTexte(id: string, t: number, qui: Locuteur, texte: string): MessageChat | null {
+  const propre = texte.trim().slice(0, TEXTE_MAX); // sans blancs autour, borné
+  return propre === '' ? null : { id, t, qui, texte: propre };
+}
+
+// Crée un message de jet de dés.
+export function messageJet(id: string, t: number, qui: Locuteur, lignes: readonly string[], total: number): MessageChat {
+  return { id, t, qui, texte: '', jet: { lignes: lignes.slice(0, 12).map((l) => l.slice(0, 200)), total } };
+}
+
+// Un locuteur lu du stockage (sinon la méta).
+function locuteurSur(brut: unknown): Locuteur {
+  if (typeof brut !== 'object' || brut === null) return { type: 'meta', nom: 'Méta' };
+  const o = brut as Record<string, unknown>;
+  const nom = (typeof o.nom === 'string' ? o.nom : '').slice(0, NOM_LOC_MAX);
+  if (o.type === 'mj') return { type: 'mj', nom: nom || 'MJ' };
+  if (o.type === 'perso' && typeof o.persoId === 'string' && o.persoId !== '') return { type: 'perso', persoId: o.persoId.slice(0, 80), nom: nom || 'Sans nom' };
+  return { type: 'meta', nom: nom || 'Méta' };
+}
+
+// Nettoie l'historique lu du stockage : jamais d'erreur, messages absurdes ignorés.
+export function nettoyerMessages(brut: unknown): MessageChat[] {
+  if (!Array.isArray(brut)) return [];
+  const vus = new Set<string>();
+  const res: MessageChat[] = [];
+  for (const x of brut.slice(-CHAT_MAX)) {
+    if (typeof x !== 'object' || x === null) continue;
+    const o = x as Record<string, unknown>;
+    if (typeof o.id !== 'string' || o.id === '' || vus.has(o.id)) continue;
+    const t = typeof o.t === 'number' && Number.isFinite(o.t) ? o.t : 0;
+    const qui = locuteurSur(o.qui);
+    const j = o.jet;
+    if (typeof j === 'object' && j !== null) { // un jet de dés
+      const jj = j as Record<string, unknown>;
+      const lignes = (Array.isArray(jj.lignes) ? jj.lignes : []).filter((l): l is string => typeof l === 'string').slice(0, 12).map((l) => l.slice(0, 200));
+      const total = typeof jj.total === 'number' && Number.isFinite(jj.total) ? jj.total : 0;
+      vus.add(o.id); res.push({ id: o.id, t, qui, texte: '', jet: { lignes, total } });
+      continue;
+    }
+    const texte = typeof o.texte === 'string' ? o.texte.trim().slice(0, TEXTE_MAX) : '';
+    if (texte === '') continue; // ni parole ni jet
+    vus.add(o.id); res.push({ id: o.id, t, qui, texte });
+  }
+  return res;
+}
+
+// Nettoie tout l'état du chat.
+export function nettoyerChat(brut: unknown): EtatChat {
+  const base = etatChatDepart();
+  if (typeof brut !== 'object' || brut === null) return base;
+  const o = brut as Record<string, unknown>;
+  return {
+    messages: nettoyerMessages(o.messages),
+    ouvert: typeof o.ouvert === 'boolean' ? o.ouvert : base.ouvert,
+    quiCle: typeof o.quiCle === 'string' && o.quiCle !== '' ? o.quiCle.slice(0, 80) : base.quiCle,
+  };
+}
+
+// Heure d'un message, « 14:05 » (heure locale).
+export function heureMessage(t: number): string {
+  const d = new Date(t);
+  if (Number.isNaN(d.getTime())) return '';
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}

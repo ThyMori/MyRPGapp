@@ -5,6 +5,7 @@ import { nettoyerFiches, type ObjetFiche } from './fiches'; // fiches posées
 import { nettoyerJetons, type ObjetJeton } from './jetons'; // jetons de personnages
 import { etatDesDepart, nettoyerEtatDes, type EtatDes } from './des'; // réglages des dés
 import { nettoyerJets, type ObjetJet } from './jets'; // jets de dés posés
+import { etatChatDepart, nettoyerChat, type EtatChat } from './chat'; // chat de la table
 
 // Un fond de table : « uni » (couleur pleine avec quadrillage) ou une texture (image CC0 dans public/table/).
 export interface Fond {
@@ -41,11 +42,12 @@ export interface EtatTable {
   jetons: ObjetJeton[]; // jetons de personnages posés sur la table
   jets: ObjetJet[]; // jets de dés restés sur la table
   des: EtatDes; // réglages et dernier choix de dés
+  chat: EtatChat; // historique et réglages du chat
 }
 
 // L'état d'une table neuve.
 export function etatDepart(): EtatTable {
-  return { version: VERSION_ETAT, fond: 'uni', couleur: COULEUR_DEPART, vue: vueDepart(), volet: true, objets: [], fiches: [], jetons: [], jets: [], des: etatDesDepart() }; // départ
+  return { version: VERSION_ETAT, fond: 'uni', couleur: COULEUR_DEPART, vue: vueDepart(), volet: true, objets: [], fiches: [], jetons: [], jets: [], des: etatDesDepart(), chat: etatChatDepart() }; // départ
 }
 
 // Un identifiant de fond sûr (inconnu : « uni »).
@@ -91,5 +93,6 @@ export function nettoyerEtat(brut: unknown): EtatTable {
     jetons: nettoyerJetons(o.jetons), // jetons posés, nettoyés
     jets: nettoyerJets(o.jets), // jets de dés, nettoyés
     des: nettoyerEtatDes(o.des), // réglages des dés
+    chat: nettoyerChat(o.chat), // chat
   };
 }

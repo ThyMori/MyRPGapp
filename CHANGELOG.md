@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.91.0 — 2026-12-17
+- Chat de la table : historique des paroles et des jets, menu « qui parle » (MJ, méta, personnages de la table), fenêtre repliable
+
 ## 0.90.1 — 2026-12-17
 - Au doigt, un seul toucher efface le jet (plus de premier toucher infobulle), tolérance de 20 px
 

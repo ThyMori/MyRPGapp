@@ -1,0 +1,46 @@
+// Tests du chat de la table.
+import { describe, expect, it } from 'vitest';
+import { CHAT_MAX, ajouterMessage, choixLocuteurs, etatChatDepart, locuteurDe, messageJet, messageTexte, nettoyerChat } from './chat';
+import { nettoyerEtat } from './etat';
+
+const mj = { type: 'mj' as const, nom: 'MJ' };
+
+describe('chat de la table', () => {
+  it('propose MJ, méta puis chaque personnage une seule fois', () => {
+    const l = choixLocuteurs([{ persoId: 'a', nom: 'Frodo' }, { persoId: 'a', nom: 'Frodo' }, { persoId: 'b', nom: '' }]);
+    expect(l.map((c) => c.etiquette)).toEqual(['MJ', 'Méta', 'Frodo', 'Sans nom']);
+  });
+  it('retombe sur le MJ si le personnage a quitté la table', () => {
+    expect(locuteurDe('disparu', []).cle).toBe('mj');
+    expect(locuteurDe('a', [{ persoId: 'a', nom: 'Bilbo' }]).locuteur.nom).toBe('Bilbo');
+  });
+  it('refuse un texte vide et borne un texte long', () => {
+    expect(messageTexte('1', 0, mj, '   ')).toBeNull();
+    expect(messageTexte('1', 0, mj, ' salut ')?.texte).toBe('salut');
+    expect(messageTexte('1', 0, mj, 'x'.repeat(5000))?.texte.length).toBe(2000);
+  });
+  it('garde les 500 derniers messages', () => {
+    let m = [] as ReturnType<typeof ajouterMessage>;
+    for (let i = 0; i < CHAT_MAX + 5; i++) m = ajouterMessage(m, { id: String(i), t: i, qui: mj, texte: 'x' });
+    expect(m).toHaveLength(CHAT_MAX);
+    expect(m[0].id).toBe('5');
+  });
+  it('un jet garde son détail et son total', () => {
+    const m = messageJet('j', 1, mj, ['D20 : 17', 'Modificateur : +2'], 19);
+    expect(m.jet).toEqual({ lignes: ['D20 : 17', 'Modificateur : +2'], total: 19 });
+  });
+  it('nettoie un état absurde sans erreur', () => {
+    expect(nettoyerChat(42)).toEqual(etatChatDepart());
+    const c = nettoyerChat({ messages: [null, { id: 'a', t: 1, qui: { type: 'perso', persoId: 'p', nom: 'Elf' }, texte: ' ok ' }, { id: 'a', texte: 'doublon' }, { id: 'b', texte: '' }, { id: 'c', jet: { lignes: ['D6 : 3', 7], total: 3 } }], ouvert: true, quiCle: 'p' });
+    expect(c.messages.map((m) => m.id)).toEqual(['a', 'c']);
+    expect(c.messages[0].texte).toBe('ok');
+    expect(c.messages[1].jet?.lignes).toEqual(['D6 : 3']);
+    expect(c.ouvert).toBe(true);
+    expect(c.quiCle).toBe('p');
+  });
+  it('est sauvegardé avec la table', () => {
+    const e = nettoyerEtat({ chat: { messages: [{ id: 'a', t: 1, qui: { type: 'mj', nom: 'MJ' }, texte: 'Bonjour' }] } });
+    expect(e.chat.messages[0].texte).toBe('Bonjour');
+    expect(nettoyerEtat({}).chat.messages).toEqual([]);
+  });
+});

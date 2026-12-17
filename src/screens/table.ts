@@ -15,6 +15,7 @@ import { hauteur as hauteurCarte } from '../table/objets'; // hauteur d'une cart
 import { vueSur, type Rect } from '../table/vueSur'; // cadrage d'un rectangle
 import { radialOuvert } from '../ui/menuRadial'; // menu radial ouvert ?
 import { initDes } from './desTable'; // dés posés sur la table
+import { initChat, type ChatTable } from './chatTable'; // chat de la table
 import { rectJet } from '../table/jets'; // rectangle d'un jet de dés
 import { versCanevas } from '../table/vue'; // point de l'écran → canevas
 
@@ -31,12 +32,14 @@ export function initTable(): void {
   let jetons: JetonsTable | undefined; // jetons de personnages (créés plus bas)
   let zoomeSur: string | null = null; // objet sur lequel un double-clic a zoomé
   let vueAvant: Vue | null = null; // vue avant ce zoom (pour y revenir)
+  let chat: ChatTable | undefined; // chat (créé plus bas)
   let cadrage = false; // vrai pendant qu'on cadre : ce n'est pas un réglage manuel
 
   // Sauvegarde un peu plus tard (évite d'écrire à chaque mouvement).
   const sauver = (): void => {
     window.clearTimeout(minuteur); // annule la précédente
     minuteur = window.setTimeout(() => void saveJson(CLE, etat), 300); // écrit dans 0,3 s
+    chat?.rafraichirQui(); // des personnages ont pu être posés ou retirés
   };
 
   // Dessine le fond et le repère selon l'état.
@@ -149,7 +152,8 @@ export function initTable(): void {
   fiches = initFiches({ table, monde, etat, sauver: () => { sauver(); jetons?.rafraichir(); }, cadrer, zExtremes }); // fiches posées sur la table
   jetons = initJetons({ table, monde, bande: byId('jetons-bande'), etat, sauver, zExtremes, voirFiche }); // jetons et médaillons
   // Dés : l'outil sous les jetons ; les jets restent posés sur la table.
-  initDes({ table, monde, barre: byId('barre-des'), resultat: byId('des-resultat'), etat, sauver, zExtremes, zoom: () => etat.vue.zoom, pointCanevas: (cx, cy) => { const t = table.getBoundingClientRect(); return versCanevas(etat.vue, cx - t.left, cy - t.top); }, centreVisible: () => {
+  chat = initChat({ etat, sauver }); // chat : historique et menu « qui parle »
+  initDes({ table, monde, barre: byId('barre-des'), resultat: byId('des-resultat'), surJet: (j) => chat?.ecrireJet(j), etat, sauver, zExtremes, zoom: () => etat.vue.zoom, pointCanevas: (cx, cy) => { const t = table.getBoundingClientRect(); return versCanevas(etat.vue, cx - t.left, cy - t.top); }, centreVisible: () => {
     const t = table.getBoundingClientRect(); const volet = byId('volet').getBoundingClientRect(); // partie libre : le volet vient sur la table
     const cache = etat.volet ? Math.max(0, Math.min(t.width * 0.7, volet.right - t.left)) : 0;
     const c = versCanevas(etat.vue, cache + (t.width - cache) / 2, t.height / 2);

@@ -19,6 +19,7 @@ export interface FournituresDes {
   monde: HTMLElement; // repère du canevas
   barre: HTMLElement; // la barre de dés, en bas
   resultat: HTMLElement; // zone du résultat, en bas
+  surJet?: (jet: ObjetJet) => void; // appelé quand un jet est posé (le chat l'écrit dans l'historique)
   etat: EtatTable; // état
   sauver: () => void; // sauvegarde différée
   zExtremes: () => { min: number; max: number }; // z des objets
@@ -212,7 +213,7 @@ export function initDes(f: FournituresDes): void {
     jouerLancer(jet.matiere, desPhysiques(jet.des).length, ms / 1000);
     f.sauver();
     enVol.add(jet.id);
-    window.setTimeout(() => { enVol.delete(jet.id); rafraichirTotal(); }, ms + 80); // le total se met à jour quand les dés sont posés
+    window.setTimeout(() => { enVol.delete(jet.id); rafraichirTotal(); f.surJet?.(jet); }, ms + 80); // le total se met à jour quand les dés sont posés
   };
 
   // ---------- Menu radial des réglages ----------

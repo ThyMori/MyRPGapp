@@ -159,6 +159,29 @@
         </div>
         <!-- Résultat des derniers dés : détail et total, en bas -->
         <div class="des-resultat" id="des-resultat" aria-live="polite" hidden></div>
+        <!-- Chat de la table : historique des paroles et des jets, replié par défaut -->
+        <section class="chat" id="chat" aria-label="Chat de la table">
+          <div class="chat-fenetre" id="chat-fenetre" hidden>
+            <header class="chat-entete">
+              <h2>Historique</h2>
+              <button class="icon-btn chat-fermer" id="chat-fermer" type="button" aria-label="Replier le chat" title="Replier le chat">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+              </button>
+            </header>
+            <div class="chat-liste" id="chat-liste" role="log" aria-live="polite" aria-label="Historique de la table"></div>
+            <form class="chat-saisie" id="chat-saisie" autocomplete="off">
+              <select class="chat-qui" id="chat-qui" aria-label="Qui parle ou agit"></select>
+              <input class="chat-texte" id="chat-texte" type="text" maxlength="2000" placeholder="Écrire…" aria-label="Message" enterkeyhint="send" />
+              <button class="chat-envoyer" type="submit" aria-label="Envoyer" title="Envoyer">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l16-8-6 16-3-7z" /></svg>
+              </button>
+            </form>
+          </div>
+          <button class="chat-bouton" id="chat-bouton" type="button" aria-expanded="false" aria-controls="chat-fenetre" aria-label="Ouvrir le chat" title="Chat et historique de la table">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z" /></svg>
+            <span class="chat-badge" id="chat-badge" hidden></span>
+          </button>
+        </section>
         <div class="table" id="table" aria-label="Table de jeu">
           <!-- Les objets de la table viendront ici (repère du canevas : déplacé et zoomé par la vue) -->
           <div class="table-monde" id="table-monde"></div>

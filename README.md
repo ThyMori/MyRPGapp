@@ -98,3 +98,6 @@ Le bouton **Tout voir** passe en haut à droite (dans le coin des jetons) : il n
 
 ### Toucher un dé efface le jet (0.90.1)
 Au doigt, **un seul toucher** sur un dé efface tout le jet (les dés s'enfoncent dans la table), comme le clic à la souris. Le premier toucher qui ne faisait qu'afficher une infobulle est supprimé : au doigt, le détail et le total sont dans la fenêtre du bas. Tolérance de mouvement du doigt : 20 px (8 px à la souris).
+
+### Chat de la table (0.92.0)
+Un **bouton chat** en bas à droite ouvre la fenêtre **Historique** (inspirée de Fantasy Grounds) : la liste des messages, et en bas la ligne de saisie avec, **à gauche, le menu « qui parle ou agit »** : **MJ**, **Méta** (hors personnage) ou un **personnage posé sur la table** (fiche ou jeton). Entrée ou le bouton d'envoi écrit le message ; Échap replie la fenêtre. Chaque **jet de dés** s'écrit aussi dans l'historique (détail, modificateur, ADV/DIS, total) sous le locuteur choisi, une fois les dés posés. Fenêtre repliable (compteur de messages non lus sur le bouton), 500 messages gardés, **sauvegardés avec la table**. Sur téléphone, elle se place à droite de la colonne de dés et au-dessus de la boîte « Modifier ». Code : `src/table/chat.ts` (pur, testé, sérialisable : prêt pour une synchro multi-joueurs), `src/screens/chatTable.ts` (DOM).
