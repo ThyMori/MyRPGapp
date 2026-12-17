@@ -20,6 +20,7 @@ import { surLancerCompetence } from '../ui/lancerFiche'; // jet d'une compétenc
 import { desJetAnneau, evaluerJetAnneau, modeAutomatique, parametresJet } from '../pj/jetAnneau'; // règles du jet
 import { rngSur } from '../table/des'; // hasard sûr
 import { showToast } from '../ui/toast'; // messages
+import { initGestesPanneaux } from '../ui/gestesPanneaux'; // balayages des panneaux
 import { rectJet } from '../table/jets'; // rectangle d'un jet de dés
 import { versCanevas } from '../table/vue'; // point de l'écran → canevas
 
@@ -82,7 +83,7 @@ export function initTable(): void {
   };
 
   // Volet de gauche (ouvert ou fermé : mémorisé).
-  initVolet(etat.volet, (ouvert) => {
+  const regleVolet = initVolet(etat.volet, (ouvert) => {
     etat.volet = ouvert; // mémorise
     sauver(); // sauvegarde
   });
@@ -157,7 +158,7 @@ export function initTable(): void {
   jetons = initJetons({ table, monde, bande: byId('jetons-bande'), etat, sauver, zExtremes, voirFiche }); // jetons et médaillons
   // Dés : l'outil sous les jetons ; les jets restent posés sur la table.
   chat = initChat({ etat, sauver }); // chat : historique et menu « qui parle »
-  const des = initDes({ table, monde, barre: byId('barre-des'), resultat: byId('des-resultat'), surJet: (j) => chat?.ecrireJet(j), surJetBac: (j) => chat?.ecrireJet(j), bac: byId('chat-bac'), panneauChat: byId('chat-fenetre'), chatOuvert: () => etat.chat.ouvert, etat, sauver, zExtremes, zoom: () => etat.vue.zoom, pointCanevas: (cx, cy) => { const t = table.getBoundingClientRect(); return versCanevas(etat.vue, cx - t.left, cy - t.top); }, centreVisible: () => {
+  const des = initDes({ table, monde, barre: byId('barre-des'), resultat: byId('des-resultat'), surJetBac: (j) => chat?.ecrireJet(j), bac: byId('chat-bac'), panneauChat: byId('chat-fenetre'), chatOuvert: () => etat.chat.ouvert, etat, sauver, zExtremes, zoom: () => etat.vue.zoom, pointCanevas: (cx, cy) => { const t = table.getBoundingClientRect(); return versCanevas(etat.vue, cx - t.left, cy - t.top); }, centreVisible: () => {
     const t = table.getBoundingClientRect(); const volet = byId('volet').getBoundingClientRect(); // partie libre : le volet vient sur la table
     const cache = etat.volet ? Math.max(0, Math.min(t.width * 0.7, volet.right - t.left)) : 0;
     const c = versCanevas(etat.vue, cache + (t.width - cache) / 2, t.height / 2);
@@ -222,6 +223,8 @@ export function initTable(): void {
     regler(zoomerAutour(etat.vue, facteurMolette(e.deltaY, e.deltaMode, e.ctrlKey), p.x, p.y)); // zoom autour du curseur
   }, { passive: false });
 
+  // Tactile : balayer depuis le bord ouvre le volet (gauche) ou le chat (droite) ; les balayer vers leur bord les replie.
+  initGestesPanneaux({ voletOuvert: () => etat.volet, regleVolet, chatOuvert: () => etat.chat.ouvert, regleChat: (o) => { if (o) chat?.ouvrir(); else chat?.fermer(); } });
   // Toucher une compétence sur une fiche : le personnage lance ses dés dans le bac du chat, l'étiquette est dite par lui.
   surLancerCompetence((fiche, id) => {
     const p = parametresJet(fiche, id); if (!p) return;

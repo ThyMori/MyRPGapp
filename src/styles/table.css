@@ -401,3 +401,12 @@ body.glisse-carte { cursor: grabbing; user-select: none; -webkit-user-select: no
 .chat-liste::-webkit-scrollbar-track { background: transparent; }
 .chat-liste::-webkit-scrollbar-thumb { background: hsl(var(--h) 6% 6%); border-radius: 4px; }
 .chat-liste::-webkit-scrollbar-thumb:hover { background: hsl(var(--h) 6% 3%); }
+/* Balayages : le volet et le chat défilent en vertical seulement, le navigateur ne prend pas les balayages horizontaux (ils replient le panneau). */
+.volet, .volet-contenu, .chat-fenetre, .chat-liste { touch-action: pan-y; } /* un conteneur qui défile ne reprend pas le touch-action de ses parents */
+/* Bandes de balayage (tactile seulement) : 10 px tout contre chaque bord, au-dessus des dés et des boutons. */
+.bord-balayage { display: none; }
+@media (pointer: coarse) {
+  .bord-balayage { display: block; position: fixed; top: 0; bottom: 0; width: 10px; z-index: 30; touch-action: none; }
+  .bord-balayage[data-cote='gauche'] { left: 0; }
+  .bord-balayage[data-cote='droite'] { right: 0; }
+}

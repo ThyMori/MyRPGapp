@@ -52,6 +52,9 @@
     </div>
 
     <div class="app" id="app">
+      <!-- Bandes tactiles tout contre les bords de l'écran : un balayage qui part de là ouvre le volet (gauche) ou le chat (droite) -->
+      <div class="bord-balayage" data-cote="gauche" aria-hidden="true"></div>
+      <div class="bord-balayage" data-cote="droite" aria-hidden="true"></div>
       <!-- Volet de gauche : se déploie ou se ferme (Ctrl+B), comme les volets latéraux d'Obsidian -->
       <aside class="volet" id="volet" aria-label="Menu">
         <header class="volet-tete">

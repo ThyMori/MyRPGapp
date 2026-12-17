@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.94.0 — 2026-12-17
+- Jets de table privés (plus écrits dans le chat) ; balayages tactiles pour le volet et le chat
+
 ## 0.93.4 — 2026-12-17
 - Boîte Modifier : +1D, +2D, −1D, −2D (dés en plus ou en moins, pas des points)
 

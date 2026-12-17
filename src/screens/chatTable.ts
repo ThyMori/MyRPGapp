@@ -17,6 +17,7 @@ export interface FournituresChat {
 export interface ChatTable {
   ecrireResultat: (qui: Locuteur, lignes: readonly string[], total: number, des?: readonly PastilleDe[], verdict?: VerdictChat) => void; // écrit une étiquette de jet dite par ce locuteur (ex. une compétence de fiche)
   ouvrir: () => void; // déplie la fenêtre
+  fermer: () => void; // replie la fenêtre
   ecrireJet: (jet: ObjetJet) => void; // écrit un jet de dés dans l'historique, sous le locuteur choisi
   rafraichirQui: () => void; // remet à jour le menu « qui parle » (personnages posés ou retirés)
 }
@@ -124,6 +125,7 @@ export function initChat(f: FournituresChat): ChatTable {
   return {
     ecrireResultat: (q, lignes, total, des, verdict) => poser(messageJet(crypto.randomUUID(), Date.now(), q, lignes, total, des, verdict)),
     ouvrir: () => { if (!chat.ouvert) ouvrir(true); },
+    fermer: () => { if (chat.ouvert) ouvrir(false); },
     ecrireJet: (jet) => { const r = resumer(jet.des, jet.modif, jet.mode); poser(messageJet(crypto.randomUUID(), Date.now(), locuteurDe(chat.quiCle, persos()).locuteur, r.lignes, r.total, pastillesDes(jet.des))); },
     rafraichirQui,
   };
