@@ -4,6 +4,7 @@
   --bg: hsl(var(--h) 6% 9%); /* fond de l'app */
   --bg-raised: hsl(var(--h) 6% 13%); /* volet, messages */
   --bg-hover: hsl(var(--h) 6% 18%); /* survol / appui */
+  --crayon: hsl(30 12% 14%); /* graphite des tracés au crayon */
   --shade: hsl(var(--h) 8% 4% / 0.6); /* voile derrière le volet (téléphone) */
   --line: hsl(var(--h) 6% 24%); /* traits de séparation */
   --text: hsl(var(--h) 8% 92%); /* texte principal */

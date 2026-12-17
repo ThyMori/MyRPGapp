@@ -1,6 +1,6 @@
 // Tests de la fiche Voyage : nettoyage, liste, itinéraire, fatigue.
 import { describe, expect, it } from 'vitest';
-import { HEX_TOTAL, ajouterVoyage, basculerHexagone, centreHexagone, dupliquerVoyage, fatigueApresToucher, nettoyerVoyage, nettoyerVoyages, renommerVoyage, supprimerVoyage, voyageVierge } from './voyage';
+import { HEX_TOTAL, ajouterEvenement, retirerEvenement, ajouterVoyage, basculerHexagone, centreHexagone, dupliquerVoyage, fatigueApresToucher, nettoyerVoyage, nettoyerVoyages, renommerVoyage, supprimerVoyage, voyageVierge } from './voyage';
 import { deplacerFichePj, supprimerDossierPj } from './dossiersPj';
 
 describe('voyage', () => {
@@ -20,9 +20,15 @@ describe('voyage', () => {
     expect(nettoyerVoyage(JSON.parse(JSON.stringify(v)))).toEqual(v);
   });
   it('le tracé sur une carte est gardé et nettoyé', () => {
-    const v = nettoyerVoyage({ id: 'a', trace: { carteId: 'c', nom: 'Eriador', etapes: [{ x: 0.1, y: 0.2 }, { x: 'x', y: 1 }, 3], hexagones: 12, distance: '240 km' } });
-    expect(v?.trace).toEqual({ carteId: 'c', nom: 'Eriador', etapes: [{ x: 0.1, y: 0.2 }], hexagones: 12, distance: '240 km' });
+    const v = nettoyerVoyage({ id: 'a', trace: { carteId: 'c', nom: 'Eriador', etapes: [{ x: 0.1, y: 0.2 }, { x: 'x', y: 1 }, 3], chemin: [{ x: 0.1, y: 0.2 }, { x: 0.2, y: 0.2 }], hexagones: 12, distance: '240 km' } });
+    expect(v?.trace).toEqual({ carteId: 'c', nom: 'Eriador', etapes: [{ x: 0.1, y: 0.2 }], chemin: [{ x: 0.1, y: 0.2 }, { x: 0.2, y: 0.2 }], hexagones: 12, distance: '240 km' });
     expect(nettoyerVoyage({ id: 'a', trace: { nom: 'sans carte' } })?.trace).toBeNull();
+  });
+  it('on peut ajouter des événements, et retirer seulement ceux qui ont été ajoutés', () => {
+    let l = voyageVierge('a', 'x', 1).evenements; l = ajouterEvenement(l); expect(l).toHaveLength(7);
+    expect(retirerEvenement(l, 2)).toHaveLength(7); expect(retirerEvenement(l, 6)).toHaveLength(6);
+    const v = nettoyerVoyage({ id: 'a', evenements: Array.from({ length: 9 }, (_, i) => ({ cible: `c${i}` })) }); expect(v?.evenements).toHaveLength(9); expect(v?.evenements[8]?.cible).toBe('c8');
+    expect(nettoyerVoyage({ id: 'a', evenements: [] })?.evenements).toHaveLength(6);
   });
   it('la bibliothèque corrige les dossiers inconnus et les cycles', () => {
     const b = nettoyerVoyages({ fiches: [{ id: 'a', dossier: 'zz' }, { id: 'a' }, { id: 'b', dossier: 'd1' }], dossiers: [{ id: 'd1', parent: 'd2' }, { id: 'd2', parent: 'd1' }] });

@@ -2,7 +2,7 @@
 // Même règles que les fiches de personnages : la toucher ailleurs que sur un champ déplace la table ; seul l'appui long (menu radial › Placer) la déplace ; trop petite (moins de 75 % de la surface de la table), elle est inactive : double-clic pour la cadrer.
 // Elle montre la même donnée que le volet (src/state/voyages.ts) : aucune copie.
 import { voyageDe, bibliothequeVoyages, enregistrerVoyage, surChangementVoyages } from '../state/voyages'; // bibliothèque partagée
-import { FICHE_L, deplacerFiche, hauteurFiche, ordreFiche, pincerFiche, redimensionnerFiche, retirerFiche } from '../table/fiches'; // géométrie commune aux feuilles
+import { FICHE_L, largeurFicheDepart, deplacerFiche, hauteurFiche, ordreFiche, pincerFiche, redimensionnerFiche, retirerFiche } from '../table/fiches'; // géométrie commune aux feuilles
 import { garderVoyagesExistants, poserVoyage, type ObjetVoyage } from '../table/voyages'; // données des voyages posés
 import { ajouterVoyage, voyageVierge, type TraceVoyage } from '../pj/voyage'; // création
 import type { EtatTable } from '../table/etat'; // état de la table
@@ -28,7 +28,8 @@ export interface FournituresVoyages {
 
 // Ce que rend le module.
 export interface VoyagesTable {
-  creer: (nom: string, trace?: TraceVoyage, itineraire?: number[]) => void; // crée un voyage (avec un tracé de carte, s'il y en a un), le pose au centre de la vue et le cadre
+  voir: (voyageId: string) => void; // cadre la fiche d'un voyage (la pose d'abord si besoin)
+  creer: (nom: string, trace?: TraceVoyage, itineraire?: number[], aCoteDe?: Rect) => void; // crée un voyage (avec un tracé de carte, s'il y en a un), le pose au centre de la vue et le cadre
   redessiner: () => void; // la vue a changé : replace les poignées
   deselectionner: () => void; // clic dans le vide
 }
@@ -78,7 +79,7 @@ export function initVoyages(f: FournituresVoyages): VoyagesTable {
     d.feuille?.feuille.remove();
     const fiche = voyageDe(o.voyageId); // le voyage
     if (!fiche) { d.feuille = null; return; } // disparu : sera retiré
-    const m = creerFeuilleVoyage({ fiche, enregistrer: (x) => { enregistrerVoyage(x, d.source); } }); // même donnée que le volet
+    const m = creerFeuilleVoyage({ fiche, enregistrer: (x) => { enregistrerVoyage(x, d.source); }, echelle: () => ((trouver(o.id)?.w ?? o.w) / FICHE_L) * zoom() }); // même donnée que le volet ; échelle à l'écran (menus lisibles)
     d.feuille = m; d.el.prepend(m.feuille); // sous le calque d'édition
     placer(o, d); // réduit à la taille
     m.demarrer(); // tailles de police et valeurs calculées
@@ -182,6 +183,13 @@ export function initVoyages(f: FournituresVoyages): VoyagesTable {
     return trouver(id) ?? null;
   };
 
+  // Montre la fiche d'un voyage : la cadre si elle est posée, sinon la pose au centre de la vue puis la cadre.
+  const voir = (voyageId: string): void => {
+    let o = etat.voyages.find((x) => x.voyageId === voyageId);
+    if (!o) { const c = f.centreVisible(); o = poser(voyageId, { x: c.x, y: c.y }, c.largeur) ?? undefined; }
+    if (o) f.cadrer({ x: o.x, y: o.y, w: o.w, h: hauteurFiche(o) });
+  };
+
   // Voyage lâché depuis le volet : posé au point de dépôt.
   brancherDepot((c: Glissee, clientX: number, clientY: number) => {
     if (!('voyage' in c)) return; // autre chose : un autre module
@@ -190,10 +198,12 @@ export function initVoyages(f: FournituresVoyages): VoyagesTable {
   });
 
   // Bouton « Nouveau voyage » : crée le voyage (dans la bibliothèque, à la racine), le pose au centre de la vue et le cadre pour qu'on puisse le remplir tout de suite.
-  const nouveauVoyage = (nom: string, trace?: TraceVoyage, itineraire?: number[]): void => {
+  const nouveauVoyage = (nom: string, trace?: TraceVoyage, itineraire?: number[], aCoteDe?: Rect): void => {
     const v = { ...voyageVierge(crypto.randomUUID(), nom, Date.now()), trace: trace ?? null, itineraire: itineraire ?? [] }; // voyage vide, ou avec le tracé dessiné sur la carte
     if (!remplacerVoyages(ajouterVoyage(bibliothequeVoyages(), v), 'table')) showToast("Impossible d'enregistrer le voyage (stockage plein ?).", 'error');
-    const c = f.centreVisible(); const o = poser(v.id, { x: c.x, y: c.y }, c.largeur); // posé au centre de ce qu'on voit
+    const c = f.centreVisible(); const w = largeurFicheDepart(c.largeur); // taille de la fiche
+    const centre = aCoteDe ? { x: aCoteDe.x + aCoteDe.w + 40 + w / 2, y: aCoteDe.y + hauteurFiche({ w }) / 2 } : { x: c.x, y: c.y }; // à droite de la carte dessinée (pour ne pas la cacher), sinon au centre de ce qu'on voit
+    const o = poser(v.id, centre, c.largeur);
     if (o) f.cadrer({ x: o.x, y: o.y, w: o.w, h: hauteurFiche(o) }); // cadré : la fiche est utilisable
   };
 
@@ -215,5 +225,5 @@ export function initVoyages(f: FournituresVoyages): VoyagesTable {
   // Les voyages supprimés pendant que le jeu était fermé : on les retire au démarrage.
   etat.voyages = garderVoyagesExistants(etat.voyages, new Set(bibliothequeVoyages().fiches.map((x) => x.id)));
   synchroniser(); // premier dessin
-  return { creer: nouveauVoyage, redessiner: () => { for (const o of etat.voyages) { const d = dessins.get(o.id); if (d) placer(o, d); } }, deselectionner: () => choisir(null) };
+  return { creer: nouveauVoyage, voir, redessiner: () => { for (const o of etat.voyages) { const d = dessins.get(o.id); if (d) placer(o, d); } }, deselectionner: () => choisir(null) };
 }

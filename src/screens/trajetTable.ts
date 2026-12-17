@@ -15,7 +15,7 @@ const NS = 'http://www.w3.org/2000/svg'; // espace de noms SVG
 export interface FournituresTrajet {
   table: HTMLElement; // zone de la table
   etat: EtatTable; // état (cartes, vue)
-  terminer: (nom: string, trace: TraceVoyage, itineraire: number[]) => void; // crée le voyage avec son tracé
+  terminer: (nom: string, trace: TraceVoyage, itineraire: number[], carte: { x: number; y: number; w: number; h: number }) => void; // crée le voyage avec son tracé
 }
 export interface TrajetTable {
   brancherOutil: (bouton: HTMLElement, clic: () => void) => void; // toucher = clic ; glisser sur la table = dessin
@@ -73,9 +73,10 @@ export function initTrajet(f: FournituresTrajet): TrajetTable {
     const nom = await saisirTexte('Nom du voyage (ex. : Vers Bree, De Bree à Fondcombe, À la recherche de…)', '', 'Créer');
     if (nom === null || nom.trim() === '') return; // annulé : le dessin continue
     const n = reseau(ratioDe(o), g); const trajet = trajetDesEtapes(etapes, dispositionDe(n));
-    const trace: TraceVoyage = { carteId: o.carteId, nom: o.nom, etapes: etapes.map((k) => centreCellule(n, k)), hexagones: trajet.length, distance: echelleDefinie(g) ? distanceTexte(pasDuTrajet(trajet) * g.echelle, g.unite) : '' };
+    const trace: TraceVoyage = { carteId: o.carteId, nom: o.nom, etapes: etapes.map((k) => centreCellule(n, k)), chemin: trajet.map((k) => centreCellule(n, k)), hexagones: trajet.length, distance: echelleDefinie(g) ? distanceTexte(pasDuTrajet(trajet) * g.echelle, g.unite) : '' };
     const itineraire = itineraireDeFiche(trajet.map((k) => centreCellule(n, k)), n.t);
-    abandonner(); f.terminer(nom, trace, itineraire);
+    const h = (o.w * (o.rogne.h * o.ih)) / (o.rogne.w * o.iw); // hauteur affichée de la carte
+    abandonner(); f.terminer(nom, trace, itineraire, { x: o.x, y: o.y, w: o.w, h });
   }
 
   // Un toucher simple sur la carte dessinée pose une étape ; un glisser déplace la table comme d'habitude.

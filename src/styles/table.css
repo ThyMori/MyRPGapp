@@ -431,3 +431,12 @@ body.glisse-carte { cursor: grabbing; user-select: none; -webkit-user-select: no
 
 /* Jeton en camembert : initiales de chaque personnage au milieu de sa part. */
 .jeton-part { position: absolute; z-index: 1; transform: translate(-50%, -50%); font-size: 0.72em; pointer-events: none; text-shadow: 0 -0.04em 0 hsl(0 0% 0% / 0.6), 0 0.05em 0 hsl(0 0% 100% / 0.3); }
+
+/* Tracé d'un voyage resté sur la carte : crayon (graphite), halo clair, épaisseurs constantes à l'écran. */
+.trace-voyage { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: visible; pointer-events: none; }
+.trace-voyage path { vector-effect: non-scaling-stroke; stroke-linecap: round; stroke-linejoin: round; }
+.trace-halo { stroke: rgb(255 255 255 / 0.55); stroke-width: 6px; }
+.trace-crayon { stroke: var(--crayon); stroke-opacity: 0.85; stroke-width: 2.4px; }
+.trace-crayon2 { stroke-opacity: 0.5; stroke-width: 1.3px; }
+.trace-hit { stroke: transparent; stroke-width: 24px; pointer-events: stroke; cursor: pointer; }
+.mesure-volee-active .trace-hit { pointer-events: none; }

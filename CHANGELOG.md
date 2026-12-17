@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.99.0 — 2026-12-17
+- Voyage : tracé au crayon qui reste sur la carte (toucher = fiche), coches en croix, rôles en liste, itinéraire à la main, événements en plus
+
 ## 0.98.0 — 2026-12-17
 - Jetons associés en camembert (lâcher un jeton sur un autre), dissocier depuis le menu radial
 

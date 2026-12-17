@@ -93,3 +93,18 @@
 .fp-hex:hover polygon { fill: var(--papier-bord); }
 .fp-hex.marque polygon { fill: var(--papier-bord); stroke: var(--stylo); stroke-opacity: 1; stroke-width: 2; }
 .fp-hex text { font-family: var(--font-main); font-size: 17px; fill: var(--stylo); pointer-events: none; user-select: none; }
+
+/* Fiche Voyage, retouches : coches en croix à la main, itinéraire au crayon, colonne d'événements qui défile. */
+.fp-case-fatigue.plein { background: linear-gradient(38deg, transparent 43%, var(--stylo) 43% 54%, transparent 54%), linear-gradient(-47deg, transparent 45%, var(--stylo) 45% 54%, transparent 54%), var(--papier); border-color: var(--feuille-rouge); } /* croix tracée à la main, comme la case « favorite » */
+.fp-hex path:first-child { fill: transparent; stroke: var(--feuille-rouge); stroke-opacity: 0.4; stroke-width: 1.1; stroke-linejoin: round; stroke-linecap: round; }
+.fp-hex:hover path:first-child { fill: var(--papier-bord); }
+.fp-hex.marque path:first-child { fill: transparent; stroke: var(--stylo); stroke-opacity: 0.85; stroke-width: 1.8; }
+.fp-hex-hachure { display: none; fill: none; stroke: var(--stylo); stroke-opacity: 0.45; stroke-width: 1.1; stroke-linecap: round; pointer-events: none; }
+.fp-hex.marque .fp-hex-hachure { display: block; }
+.fp-hex text { font-size: 21px; }
+.fp-hex-route { stroke: var(--stylo); stroke-opacity: 0.8; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.fp-hex-route2 { stroke-opacity: 0.45; stroke-width: 1.2; }
+.fp-evenements { overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; }
+.fp-ajout-evenement { font-family: var(--font-main); font-size: 18px; color: var(--stylo); background: transparent; border: 1.5px dashed var(--feuille-rouge); border-radius: 6px; cursor: pointer; }
+.fp-ajout-evenement:disabled { opacity: 0.4; cursor: default; }
+.fp-evenement-retrait { font-size: 18px; }

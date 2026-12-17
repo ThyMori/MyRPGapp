@@ -6,7 +6,8 @@ import type { BibliothequeRangee } from './dossiersPj'; // dossiers
 export const MAX_VOYAGES = 200; // nombre max de voyages
 export const LIGNES_COMPAGNIE = 6; // membres de la compagnie
 export const LIGNES_MONTURES = 6; // poneys et chevaux
-export const NB_EVENEMENTS = 6; // événements du voyage
+export const NB_EVENEMENTS = 6; // événements imprimés sur la feuille (on peut en ajouter)
+export const MAX_EVENEMENTS = 40; // plafond d'événements
 export const FATIGUE_MAX = 10; // cases de fatigue par membre
 export const HEX_COLONNES = 20; // colonnes de la carte d'itinéraire
 export const HEX_LIGNES = 13; // lignes de la carte d'itinéraire
@@ -17,7 +18,7 @@ export interface Monture { nom: string; vigueur: string } // un poney ou un chev
 export interface Evenement { cible: string; evenement: string; consequence: string } // un événement en route
 
 // Le tracé d'un voyage dessiné sur une carte de la table : la carte, les étapes (centres des hexagones, en largeurs d'image) et ce qu'on en a tiré.
-export interface TraceVoyage { carteId: string; nom: string; etapes: { x: number; y: number }[]; hexagones: number; distance: string }
+export interface TraceVoyage { carteId: string; nom: string; etapes: { x: number; y: number }[]; chemin: { x: number; y: number }[]; hexagones: number; distance: string } // chemin = centres de tous les hexagones traversés
 
 export interface FicheVoyage {
   id: string; nom: string; // identité (nom du voyage : « Vers Bree », « De Bree à Fondcombe »…)
@@ -63,12 +64,21 @@ export function nettoyerVoyage(brut: unknown): FicheVoyage | null {
   for (const n of liste(o.itineraire).slice(0, HEX_TOTAL)) { if (typeof n === 'number' && Number.isInteger(n) && n >= 0 && n < HEX_TOTAL && !vus.has(n)) { vus.add(n); f.itineraire.push(n); } }
   const tr = objet(o.trace); // tracé sur une carte
   if (typeof tr.carteId === 'string' && tr.carteId !== '') {
-    const pts = liste(tr.etapes).slice(0, 200).map(objet).filter((p) => typeof p.x === 'number' && Number.isFinite(p.x) && typeof p.y === 'number' && Number.isFinite(p.y)).map((p) => ({ x: p.x as number, y: p.y as number }));
-    f.trace = { carteId: tr.carteId, nom: txt(tr.nom, NOM_MAX), etapes: pts, hexagones: ent(tr.hexagones, 0, 100000, 0), distance: txt(tr.distance, 40) };
+    const points = (v: unknown, max: number): { x: number; y: number }[] => liste(v).slice(0, max).map(objet).filter((p) => typeof p.x === 'number' && Number.isFinite(p.x) && typeof p.y === 'number' && Number.isFinite(p.y)).map((p) => ({ x: p.x as number, y: p.y as number }));
+    f.trace = { carteId: tr.carteId, nom: txt(tr.nom, NOM_MAX), etapes: points(tr.etapes, 200), chemin: points(tr.chemin, 2000), hexagones: ent(tr.hexagones, 0, 100000, 0), distance: txt(tr.distance, 40) };
   }
-  liste(o.evenements).slice(0, NB_EVENEMENTS).forEach((x, i) => { const e = objet(x); f.evenements[i] = { cible: txt(e.cible, 60), evenement: txt(e.evenement, 120), consequence: txt(e.consequence, 120) }; });
+  liste(o.evenements).slice(0, MAX_EVENEMENTS).forEach((x, i) => { const e = objet(x); f.evenements[i] = { cible: txt(e.cible, 60), evenement: txt(e.evenement, 120), consequence: txt(e.consequence, 120) }; });
   f.modifie = ent(o.modifie, 0, 8.64e15, f.cree); // date
   return f;
+}
+
+// Ajoute un événement vide à la fin (plafonné).
+export function ajouterEvenement(l: readonly Evenement[]): Evenement[] {
+  return l.length >= MAX_EVENEMENTS ? [...l] : [...l, { cible: '', evenement: '', consequence: '' }];
+}
+// Retire un événement AJOUTÉ (les six imprimés sur la feuille restent toujours).
+export function retirerEvenement(l: readonly Evenement[], i: number): Evenement[] {
+  return i < NB_EVENEMENTS || i >= l.length ? [...l] : l.filter((_, k) => k !== i);
 }
 
 // Nettoie la bibliothèque lue du stockage (dossiers sans cycle, voyage au dossier inconnu → racine).
