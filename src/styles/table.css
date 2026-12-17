@@ -215,9 +215,6 @@ body.glisse-carte { cursor: grabbing; user-select: none; -webkit-user-select: no
 .mesure-volee-active { cursor: crosshair; }
 
 /* Dés : l'outil sous les jetons, la boîte de choix, les jets posés sur la table, l'infobulle et le résultat en bas. */
-.outil-des { width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border-radius: var(--radius); border: 1px solid var(--line); background: var(--bg-raised); color: var(--text); opacity: 0.85; touch-action: none; }
-.outil-des:hover, .outil-des:focus-visible { opacity: 1; background: var(--bg-hover); }
-.outil-des svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .des-lignes { gap: 4px; }
 .des-ligne { display: grid; grid-template-columns: 1fr 44px 36px 44px; align-items: center; gap: 2px; border-radius: var(--radius); padding: 0 4px; }
 .des-ligne.actif { background: var(--bg-hover); }
@@ -225,7 +222,7 @@ body.glisse-carte { cursor: grabbing; user-select: none; -webkit-user-select: no
 .des-ligne .icon-btn { border: 1px solid var(--line); font-size: 1.4rem; }
 .des-compte { text-align: center; font-size: 1.2rem; font-weight: 700; }
 .des-note { color: var(--text-dim); font-size: 0.8rem; margin-top: 4px; }
-.des-resultat { position: absolute; left: 50%; bottom: calc(14px + var(--safe-bottom)); transform: translateX(-50%); z-index: 6; max-width: min(92vw, 460px); padding: 10px 16px; border-radius: var(--radius); border: 1px solid var(--line); background: var(--bg-raised); box-shadow: 0 4px 18px var(--shade); text-align: center; cursor: pointer; }
+.des-resultat { position: absolute; left: 50%; bottom: calc(78px + var(--safe-bottom)); transform: translateX(-50%); z-index: 6; max-width: min(92vw, 460px); padding: 10px 16px; border-radius: var(--radius); border: 1px solid var(--line); background: var(--bg-raised); box-shadow: 0 4px 18px var(--shade); text-align: center; cursor: pointer; }
 .des-resultat[hidden] { display: none; }
 .des-detail { color: var(--text-dim); font-size: 0.95rem; }
 .des-total { font-family: var(--font-title); font-size: 1.7rem; color: var(--accent-strong); line-height: 1.2; }
@@ -262,3 +259,20 @@ body.glisse-carte { cursor: grabbing; user-select: none; -webkit-user-select: no
 /* Dés 3D : l'image est un canevas posé sous des zones rondes invisibles (c'est elles qu'on touche). */
 .jet-3d { position: absolute; pointer-events: none; }
 .de-zone { border-radius: 50%; }
+
+/* Barre de dés du bas (repliable). Les boutons réutilisent les couleurs des dés (.jet-des) pour leur dessin. */
+.barre-des { position: absolute; left: 50%; bottom: calc(8px + var(--safe-bottom)); transform: translateX(-50%); z-index: 6; display: flex; align-items: center; gap: 4px; padding: 4px 6px; max-width: calc(100% - 16px); border-radius: var(--radius); border: 1px solid var(--line); background: var(--bg-raised); box-shadow: 0 4px 18px var(--shade); }
+.barre-des-liste { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; }
+.barre-des button { touch-action: none; user-select: none; }
+.barre-des-plier, .barre-des-reglages { width: 44px; height: 44px; display: grid; place-items: center; flex: none; border-radius: var(--radius); border: 1px solid var(--line); background: transparent; color: var(--text); font-size: 1.3rem; cursor: pointer; }
+.barre-des-plier:hover, .barre-des-reglages:hover, .barre-des-plier:focus-visible, .barre-des-reglages:focus-visible { background: var(--bg-hover); }
+.barre-des-plier svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.barre-des-plier .plier-fleche { display: none; width: 18px; height: 18px; }
+.barre-des:not(.repliee) .plier-de { display: none; }
+.barre-des:not(.repliee) .plier-fleche { display: block; }
+.barre-des.repliee .barre-des-liste, .barre-des.repliee .barre-des-reglages { display: none; }
+.barre-des.repliee { padding: 2px; opacity: 0.85; }
+.barre-des .de-bouton { position: relative; width: 48px; height: 48px; flex: none; padding: 0; border: 0; background: transparent; cursor: grab; border-radius: var(--radius); display: grid; place-items: center; }
+.barre-des .de-bouton:hover, .barre-des .de-bouton:focus-visible { background: var(--bg-hover); }
+.barre-des .de-bouton .de-fig { width: 44px; height: 44px; pointer-events: none; }
+.de-fantome { position: fixed; z-index: 30; width: 56px; height: 56px; margin: -28px 0 0 -28px; pointer-events: none; opacity: 0.9; filter: drop-shadow(0 6px 8px rgb(0 0 0 / 0.5)); }

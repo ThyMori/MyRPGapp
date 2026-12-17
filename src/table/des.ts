@@ -48,7 +48,8 @@ export interface ReglagesDes {
 }
 export interface EtatDes {
   reglages: ReglagesDes; // réglages courants
-  dernier: Choix; // dernier choix de dés (proposé de nouveau)
+  dernier: Choix; // dernier choix de dés (ancien réglage, gardé pour les anciennes sauvegardes)
+  barreRepliee: boolean; // la barre de dés du bas est repliée
 }
 
 // Valeurs de départ.
@@ -56,7 +57,7 @@ export function reglagesDepart(): ReglagesDes {
   return { matiere: 'resine', taille: 'moyen', couleur: 'noir', anneau: false, runes: false };
 }
 export function etatDesDepart(): EtatDes {
-  return { reglages: reglagesDepart(), dernier: { d20: 1 } };
+  return { reglages: reglagesDepart(), dernier: { d20: 1 }, barreRepliee: false };
 }
 
 // Un identifiant parmi une liste, sinon le repli.
@@ -91,7 +92,7 @@ export function nettoyerChoix(brut: unknown): Choix {
 // Remet l'état des dés en ordre.
 export function nettoyerEtatDes(brut: unknown): EtatDes {
   const o = typeof brut === 'object' && brut !== null ? (brut as Record<string, unknown>) : {};
-  return { reglages: nettoyerReglages(o.reglages), dernier: nettoyerChoix(o.dernier) };
+  return { reglages: nettoyerReglages(o.reglages), dernier: nettoyerChoix(o.dernier), barreRepliee: o.barreRepliee === true };
 }
 
 // Nombre total de dés d'un choix.
@@ -214,4 +215,15 @@ export function resumer(des: readonly DeTire[]): Resume {
     lignes.push(`${g.length > 1 ? `${g.length} ` : ''}${NOM_DE[t]} : ${g.map(texteValeur).join(' + ')}${g.length > 1 ? ` = ${somme}` : ''}`);
   }
   return { lignes, total: des.reduce((n, d) => n + d.valeur, 0) };
+}
+
+// Les dés de la barre, dans l'ordre d'affichage (comme dans Fantasy Grounds : du plus grand au plus petit, le D100 à la fin, le D2 au bout).
+export const BARRE_DES: readonly TypeChoix[] = ['d20', 'd12', 'd10', 'd8', 'd6', 'd4', 'd100', 'd2'];
+// Multiplicateurs du menu radial d'un dé de la barre (clic droit ou appui long).
+export const MULTIPLICATEURS: readonly number[] = [2, 3, 4, 5, 10, 15, 20];
+
+// Le choix « n dés du même type » (jamais plus de MAX_DES).
+export function choixMultiple(t: TypeChoix, n: number): Choix {
+  const k = Math.max(1, Math.min(MAX_DES, Math.floor(Number.isFinite(n) ? n : 1)));
+  return { [t]: k };
 }

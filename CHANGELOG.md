@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.86.0 — 2026-12-17
+- Barre de dés repliable en bas (toucher, glisser sur la table, clic droit = ×2 à ×20, réglages ⚙) à la place de l'outil dé
+
 ## 0.85.0 — 2026-12-17
 - Dés en vrai 3D (Three.js à la demande) : polyèdres gravés, matières à shader (résine marbrée, bois, métal, verre, pierre, os), ombres, roulé jusqu'à la face tirée, repli 2D
 
