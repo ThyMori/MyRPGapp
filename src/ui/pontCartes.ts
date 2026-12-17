@@ -19,12 +19,17 @@ export interface FicheGlissee {
   fiche: { jeu: 'anneau'; persoId: string }; // le personnage
   nom: string; // son nom (affiché sous le doigt)
 }
+// Ce qu'on emporte en glissant la ligne d'un voyage (sa fiche sera posée sur la table).
+export interface VoyageGlisse {
+  voyage: { voyageId: string }; // le voyage
+  nom: string; // son nom (affiché sous le doigt)
+}
 // Ce qu'on emporte en glissant le médaillon d'un personnage (un jeton sera posé sur la table).
 export interface JetonGlisse {
   jeton: { persoId: string }; // le personnage
   nom: string; // son nom (affiché sous le doigt)
 }
-export type Glissee = CarteGlissee | FicheGlissee | JetonGlisse; // une carte, une fiche ou un jeton
+export type Glissee = CarteGlissee | FicheGlissee | VoyageGlisse | JetonGlisse; // une carte, une fiche ou un jeton
 
 type Depot = (c: Glissee, clientX: number, clientY: number) => void; // appelée quand on lâche sur la table (chaque module ignore ce qui n'est pas pour lui)
 const depots: Depot[] = []; // les modules de la table s'inscrivent ici

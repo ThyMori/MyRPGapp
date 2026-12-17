@@ -13,6 +13,7 @@ import { byId } from './ui/dom'; // recherche d'élément
 import { initToast } from './ui/toast'; // messages
 import { initVoletCartes } from './ui/voletCartes'; // section Cartes du volet
 import { initVoletPj } from './ui/voletPj'; // section PJ du volet
+import { initVoletVoyage } from './ui/voletVoyage'; // menu Voyage
 import { VERSION } from './version'; // numéro de version
 
 // Fonctions posées par le script de sécurité de index.html.
@@ -30,6 +31,7 @@ try {
   initTable(); // table, volet, textures
   initVoletCartes(); // cartes : dossiers, images, PDF
   initVoletPj(); // personnages : fiches de PJ
+  initVoletVoyage(); // voyages : fiches de voyage
   byId('btn-maj').addEventListener('click', () => void updateAndReload()); // « Chercher une mise à jour »
   document.addEventListener('gesturestart', (e) => e.preventDefault()); // iPhone : pas de zoom par pincement
   void registerServiceWorker(); // mode hors ligne

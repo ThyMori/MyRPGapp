@@ -414,3 +414,10 @@ body.glisse-carte { cursor: grabbing; user-select: none; -webkit-user-select: no
 /* Fiche posée trop petite (moins de 75 % de la surface de la table) : rien n'est actif ; un double-clic la zoome. */
 .fiche-inactive { cursor: zoom-in; }
 .fiche-inactive > .fiche-feuille { pointer-events: none; filter: saturate(0.55) brightness(0.92); }
+
+/* Outils du coin haut droit : « Nouveau voyage » (glyphe seul, libellé au survol) à côté de « Tout voir ». */
+.coin-outils { display: flex; gap: 6px; align-items: center; }
+.btn-nouveau-voyage { position: relative; flex: none; opacity: 0.7; background: var(--bg-raised); border-color: var(--line); }
+.btn-nouveau-voyage:hover, .btn-nouveau-voyage:focus-visible { opacity: 1; }
+.btn-nouveau-voyage::after { content: attr(data-libelle); position: absolute; top: calc(100% + 6px); right: 0; padding: 4px 8px; white-space: nowrap; font-size: 0.8rem; color: var(--text); background: var(--bg-raised); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 2px 8px var(--shade); opacity: 0; pointer-events: none; transition: opacity 0.12s; }
+.btn-nouveau-voyage:hover::after, .btn-nouveau-voyage:focus-visible::after { opacity: 1; }

@@ -20,8 +20,8 @@ export interface ObjetFiche {
   z: number; // ordre d'empilement (grand = devant)
 }
 
-const borne = (n: number, min: number, max: number): number => Math.min(max, Math.max(min, n)); // borne un nombre
-const fini = (n: unknown, repli: number): number => (typeof n === 'number' && Number.isFinite(n) ? n : repli); // nombre sûr
+export const borne = (n: number, min: number, max: number): number => Math.min(max, Math.max(min, n)); // borne un nombre
+export const fini = (n: unknown, repli: number): number => (typeof n === 'number' && Number.isFinite(n) ? n : repli); // nombre sûr
 
 // Hauteur affichée d'une fiche (le rapport de la feuille est gardé).
 export function hauteurFiche(o: { w: number }): number {
@@ -49,31 +49,31 @@ export function poserFiche(
 }
 
 // Déplace une fiche de (dx, dy) unités du canevas.
-export function deplacerFiche(o: ObjetFiche, dx: number, dy: number): ObjetFiche {
+export function deplacerFiche<T extends { x: number; y: number }>(o: T, dx: number, dy: number): T {
   return { ...o, x: borne(o.x + dx, -COORD_MAX, COORD_MAX), y: borne(o.y + dy, -COORD_MAX, COORD_MAX) }; // décalée
 }
 
 // Redimensionne par le coin bas droit : le coin haut gauche reste en place. (dx, dy) = déplacement total depuis le début (canevas).
-export function redimensionnerFiche(o: ObjetFiche, dx: number, dy: number): ObjetFiche {
+export function redimensionnerFiche<T extends { w: number }>(o: T, dx: number, dy: number): T {
   const aspect = FICHE_H / FICHE_L; // hauteur / largeur
   const dw = (dx + dy / aspect) / 2; // moyenne des deux mouvements, ramenés en largeur
   return { ...o, w: borne(o.w + dw, FICHE_W_MIN, FICHE_W_MAX) }; // nouvelle largeur
 }
 
 // Redimensionne autour du centre (pincement) d'un rapport donné.
-export function pincerFiche(o: ObjetFiche, rapport: number): ObjetFiche {
+export function pincerFiche<T extends { x: number; y: number; w: number }>(o: T, rapport: number): T {
   const r = Number.isFinite(rapport) && rapport > 0 ? rapport : 1; // rapport sûr
   const w = borne(o.w * r, FICHE_W_MIN, FICHE_W_MAX); // nouvelle largeur
   return { ...o, w, x: o.x + o.w / 2 - w / 2, y: o.y + hauteurFiche(o) / 2 - hauteurFiche({ w }) / 2 }; // même centre
 }
 
 // Met une fiche devant ou derrière (zMax / zMin : extrêmes de tous les objets de la table).
-export function ordreFiche(fiches: readonly ObjetFiche[], id: string, z: number): ObjetFiche[] {
+export function ordreFiche<T extends { id: string; z: number }>(fiches: readonly T[], id: string, z: number): T[] {
   return fiches.map((o) => (o.id === id ? { ...o, z } : o)); // seule cette fiche change
 }
 
 // Retire une fiche de la table (le personnage reste dans le menu).
-export function retirerFiche(fiches: readonly ObjetFiche[], id: string): ObjetFiche[] {
+export function retirerFiche<T extends { id: string }>(fiches: readonly T[], id: string): T[] {
   return fiches.filter((o) => o.id !== id); // sans elle
 }
 

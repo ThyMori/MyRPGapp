@@ -1,7 +1,10 @@
 # Journal des versions
 
-## 0.95.0 — 2026-12-17
+## 0.96.0 — 2026-12-17
 - Une couleur bien différente par personnage (automatique, modifiable), reprise par jeton, médaillon, chat et menu PJ
+
+## 0.95.0 — 2026-12-17
+- Fiches Voyage : outil « Nouveau voyage », journal de voyage éditable posé sur la table, menu Voyage
 
 ## 0.94.3 — 2026-12-17
 - Jeton sélectionné : liseré fin (1,5 px à l'écran), sans halo

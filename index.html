@@ -119,6 +119,22 @@
               </details>
             </div>
           </details>
+          <!-- Section « Voyage » : les fiches de voyage (journal de route), avec dossiers ; glisser une ligne la pose sur la table -->
+          <details class="section">
+            <summary>Voyage</summary>
+            <div class="section-corps">
+              <div class="cartes-tete">
+                <p class="section-titre cartes-lieu-ligne"><span id="voyage-lieu">Dans : Racine</span> <button class="lien" type="button" id="btn-voyage-racine" title="Revenir à la racine">(racine)</button></p>
+                <button class="icon-btn" type="button" id="btn-voyage-dossier" title="Nouveau dossier" aria-label="Nouveau dossier">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM12 10v6M9 13h6" /></svg>
+                </button>
+                <button class="icon-btn" type="button" id="btn-voyage-nouveau" title="Nouveau voyage" aria-label="Nouveau voyage">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+                </button>
+              </div>
+              <div class="cartes-arbre" id="voyage-liste"></div>
+            </div>
+          </details>
         </nav>
         <footer class="volet-pied">
           <button class="btn" type="button" id="btn-maj">Chercher une mise à jour</button>
@@ -134,9 +150,15 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
         </button>
         <div class="coin-droit">
-          <button class="icon-btn btn-voir-tout" id="btn-voir-tout" type="button" aria-label="Tout voir" title="Tout voir : cadre tous les objets de la table">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></svg>
-          </button>
+          <div class="coin-outils">
+            <!-- Glyphe discret : le libellé « Nouveau voyage » n'apparaît qu'au survol (ou au focus clavier) -->
+            <button class="icon-btn btn-nouveau-voyage" id="btn-nouveau-voyage" type="button" aria-label="Nouveau voyage" data-libelle="Nouveau voyage">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="18" r="2" /><circle cx="18" cy="6" r="2" /><path d="M8 18h6a3 3 0 0 0 0-6h-4a3 3 0 0 1 0-6h6" /></svg>
+            </button>
+            <button class="icon-btn btn-voir-tout" id="btn-voir-tout" type="button" aria-label="Tout voir" title="Tout voir : cadre tous les objets de la table">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></svg>
+            </button>
+          </div>
           <div class="jetons-bande" id="jetons-bande" aria-label="Jetons des personnages" hidden></div>
         </div>
         <!-- Barre de dés (repliable) : toucher = lancer ; glisser sur la table = lancer là ; clic droit ou appui long = plusieurs dés -->
