@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.82.0 — 2026-12-17
+- Menu radial : « Éditer » ouvre la carte ou la fiche comme depuis le menu de gauche ; l'ancien « Modifier » devient « Placer »
+
 ## 0.81.0 — 2026-12-17
 - Mesure de distances sur une carte (ligne droite ou brisée, total cumulé, si une échelle est définie)
 

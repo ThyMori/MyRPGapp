@@ -14,7 +14,7 @@ import { ouvrirVisionneuse } from './visionneuseCarte'; // vue en grand
 import { miniature, reduireImage } from './imageReduite'; // réduction des images
 import { ouvrirPdf, pagePdfEnFichier } from './pdfCarte'; // lecture des PDF
 import { showToast } from './toast'; // messages
-import { armerGlisser, brancherRangeur, signalerGrille, signalerImagesEffacees } from './pontCartes'; // glisser vers la table ou dans un dossier
+import { armerGlisser, brancherRangeur, brancherOuvreurCarte, signalerGrille, signalerImagesEffacees } from './pontCartes'; // glisser vers la table ou dans un dossier
 
 const CLE = 'cartes'; // clé de stockage (la liste ; les images sont dans IndexedDB)
 
@@ -96,17 +96,19 @@ export function initVoletCartes(): void {
     if (n !== null) appliquer(renommerCarte(bib, id, n)); // enregistre
   };
   // Ouvre une carte en grand.
-  const ouvrirCarte = async (id: string): Promise<void> => {
+  const ouvrirCarte = async (id: string): Promise<boolean> => {
     const c = bib.cartes.find((x) => x.id === id); // la carte
-    if (!c) return; // disparue
+    if (!c) return false; // disparue
     const img = await (await obtenirBanque()).lire(c.imageId); // l'image
-    if (!estImageSure(img)) { showToast("L'image de cette carte est introuvable (perdue ?).", 'error'); return; } // absente
+    if (!estImageSure(img)) { showToast("L'image de cette carte est introuvable (perdue ?).", 'error'); return true; } // absente
     await ouvrirVisionneuse({
       nom: c.nom, image: img, w: c.w, h: c.h, grille: c.grille, // la carte
       renommer: (n) => { const avant = bib.cartes.find((x) => x.id === id)?.nom ?? c.nom; appliquer(renommerCarte(bib, id, n)); return bib.cartes.find((x) => x.id === id)?.nom ?? avant; }, // renommage depuis le titre
       enregistrerGrille: (g) => { bib = reglerGrilleCarte(bib, id, g); sauver(); signalerGrille(id, g); }, // grille enregistrée (la liste n'a pas besoin d'être redessinée)
     }); // vue en grand : zoom, hexagones, nom modifiable
+    return true; // ouverte
   };
+  brancherOuvreurCarte(ouvrirCarte); // la table (menu radial › Éditer) ouvre la même vue
 
   // Dessine l'arbre (récursif).
   function dessiner(): void {

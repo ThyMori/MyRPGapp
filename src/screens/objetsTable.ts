@@ -1,5 +1,5 @@
 // Les cartes posées sur la table : dessin, menu radial (appui long), puis édition (déplacement, redimensionnement, rognage).
-// Une carte est VERROUILLÉE par défaut : la toucher ou la glisser déplace la table. Seul l'appui long (menu radial › Modifier) l'édite.
+// Une carte est VERROUILLÉE par défaut : la toucher ou la glisser déplace la table. Seul l'appui long (menu radial › Placer) l'édite.
 // Les données (src/table/objets.ts) sont pures ; ici, uniquement le DOM et les gestes.
 import { ouvrirBanque } from '../state/images'; // banque d'images
 import { estImageSure, type BanqueImages } from '../table/images'; // contrôle des images
@@ -10,7 +10,7 @@ import {
 } from '../table/objets'; // données des cartes posées
 import type { EtatTable } from '../table/etat'; // état de la table
 import { versCanevas, type Vue } from '../table/vue'; // géométrie de la vue
-import { brancherDepot, ecouter, type Glissee } from '../ui/pontCartes'; // glisser depuis le volet
+import { brancherDepot, ecouter, ouvrirCarteDuVolet, type Glissee } from '../ui/pontCartes'; // glisser depuis le volet
 import { ouvrirRadial, radialOuvert, type EntreeRadial } from '../ui/menuRadial'; // menu radial
 import { armerAppuiLong } from '../ui/appuiLong'; // appui long
 import { showToast } from '../ui/toast'; // messages
@@ -208,8 +208,9 @@ export function initObjets(f: Fournitures): ObjetsTable {
     if (!o) return []; // disparue
     const edition = choisi === id; // déjà en édition ?
     const l: EntreeRadial[] = [];
-    if (edition) l.push({ libelle: 'Terminer', signe: '✓', action: () => choisir(null) }); // quitte l'édition
-    else l.push({ libelle: 'Modifier', signe: '✥', action: () => choisir(id) }); // entre en édition (poignées)
+    l.push({ libelle: 'Éditer', signe: '✎', action: () => { void ouvrirCarteDuVolet(o.carteId).then((ok) => { if (!ok) showToast("Cette carte n'est plus dans le menu Cartes.", 'error'); }); } }); // même vue en grand que le menu de gauche (nom, grille, mesure)
+    if (edition) l.push({ libelle: 'Terminer', signe: '✓', action: () => choisir(null) }); // quitte le placement
+    else l.push({ libelle: 'Placer', signe: '✥', action: () => choisir(id) }); // déplacer, redimensionner (poignées)
     l.push({ libelle: rognage && edition ? 'Fini' : 'Rogner', signe: '✂', action: () => { choisi = id; rognage = !(rognage && edition); synchroniser(); } }); // rognage
     if (edition && rognage && (o.rogne.w < 1 || o.rogne.h < 1)) l.push({ libelle: 'Tout l’image', signe: '▣', action: () => { remplacer(sansRogne(o)); modifie(); } }); // enlève le rognage
     l.push({ libelle: '1:1', signe: '⊡', action: () => { remplacer(tailleOrigine(o)); modifie(); } }); // taille d'origine

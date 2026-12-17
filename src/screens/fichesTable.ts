@@ -1,5 +1,5 @@
 // Les fiches de personnages posées sur la table : dessin (la vraie feuille, éditable), menu radial (appui long), puis édition (déplacement, redimensionnement).
-// Une fiche posée est VERROUILLÉE par défaut : la toucher ailleurs que sur un champ déplace la table ; toucher un champ l'édite. Seul l'appui long (menu radial › Modifier) la déplace.
+// Une fiche posée est VERROUILLÉE par défaut : la toucher ailleurs que sur un champ déplace la table ; toucher un champ l'édite. Seul l'appui long (menu radial › Placer) la déplace.
 // Elle montre la même donnée que le volet (src/state/pjAnneau.ts) : aucune copie.
 import { ficheDe, bibliotheque, enregistrerFiche, remplacerBibliotheque, surChangement } from '../state/pjAnneau'; // bibliothèque partagée
 import { FICHE_L, deplacerFiche, garderExistantes, hauteurFiche, ordreFiche, pincerFiche, poserFiche, redimensionnerFiche, retirerFiche, type ObjetFiche } from '../table/fiches'; // données des fiches posées
@@ -86,9 +86,9 @@ export function initFiches(f: FournituresFiches): FichesTable {
     const edition = choisi === id; // déjà en édition ?
     const l: EntreeRadial[] = [];
     if (edition) l.push({ libelle: 'Terminer', signe: '✓', action: () => choisir(null) }); // quitte l'édition
-    else l.push({ libelle: 'Modifier', signe: '✥', action: () => choisir(id) }); // déplacer, redimensionner
+    else l.push({ libelle: 'Placer', signe: '✥', action: () => choisir(id) }); // déplacer, redimensionner
     l.push({ libelle: 'Plein écran', signe: '⤢', action: () => f.cadrer({ x: o.x, y: o.y, w: o.w, h: hauteurFiche(o) }) }); // zoome sur la fiche
-    l.push({ libelle: 'En grand', signe: '▭', action: () => { const fi = ficheDe(o.persoId); if (fi) void ouvrirFiche({ fiche: fi, enregistrer: (x) => { enregistrerFiche(x, 'dialogue'); } }); } }); // la boîte plein écran
+    l.push({ libelle: 'Éditer', signe: '✎', action: () => { const fi = ficheDe(o.persoId); if (fi) void ouvrirFiche({ fiche: fi, enregistrer: (x) => { enregistrerFiche(x, 'dialogue'); } }); } }); // la boîte plein écran
     l.push({ libelle: 'Devant', signe: '▲', action: () => { etat.fiches = ordreFiche(etat.fiches, id, f.zExtremes().max + 1); modifie(); } });
     l.push({ libelle: 'Derrière', signe: '▼', action: () => { etat.fiches = ordreFiche(etat.fiches, id, f.zExtremes().min - 1); modifie(); } });
     l.push({ libelle: 'Retirer', signe: '🗑', danger: true, action: () => { etat.fiches = retirerFiche(etat.fiches, id); if (choisi === id) choisi = null; modifie(); } }); // le personnage reste dans le volet
@@ -174,7 +174,7 @@ export function initFiches(f: FournituresFiches): FichesTable {
     const avant = etat.fiches.length; // nombre avant
     etat.fiches = poserFiche(etat.fiches, crypto.randomUUID(), c.fiche.persoId, centre, r.width / v.zoom, f.zExtremes().max); // pose
     if (etat.fiches.length === avant) { showToast('Trop de fiches sur la table.', 'error'); return; } // plafond
-    // la fiche reste verrouillée : on peut la remplir tout de suite (Modifier au menu radial pour la déplacer)
+    // la fiche reste verrouillée : on peut la remplir tout de suite (Placer au menu radial pour la déplacer)
     modifie(); // dessine et sauve
   });
 

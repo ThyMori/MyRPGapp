@@ -51,6 +51,11 @@ export function ecouter(grille: (carteId: string, g: GrilleCarte) => void, image
   messages.addEventListener('images', (e) => images((e as CustomEvent<{ images: string[] }>).detail.images)); // images
 }
 
+// Ouverture d'une carte du volet depuis la table (menu radial › Éditer) : la vue en grand est la même que depuis le menu de gauche.
+let ouvreurCarte: ((carteId: string) => Promise<boolean>) | null = null; // posé par la section Cartes
+export function brancherOuvreurCarte(f: (carteId: string) => Promise<boolean>): void { ouvreurCarte = f; } // la section dit comment ouvrir une carte
+export async function ouvrirCarteDuVolet(carteId: string): Promise<boolean> { return ouvreurCarte ? ouvreurCarte(carteId) : false; } // faux si la carte n'existe plus
+
 // Rangement dans les dossiers du volet : on glisse une ligne (carte, dossier, personnage) sur un dossier, ou sur « racine ».
 export interface Rangement {
   zone: string; // la section (« cartes », « pj »)
