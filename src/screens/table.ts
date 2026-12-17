@@ -14,6 +14,9 @@ import { hauteurFiche } from '../table/fiches'; // hauteur d'une fiche
 import { hauteur as hauteurCarte } from '../table/objets'; // hauteur d'une carte
 import { vueSur, type Rect } from '../table/vueSur'; // cadrage d'un rectangle
 import { radialOuvert } from '../ui/menuRadial'; // menu radial ouvert ?
+import { initDes } from './desTable'; // dés posés sur la table
+import { rectJet } from '../table/jets'; // rectangle d'un jet de dés
+import { versCanevas } from '../table/vue'; // point de l'écran → canevas
 
 const CLE = 'table-vierge'; // clé de stockage (les anciennes données de l'app ne sont pas touchées)
 
@@ -111,7 +114,7 @@ export function initTable(): void {
     sauver(); // mémorise
   });
   // « Voir tout » : une seule logique pour le bouton du volet et le glyphe de la table.
-  const voirTout = (): void => { const r = table.getBoundingClientRect(); regler(vueTout(etat.objets, r.width, r.height, 0.08, [...etat.fiches.map((o) => ({ x: o.x, y: o.y, w: o.w, h: hauteurFiche(o) })), ...etat.jetons.map((o) => ({ x: o.x, y: o.y, w: o.w, h: o.w }))])); };
+  const voirTout = (): void => { const r = table.getBoundingClientRect(); regler(vueTout(etat.objets, r.width, r.height, 0.08, [...etat.fiches.map((o) => ({ x: o.x, y: o.y, w: o.w, h: hauteurFiche(o) })), ...etat.jetons.map((o) => ({ x: o.x, y: o.y, w: o.w, h: o.w })), ...etat.jets.map(rectJet)])); };
   byId('btn-recentrer').addEventListener('click', voirTout);
   byId('btn-voir-tout').addEventListener('click', voirTout);
   marquer(); // état initial
@@ -136,7 +139,7 @@ export function initTable(): void {
     const cache = etat.volet ? Math.max(0, Math.min(t.width * 0.7, volet.right - t.left)) : 0; // largeur cachée à gauche
     const v = vueSur(r, t.width - cache, t.height); // cadrage dans la zone libre
     cadrage = true; regler({ ...v, tx: v.tx + cache }); cadrage = false; };
-  const zExtremes = (): { min: number; max: number } => { const zs = [...etat.objets.map((o) => o.z), ...etat.fiches.map((o) => o.z), ...etat.jetons.map((o) => o.z), 0]; return { min: Math.min(...zs), max: Math.max(...zs) }; };
+  const zExtremes = (): { min: number; max: number } => { const zs = [...etat.objets.map((o) => o.z), ...etat.fiches.map((o) => o.z), ...etat.jetons.map((o) => o.z), ...etat.jets.map((o) => o.z), 0]; return { min: Math.min(...zs), max: Math.max(...zs) }; };
   // Montre la fiche d'un personnage : cadre celle qui est posée sur la table, sinon l'ouvre en grand.
   const voirFiche = (persoId: string): void => {
     const p = etat.fiches.find((o) => o.persoId === persoId);
@@ -145,6 +148,13 @@ export function initTable(): void {
   };
   fiches = initFiches({ table, monde, etat, sauver: () => { sauver(); jetons?.rafraichir(); }, cadrer, zExtremes }); // fiches posées sur la table
   jetons = initJetons({ table, monde, bande: byId('jetons-bande'), etat, sauver, zExtremes, voirFiche }); // jetons et médaillons
+  // Dés : l'outil sous les jetons ; les jets restent posés sur la table.
+  initDes({ table, monde, bouton: byId('outil-des'), resultat: byId('des-resultat'), etat, sauver, zExtremes, centreVisible: () => {
+    const t = table.getBoundingClientRect(); const volet = byId('volet').getBoundingClientRect(); // partie libre : le volet vient sur la table
+    const cache = etat.volet ? Math.max(0, Math.min(t.width * 0.7, volet.right - t.left)) : 0;
+    const c = versCanevas(etat.vue, cache + (t.width - cache) / 2, t.height / 2);
+    return { x: c.x, y: c.y, largeur: (t.width - cache) / etat.vue.zoom };
+  } });
   // Double-clic ou double-toucher sur un objet : la vue le cadre en grand ; un second sur le même objet ramène la vue d'avant.
   let dernier: { t: number; x: number; y: number } | null = null; // dernier toucher bref
   let debutToucher: { t: number; x: number; y: number } | null = null; // toucher en cours

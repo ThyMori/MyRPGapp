@@ -1,0 +1,10 @@
+Sons des dés (public/sons/des/)
+
+Tous les enregistrements sont dans le domaine public (licence CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/),
+récupérés sur OpenGameArt.org. Les fichiers ont été recoupés, passés en mono et convertis en Ogg Vorbis (volume égalisé) ;
+le timbre de chaque thème (hauteur, filtres, écho) est ajouté à la lecture par l'app (src/audio/profilsSon.ts).
+
+- bois-1.ogg, bois-2.ogg, bois-3.ogg, choc.ogg : « Wooden dice on wodden table roll » par Wuzzy
+  (Holzwürfel_auf_Holztisch_1, _3, _4 et _2). https://opengameart.org/content/wooden-dice-on-wodden-table-roll — CC0.
+- dur-1.ogg à dur-4.ogg : extraits de « 2 dice roll (29 throws) » par rpg.
+  https://opengameart.org/content/2-dice-roll-29-throws — CC0.
