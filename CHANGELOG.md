@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.94.3 — 2026-12-17
+- Jeton sélectionné : liseré fin (1,5 px à l'écran), sans halo
+
 ## 0.94.2 — 2026-12-17
 - Chat : le bac à dés n'apparaît que pendant un lancer
 
