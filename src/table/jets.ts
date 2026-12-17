@@ -1,6 +1,6 @@
 // Jets de dés posés sur la table : un jet = tous les dés d'un même lancer, avec leur place. Pur, sans DOM, sérialisable.
 import { COORD_MAX } from './vue'; // limite des coordonnées du canevas
-import { COULEURS, FACES, MATIERES, MAX_DES, TYPES_DE, desPhysiques, valeurAnneau, type CouleurDe, type DeTire, type Matiere, type TypeDe } from './des'; // dés
+import { COULEURS, FACES, MATIERES, MAX_DES, TYPES_DE, modifSur, type ModeJet, desPhysiques, valeurAnneau, type CouleurDe, type DeTire, type Matiere, type TypeDe } from './des'; // dés
 
 export const JETS_MAX = 60; // plafond de jets sur la table
 
@@ -20,6 +20,8 @@ export interface ObjetJet {
   poses: PoseDe[]; // une place par dé PHYSIQUE (le d100 en a deux)
   z: number; // ordre d'empilement
   t: number; // date du lancer (ms)
+  modif: number; // modificateur ajouté au total
+  mode: ModeJet; // normal, avantage ou désavantage
 }
 
 const borne = (n: number, min: number, max: number): number => Math.min(max, Math.max(min, n));
@@ -44,9 +46,9 @@ export function placerDes(n: number, taille: number, rng: () => number): PoseDe[
 }
 
 // Crée un jet centré sur un point.
-export function creerJet(id: string, centre: { x: number; y: number }, taille: number, matiere: Matiere, couleur: CouleurDe, des: DeTire[], z: number, t: number, rng: () => number): ObjetJet {
+export function creerJet(id: string, centre: { x: number; y: number }, taille: number, matiere: Matiere, couleur: CouleurDe, des: DeTire[], z: number, t: number, rng: () => number, modif = 0, mode: ModeJet = 'normal'): ObjetJet {
   const lance = des.slice(0, MAX_DES);
-  return { id, type: 'jet', x: borne(centre.x, -COORD_MAX, COORD_MAX), y: borne(centre.y, -COORD_MAX, COORD_MAX), taille, matiere, couleur, des: lance, poses: placerDes(desPhysiques(lance).length, taille, rng), z, t };
+  return { id, type: 'jet', x: borne(centre.x, -COORD_MAX, COORD_MAX), y: borne(centre.y, -COORD_MAX, COORD_MAX), taille, matiere, couleur, des: lance, poses: placerDes(desPhysiques(lance).length, taille, rng), z, t, modif: modifSur(modif), mode };
 }
 
 // Pose un jet (refuse au-delà du plafond).
@@ -65,10 +67,10 @@ function deSur(brut: unknown): DeTire | null {
   const o = brut as Record<string, unknown>;
   const type = TYPES_DE.find((t) => t === o.type) as TypeDe | undefined;
   if (!type) return null;
-  const valeur = Number(o.valeur), face = Number(o.face);
-  if (type === 'd12a') return Number.isInteger(face) && face >= 1 && face <= 12 ? { type, face, valeur: valeurAnneau(face) } : null;
+  const valeur = Number(o.valeur), face = Number(o.face), ecarte = o.ecarte === true ? { ecarte: true } : {};
+  if (type === 'd12a') return Number.isInteger(face) && face >= 1 && face <= 12 ? { type, face, valeur: valeurAnneau(face), ...ecarte } : null;
   const n = FACES[type];
-  return Number.isInteger(valeur) && valeur >= 1 && valeur <= n ? { type, valeur, face: valeur } : null;
+  return Number.isInteger(valeur) && valeur >= 1 && valeur <= n ? { type, valeur, face: valeur, ...ecarte } : null;
 }
 
 // Nettoie la liste lue du stockage : jamais d'erreur ; des places manquantes sont refaites (de façon stable).
@@ -94,7 +96,7 @@ export function nettoyerJets(brut: unknown): ObjetJet[] {
     res.push({
       id: o.id, type: 'jet', x: borne(fini(o.x, 0), -COORD_MAX, COORD_MAX), y: borne(fini(o.y, 0), -COORD_MAX, COORD_MAX), taille,
       matiere: MATIERES.find((m) => m.id === o.matiere)?.id ?? 'resine', couleur: COULEURS.find((c) => c.id === o.couleur)?.id ?? 'noir',
-      des, poses, z: borne(fini(o.z, 0), -1_000_000, 1_000_000), t: fini(o.t, 0),
+      des, poses, z: borne(fini(o.z, 0), -1_000_000, 1_000_000), t: fini(o.t, 0), modif: modifSur(o.modif), mode: o.mode === 'adv' || o.mode === 'dis' ? o.mode : 'normal',
     });
   }
   return res;

@@ -2,7 +2,7 @@
 // dans un canevas 2D (celui du jet, posé sur la table) : immobile ou en train de rouler. Chargée à la demande (import dynamique).
 import {
   ACESFilmicToneMapping, AmbientLight, DirectionalLight, Group, HemisphereLight, Matrix4, Mesh, MeshStandardMaterial, OrthographicCamera, PCFSoftShadowMap,
-  PlaneGeometry, PMREMGenerator, Quaternion, Scene, ShadowMaterial, SRGBColorSpace, Vector3, WebGLRenderer, type BufferGeometry, type MeshPhysicalMaterial, type Texture,
+  PlaneGeometry, PMREMGenerator, Quaternion, Scene, ShadowMaterial, SRGBColorSpace, Vector3, WebGLRenderer, type BufferGeometry, type Texture,
 } from 'three'; // briques de la 3D
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'; // pièce de reflets
 import { type DePhysique, type Forme, type Matiere } from '../table/des'; // dés de la table
@@ -14,6 +14,7 @@ import { fabriquerEtiquette, type Coin, type Etiquette } from './etiquettes'; //
 import { FORMES, indiceFace } from './formes'; // formes
 import { dureeJet, etatVol, planVol, type Vol } from './mouvement'; // mouvement
 import { quaternionForFace } from './orientation'; // orientation d'arrivée
+import { MeshBasicMaterial } from 'three'; // voile des dés écartés
 import { roundedPolyhedron } from './rounded'; // corps arrondis
 import type { Rgb } from './matieres'; // couleurs
 
@@ -33,7 +34,7 @@ export interface ParamsJet {
 }
 
 interface Modele { forme: Forme; geo: BufferGeometry; faces: FaceInfo[]; valeurs: number[]; reposY: number; echelle: number; rayon: number; etiquette: number; coins?: Coin[][]; sommets?: { dir: Vector3; n: number }[] }
-interface DeVue { groupe: Group; modele: Modele; finale: Quaternion; vol?: Vol; materiaux: MeshPhysicalMaterial[] }
+interface DeVue { groupe: Group; modele: Modele; finale: Quaternion; vol?: Vol; materiaux: { dispose(): void }[] }
 
 export class SceneDes {
   private rendu: WebGLRenderer;
@@ -106,7 +107,7 @@ export class SceneDes {
     const U = pj.taille / DEMI_UNITE;
     return pj.des.map((p, i) => {
       const m = this.modele(p.forme), pose = pj.poses[i] ?? { dx: 0, dy: 0, rot: 0 };
-      const groupe = new Group(), corps = materiauCorps(pj.matiere, pj.couleur, pj.graine + i * 0.37, 1);
+      const groupe = new Group(), corps = materiauCorps(pj.matiere, pj.couleur, pj.graine + i * 0.37, 1), mats: { dispose(): void }[] = [corps];
       const mesh = new Mesh(m.geo, corps); mesh.castShadow = true; groupe.add(mesh);
       m.faces.forEach((f, k) => {
         const e = new Mesh(this.planEtiquette(m.etiquette), this.materiauEtiquette(m, k, pj.encre));
@@ -114,9 +115,12 @@ export class SceneDes {
         e.quaternion.setFromRotationMatrix(new Matrix4().makeBasis(new Vector3().crossVectors(f.up, f.normal).normalize(), f.up, f.normal));
         groupe.add(e);
       });
+      if (p.ecarte) { // dé écarté (avantage / désavantage) : un voile sombre le ternit, gravures comprises
+        const voile = new Mesh(m.geo, new MeshBasicMaterial({ color: 0x14161a, transparent: true, opacity: 0.55, depthWrite: false })); voile.scale.setScalar(1.015); groupe.add(voile); mats.push(voile.material);
+      }
       groupe.scale.setScalar(m.echelle); groupe.position.set(pose.dx / U, m.reposY, pose.dy / U);
       this.scene.add(groupe);
-      const vue: DeVue = { groupe, modele: m, finale: this.orientation(m, p, (-pose.rot * Math.PI) / 180), materiaux: [corps] };
+      const vue: DeVue = { groupe, modele: m, finale: this.orientation(m, p, (-pose.rot * Math.PI) / 180), materiaux: mats };
       groupe.quaternion.copy(vue.finale); // posé : la face du résultat est dessus
       this.vivantes.add(vue);
       return vue;
@@ -126,8 +130,8 @@ export class SceneDes {
 
   // ---------- Dessin ----------
   // Règle caméra, lumière et sol sur un cadre ; règle la taille du canevas du jet ; rend et copie.
-  private cadrer(c: Cadre, pj: ParamsJet, canevas: HTMLCanvasElement): { U: number; w: number; h: number } {
-    const U = pj.taille / DEMI_UNITE, ppu = pixelsParUnite(pj.zoom, Math.min(window.devicePixelRatio || 1, 2), c);
+  private cadrer(c: Cadre, pj: ParamsJet, canevas: HTMLCanvasElement, ppuForce?: number): { U: number; w: number; h: number } {
+    const U = pj.taille / DEMI_UNITE, ppu = ppuForce ?? pixelsParUnite(pj.zoom, Math.min(window.devicePixelRatio || 1, 2), c);
     const w = Math.max(2, Math.round(c.w * ppu)), h = Math.max(2, Math.round(c.h * ppu));
     if (canevas.width !== w || canevas.height !== h) { canevas.width = w; canevas.height = h; }
     canevas.style.cssText = `position:absolute;left:${c.x}px;top:${c.y}px;width:${c.w}px;height:${c.h}px;pointer-events:none`;
@@ -157,6 +161,16 @@ export class SceneDes {
     const { w, h } = this.cadrer(this.cadre(pj), pj, canevas);
     this.copier(canevas, w, h, vues);
     this.defaire(vues);
+  }
+
+  // Mini-rendu d'un jet pour une icône : le canevas prend la taille voulue (largeur en pixels CSS), sans position absolue.
+  icone(canevas: HTMLCanvasElement, pj: ParamsJet, largeurCss: number): void {
+    const vues = this.construire(pj), cadre = this.cadre(pj), dens = Math.min(window.devicePixelRatio || 1, 2);
+    const ppu = (largeurCss * dens) / cadre.w;
+    const { w, h } = this.cadrer(cadre, pj, canevas, ppu);
+    this.copier(canevas, w, h, vues);
+    this.defaire(vues);
+    canevas.style.cssText = `width:${largeurCss}px;height:${(largeurCss * cadre.h) / cadre.w}px;pointer-events:none`;
   }
 
   // Fait rouler le jet jusqu'à sa place ; rend la durée (ms) et appelle `fin` quand les dés sont posés (le jet est alors redessiné immobile).

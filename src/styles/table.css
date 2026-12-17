@@ -262,7 +262,7 @@ body.glisse-carte { cursor: grabbing; user-select: none; -webkit-user-select: no
 
 /* Barre de dés du bas (repliable). Les boutons réutilisent les couleurs des dés (.jet-des) pour leur dessin. */
 .barre-des { position: absolute; left: 50%; bottom: calc(8px + var(--safe-bottom)); transform: translateX(-50%); z-index: 6; display: flex; align-items: center; gap: 4px; padding: 4px 6px; max-width: calc(100% - 16px); border-radius: var(--radius); border: 1px solid var(--line); background: var(--bg-raised); box-shadow: 0 4px 18px var(--shade); }
-.barre-des-liste { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; }
+.barre-des-liste { min-width: 0; display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; }
 .barre-des button { touch-action: none; user-select: none; }
 .barre-des-plier, .barre-des-reglages { width: 44px; height: 44px; display: grid; place-items: center; flex: none; border-radius: var(--radius); border: 1px solid var(--line); background: transparent; color: var(--text); font-size: 1.3rem; cursor: pointer; }
 .barre-des-plier:hover, .barre-des-reglages:hover, .barre-des-plier:focus-visible, .barre-des-reglages:focus-visible { background: var(--bg-hover); }
@@ -270,9 +270,34 @@ body.glisse-carte { cursor: grabbing; user-select: none; -webkit-user-select: no
 .barre-des-plier .plier-fleche { display: none; width: 18px; height: 18px; }
 .barre-des:not(.repliee) .plier-de { display: none; }
 .barre-des:not(.repliee) .plier-fleche { display: block; }
-.barre-des.repliee .barre-des-liste, .barre-des.repliee .barre-des-reglages { display: none; }
+.barre-des.repliee .barre-des-liste, .barre-des.repliee .barre-des-reglages, .barre-des.repliee .boite-modif { display: none; }
 .barre-des.repliee { padding: 2px; opacity: 0.85; }
 .barre-des .de-bouton { position: relative; width: 48px; height: 48px; flex: none; padding: 0; border: 0; background: transparent; cursor: grab; border-radius: var(--radius); display: grid; place-items: center; }
 .barre-des .de-bouton:hover, .barre-des .de-bouton:focus-visible { background: var(--bg-hover); }
 .barre-des .de-bouton .de-fig { width: 44px; height: 44px; pointer-events: none; }
 .de-fantome { position: fixed; z-index: 30; width: 56px; height: 56px; margin: -28px 0 0 -28px; pointer-events: none; opacity: 0.9; filter: drop-shadow(0 6px 8px rgb(0 0 0 / 0.5)); }
+
+/* Boîte « Modifier » : valeur au centre, ADV / DIS et pas de +/− autour. Les dés écartés (avantage, désavantage) sont assombris. */
+.boite-modif { display: flex; align-items: stretch; gap: 4px; flex: none; padding-left: 6px; margin-left: 2px; border-left: 1px solid var(--line); }
+.modif-valeur { width: 52px; min-height: 44px; display: grid; place-items: center; align-content: center; gap: 0; padding: 2px; border-radius: var(--radius); border: 1px solid var(--line); background: var(--bg); color: var(--text); cursor: pointer; }
+.modif-nombre { font-family: var(--font-title); font-size: 1.4rem; line-height: 1.1; color: var(--accent-strong); }
+.modif-libelle { font-size: 0.62rem; color: var(--text-dim); }
+.modif-grille { display: grid; grid-template-columns: repeat(3, 40px); grid-auto-rows: 22px; gap: 2px; align-content: center; }
+.modif-grille button { min-height: 0; height: 100%; padding: 0; line-height: 1; border-radius: 6px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font-size: 0.78rem; font-weight: 700; cursor: pointer; }
+.modif-grille button:hover, .modif-valeur:hover { background: var(--bg-hover); }
+.modif-grille button[aria-pressed='true'] { background: var(--accent); color: var(--bg); border-color: var(--accent); }
+@media (pointer: coarse) { .modif-grille { grid-template-columns: repeat(3, 44px); grid-auto-rows: 28px; } }
+.de-pos.ecarte .de-fig { opacity: 0.35; filter: grayscale(0.7); }
+
+/* Le volet ouvert recouvre la gauche de la table (ordinateur) : la barre se centre sur la partie libre. */
+@media (min-width: 700px) {
+  .app:not(.volet-ferme) .barre-des { left: calc(50% + var(--volet-largeur) / 2); max-width: calc(100% - var(--volet-largeur) - 16px); }
+}
+.barre-des .de-bouton canvas, .de-fantome canvas { display: block; max-width: 100%; }
+/* Plusieurs dés choisis : ils suivent la souris jusqu'au clic qui les lance. */
+.de-fantome-multi { position: fixed; z-index: 30; pointer-events: none; width: 56px; height: 56px; margin: -28px 0 0 -28px; display: grid; place-items: center; filter: drop-shadow(0 8px 10px rgb(0 0 0 / 0.5)); }
+.de-fantome-multi > * { grid-area: 1 / 1; }
+.de-fantome-multi .de-copie:nth-child(2) { transform: translate(7px, -6px); opacity: 0.8; }
+.de-fantome-multi .de-copie:nth-child(3) { transform: translate(-7px, 6px); opacity: 0.65; }
+.de-fantome-multi .de-nombre { align-self: end; justify-self: end; transform: translate(10px, 2px); padding: 1px 7px; border-radius: 999px; background: var(--accent); color: var(--bg); font-weight: 700; font-size: 0.9rem; }
+.table.pose-des, .table.pose-des * { cursor: crosshair; }
