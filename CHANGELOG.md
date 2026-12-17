@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.100.1 — 2026-12-17
+- Double-clic en paysage : l'élément remplit l'écran sans déborder (le portrait garde le débordement)
+
 ## 0.100.0 — 2026-12-17
 - Voyage : tracé fin et bleu, sans croix, menu radial sur le tracé (couleur, modifier, renommer, effacer, supprimer, fiche)
 

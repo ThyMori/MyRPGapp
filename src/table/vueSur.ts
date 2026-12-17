@@ -21,10 +21,28 @@ export function vueSur(r: Rect, largeur: number, hauteur: number, marge = 0.04):
 // Part minimale de la surface de la table qu'une fiche doit prendre à l'écran pour être utilisable.
 export const SURFACE_UTILE = 0.75;
 
-// La surface à l'écran (rectangle du canevas × zoom²) atteint-elle la part voulue de la surface de la table ?
+// Part de la table qu'un élément doit remplir dans UN sens pour compter comme « cadré en plein écran » sur un écran en paysage.
+export const REMPLIT = 0.97;
+
+// L'élément est-il utilisable à l'écran ? Oui si sa surface (rectangle du canevas × zoom²) atteint la part voulue de celle de la table ;
+// ou, sur un écran en paysage, s'il remplit la table dans un sens (cadré en entier : c'est le plus grand qui tienne sans déborder).
 export function assezGrand(r: { w: number; h: number }, zoom: number, largeur: number, hauteur: number, part = SURFACE_UTILE): boolean {
   if (![r.w, r.h, zoom, largeur, hauteur].every(Number.isFinite) || !(largeur > 0) || !(hauteur > 0)) return false;
+  if (largeur > hauteur && (r.w * zoom >= REMPLIT * largeur || r.h * zoom >= REMPLIT * hauteur)) return true; // paysage : cadré en plein écran
   return r.w * zoom * (r.h * zoom) >= part * largeur * hauteur;
+}
+
+// Vue qui montre le rectangle EN ENTIER, le plus grand possible, sans rien déborder, centré dans la partie libre [cache, largeur].
+export function vueAjuster(r: Rect, largeur: number, hauteur: number, cache = 0): Vue {
+  if (!(largeur > 0) || !(hauteur > 0)) return vueDepart();
+  const libre = Math.max(1, Math.min(largeur, largeur - cache));
+  const zoom = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Math.min(libre / Math.max(1, r.w), hauteur / Math.max(1, r.h)) * 0.999)); // 0,999 : marge contre les arrondis
+  return borner({ zoom, tx: cache + libre / 2 - (r.x + r.w / 2) * zoom, ty: hauteur / 2 - (r.y + r.h / 2) * zoom });
+}
+
+// Cadrage d'un double-clic : en paysage l'élément remplit l'écran sans déborder ; sur un écran en portrait (téléphone) il le couvre, quitte à déborder (les fiches restent utilisables).
+export function vueCadrage(r: Rect, largeur: number, hauteur: number, cache = 0): Vue {
+  return largeur > hauteur ? vueAjuster(r, largeur, hauteur, cache) : vueCouvrir(r, largeur, hauteur, cache);
 }
 
 // Vue qui « couvre » la table avec le rectangle (zoom assez fort pour qu'il remplisse la table dans les deux sens : sa surface à l'écran est donc au moins celle de la table), centré dans la partie libre [cache, largeur] (le volet peut en cacher le début).

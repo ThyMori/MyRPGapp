@@ -17,7 +17,7 @@ import { enregistrerFiche, ficheDe } from '../state/pjAnneau'; // bibliothèque 
 import { ouvrirFiche } from '../ui/ficheAnneau'; // fiche en grand
 import { hauteurFiche } from '../table/fiches'; // hauteur d'une fiche
 import { hauteur as hauteurCarte } from '../table/objets'; // hauteur d'une carte
-import { vueCouvrir, type Rect } from '../table/vueSur'; // cadrage d'un rectangle
+import { vueCadrage, type Rect } from '../table/vueSur'; // cadrage d'un rectangle
 import { radialOuvert } from '../ui/menuRadial'; // menu radial ouvert ?
 import { initDes } from './desTable'; // dés posés sur la table
 import { initChat, type ChatTable } from './chatTable'; // chat de la table
@@ -158,7 +158,7 @@ export function initTable(): void {
   const cadrer = (r: Rect): void => { const t = table.getBoundingClientRect(); // la table
     const volet = byId('volet').getBoundingClientRect(); // le volet vient sur la table : on cadre dans la partie libre
     const cache = etat.volet ? Math.max(0, Math.min(t.width * 0.7, volet.right - t.left)) : 0; // largeur cachée à gauche
-    const v = vueCouvrir(r, t.width, t.height, cache); // cadrage : la surface de l'élément à l'écran couvre au moins celle de la table (les fiches deviennent utilisables)
+    const v = vueCadrage(r, t.width, t.height, cache); // paysage : l'élément remplit l'écran sans déborder ; portrait (téléphone) : il couvre la table, quitte à déborder
     cadrage = true; regler({ ...v, tx: v.tx + cache }); cadrage = false; };
   const zExtremes = (): { min: number; max: number } => { const zs = [...etat.objets.map((o) => o.z), ...etat.fiches.map((o) => o.z), ...etat.voyages.map((o) => o.z), ...etat.jetons.map((o) => o.z), ...etat.jets.map((o) => o.z), 0]; return { min: Math.min(...zs), max: Math.max(...zs) }; };
   // Montre la fiche d'un personnage : cadre celle qui est posée sur la table, sinon l'ouvre en grand.

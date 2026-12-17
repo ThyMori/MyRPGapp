@@ -90,6 +90,7 @@ export function creerFeuille(o: OptionsFeuille): FeuilleAnneau {
       if (!o.verrou) return true; // fiche ouverte en grand : plein écran
       const t = document.getElementById('table'); if (!t) return true;
       const r = feuille.getBoundingClientRect(), z = t.getBoundingClientRect();
+      if (z.width > z.height && (r.width >= 0.97 * z.width || r.height >= 0.97 * z.height)) return true; // paysage : cadrée en plein écran
       return r.width * r.height >= z.width * z.height * 0.75; // la surface de la feuille à l'écran atteint au moins 75 % de celle de la table
     };
     const jet = (e: HTMLElement, id: string, texte: string): HTMLElement => {
