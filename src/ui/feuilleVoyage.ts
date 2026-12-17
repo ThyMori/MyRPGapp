@@ -1,12 +1,11 @@
 // Fiche « Voyage » : un journal de voyage redessiné en HTML/CSS/SVG (aucune image du modèle n'est copiée), sur une feuille de 1100 × 851 unités.
 // Même approche que la fiche de personnage : zones à remplir en écriture manuscrite, taille de l'écriture qui s'adapte, enregistrement à chaque changement.
 // Tout texte passe par textContent ou .value.
-import { FATIGUE_MAX, HEX_COLONNES, HEX_TOTAL, MAX_EVENEMENTS, ajouterEvenement, ajouterEvenementIci, evenementsDe, basculerHexagone, centreHexagone, fatigueApresToucher, retirerEvenement, NB_EVENEMENTS, type FicheVoyage } from '../pj/voyage'; // données
+import { FATIGUE_MAX, HEX_COLONNES, HEX_TOTAL, MAX_EVENEMENTS, ajouterEvenement, evenementsDe, basculerHexagone, centreHexagone, fatigueApresToucher, retirerEvenement, NB_EVENEMENTS, type FicheVoyage } from '../pj/voyage'; // données
 import { ROLES } from '../pj/voyageRoles'; // rôles de voyage (base et Arpenteur)
 import { aideDe } from '../pj/anneauChoix'; // rappel d'un choix
 import { cheminPoints, graineDe, hachures, hexagoneMain, traitCrayon } from '../table/croquis'; // traits au crayon
 import { el } from './dom'; // éléments
-import { choisirAction } from './dialogue'; // boîte de choix
 import { showToast } from './toast'; // messages
 
 export const VOYAGE_L = 1100; // largeur de la feuille (unités)
@@ -138,24 +137,13 @@ export function creerFeuilleVoyage(o: OptionsVoyage): FeuilleVoyage {
   }
   const route = document.createElementNS(NS, 'path'); route.setAttribute('class', 'fp-hex-route'); route.setAttribute('fill', 'none'); route.setAttribute('pointer-events', 'none'); svg.append(route); // trait des étapes, au-dessus des cases
   const route2 = document.createElementNS(NS, 'path'); route2.setAttribute('class', 'fp-hex-route fp-hex-route2'); route2.setAttribute('fill', 'none'); route2.setAttribute('pointer-events', 'none'); svg.append(route2);
-  // Toucher un hexagone : étape déjà marquée → créer un événement ici (ou aller à ceux qui y sont) ; case vide → marquer l'étape, SEULEMENT si le voyage n'a pas de tracé de carte
-  // (le tracé d'un voyage dessiné sur une carte se change sur la carte, pas ici).
+  // Toucher un hexagone : si des événements y sont assignés, la colonne défile jusqu'au premier ; sinon, SEULEMENT pour un voyage sans tracé de carte, marque ou retire l'étape
+  // (le tracé d'un voyage dessiné sur une carte se change sur la carte). Les événements se placent en les glissant sur l'hexagone (voir plus bas).
   svg.addEventListener('click', (e) => {
     const g = e.target instanceof Element ? e.target.closest<SVGGElement>('.fp-hex') : null; if (!g) return;
-    const hex = Number(g.dataset.hex); const rang = f.itineraire.indexOf(hex);
-    if (rang < 0) { if (!f.trace) { f.itineraire = basculerHexagone(f.itineraire, hex); changer(); } return; } // case vide
-    void (async () => {
-      const ici = evenementsDe(f.evenements, hex);
-      const actions = ['Créer un événement ici', ...ici.map((k) => `Aller à l’événement ${k + 1}`), ...(f.trace ? [] : ['Retirer cette étape'])];
-      const a = await choisirAction(`Étape ${rang + 1}`, actions); if (a === null) return;
-      if (a === 0) {
-        const avant = f.evenements.length; f.evenements = ajouterEvenementIci(f.evenements, hex);
-        if (f.evenements.length === avant) { showToast('Trop d’événements sur cette fiche.', 'error'); return; }
-        changer(); dessinerEvenements(); for (const x of ajusteursEv) x();
-        zoneEv.scrollTop = (f.evenements.length - 1) * 85; zoneEv.querySelector<HTMLInputElement>(`[aria-label="Événement ${f.evenements.length} : Cible"]`)?.focus();
-      } else if (a <= ici.length) { zoneEv.scrollTop = ici[a - 1] * 85; }
-      else { f.itineraire = basculerHexagone(f.itineraire, hex); changer(); } // retirer l'étape (voyage sans tracé de carte)
-    })();
+    const hex = Number(g.dataset.hex); const ici = evenementsDe(f.evenements, hex);
+    if (ici.length > 0 && f.itineraire.includes(hex)) { zoneEv.scrollTop = ici[0] * 85; return; }
+    if (!f.trace) { f.itineraire = basculerHexagone(f.itineraire, hex); changer(); }
   });
   rafraichir.push(() => {
     cellules.forEach((c, i) => { const rang = f.itineraire.indexOf(i); c.g.classList.toggle('marque', rang >= 0); c.t.textContent = rang >= 0 ? String(rang + 1) : '';
@@ -168,12 +156,41 @@ export function creerFeuilleVoyage(o: OptionsVoyage): FeuilleVoyage {
   // — Événements : six imprimés, on peut en ajouter (+) et retirer ceux qu'on a ajoutés (×) ; la colonne défile —
   const zoneEv = poser(el('div', 'fp-evenements'), 904, 300, 188, 516); zoneEv.addEventListener('wheel', (e) => e.stopPropagation(), { passive: true }); // la molette fait défiler la colonne, pas la table
   const ajusteursEv: (() => void)[] = [];
+  // Glisser un événement sur un hexagone de l'itinéraire pour l'y assigner ; le relâcher dans la colonne des événements le détache. Reglisser réassigne.
+  const glisserEvenement = (poignee: HTMLElement, i: number): void => {
+    poignee.style.touchAction = 'none';
+    poignee.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return; e.preventDefault();
+      const x0 = e.clientX, y0 = e.clientY; let fantome: HTMLElement | null = null; let cible: Element | null = null;
+      const hexSous = (x: number, y: number): SVGGElement | null => { const q = document.elementFromPoint(x, y)?.closest<SVGGElement>('.fp-hex.marque') ?? null; return q && feuille.contains(q) ? q : null; };
+      const bouge = (ev: PointerEvent): void => {
+        if (ev.pointerId !== e.pointerId) return;
+        if (!fantome && Math.hypot(ev.clientX - x0, ev.clientY - y0) > 6) { fantome = el('div', 'fp-evt-fantome', `Événement ${i + 1}`); (feuille.closest('dialog') ?? document.body).append(fantome); }
+        if (!fantome) return;
+        fantome.style.left = `${ev.clientX}px`; fantome.style.top = `${ev.clientY}px`;
+        const h = hexSous(ev.clientX, ev.clientY); if (h !== cible) { cible?.classList.remove('cible'); h?.classList.add('cible'); cible = h; } // l'hexagone visé s'allume
+      };
+      const fin = (ev: PointerEvent): void => {
+        if (ev.pointerId !== e.pointerId) return;
+        window.removeEventListener('pointermove', bouge); window.removeEventListener('pointerup', fin, true); window.removeEventListener('pointercancel', fin, true);
+        const glisse = fantome !== null; fantome?.remove(); cible?.classList.remove('cible'); cible = null;
+        if (!glisse || ev.type === 'pointercancel') return;
+        const h = hexSous(ev.clientX, ev.clientY); const ev0 = f.evenements[i]; if (!ev0) return;
+        if (h) { ev0.hex = Number(h.dataset.hex); changer(); dessinerEvenements(); for (const a of ajusteursEv) a(); }
+        else if (document.elementFromPoint(ev.clientX, ev.clientY)?.closest('.fp-evenements') === zoneEv && ev0.hex !== null) { ev0.hex = null; changer(); dessinerEvenements(); for (const a of ajusteursEv) a(); showToast('Événement détaché de l’itinéraire.', 'ok'); }
+        else showToast('Lâche l’événement sur une étape marquée de l’itinéraire.', 'info');
+      };
+      window.addEventListener('pointermove', bouge); window.addEventListener('pointerup', fin, true); window.addEventListener('pointercancel', fin, true);
+    });
+  };
   const dessinerEvenements = (): void => {
     zoneEv.replaceChildren(); ajusteursEv.length = 0;
     f.evenements.forEach((ev, i) => {
       const y0 = 4 + i * 85;
       const rangEv = ev.hex !== null ? f.itineraire.indexOf(ev.hex) : -1; // étape de l'itinéraire où il a lieu
-      texte(`Événement ${i + 1}${rangEv >= 0 ? ` · étape ${rangEv + 1}` : ''}`, 6, y0, 'fp-titre', undefined, zoneEv);
+      const poignee = poser(el('button', 'fp-titre fp-evt-poignee', `Événement ${i + 1}${rangEv >= 0 ? ` · étape ${rangEv + 1}` : ''}`), 6, y0 - 2, 140, 22, zoneEv); poignee.type = 'button';
+      poignee.title = "Glisse sur un hexagone de l'itinéraire pour y placer l'événement (lâche-le dans cette colonne pour le détacher)"; poignee.setAttribute('aria-label', `Placer l’événement ${i + 1} sur un hexagone`);
+      glisserEvenement(poignee, i);
       if (i >= NB_EVENEMENTS) { const x = el('button', 'fp-pas fp-evenement-retrait'); x.type = 'button'; x.textContent = '×'; x.title = 'Retirer cet événement'; x.setAttribute('aria-label', `Retirer l’événement ${i + 1}`); x.addEventListener('click', () => { f.evenements = retirerEvenement(f.evenements, i); changer(); dessinerEvenements(); for (const a of ajusteursEv) a(); }); poser(x, 150, y0 - 1, 22, 22, zoneEv); }
       ([['Cible', 'cible'], ['Événement', 'evenement'], ['Conséquence', 'consequence']] as const).forEach(([lib, cle], k) => {
         texte(lib, 6, y0 + 25 + k * 18, 'fp-lib fp-lib-petit', undefined, zoneEv);

@@ -114,3 +114,9 @@
 .fp-hex.evenement .fp-hex-evt { display: block; }
 .fp-hex-evt path { fill: var(--papier); stroke: var(--feuille-rouge); stroke-width: 1.4; }
 .fp-hex-evt text { font-size: 11px; fill: var(--feuille-rouge); font-weight: 700; }
+
+/* Fiche Voyage : l'intitulé d'un événement se glisse sur un hexagone de l'itinéraire. */
+.fp-evt-poignee { background: transparent; border: 0; padding: 0; margin: 0; text-align: left; cursor: grab; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fp-evt-poignee:hover, .fp-evt-poignee:focus-visible { background: var(--papier-bord); }
+.fp-evt-fantome { position: fixed; z-index: 400; pointer-events: none; transform: translate(-50%, -120%); padding: 3px 10px; font-family: var(--font-title); font-size: 15px; color: var(--feuille-rouge); background: var(--papier); border: 1.5px solid var(--feuille-rouge); border-radius: 12px; box-shadow: 0 3px 10px rgb(0 0 0 / 0.35); }
+.fp-hex.cible path:first-child { fill: var(--papier-bord); stroke: var(--feuille-rouge); stroke-opacity: 1; stroke-width: 2.4; }

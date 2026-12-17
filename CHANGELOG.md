@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.102.0 — 2026-12-17
+- Voyage : on assigne un événement à un hexagone en glissant son intitulé (réassigner, détacher)
+
 ## 0.101.1 — 2026-12-17
 - Jetons : protégés contre le déplacement quand ils font moins de 32 px à l'écran
 
