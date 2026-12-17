@@ -1,7 +1,7 @@
 import type { ObjetCarte } from './objets'; // carte
 import { grilleDefaut } from './grilleCarte'; // grille
 import { describe, expect, it } from 'vitest'; // outils de test
-import { angleVers, orienterJeton, largeurJeton, largeurJetonDepart, abrege, garderJetons, nettoyerJetons, ordreJeton, pincerJeton, poserJeton, redimensionnerJeton, retirerJeton, teinte, JETON_W_MIN } from './jetons'; // fonctions testées
+import { associerJetons, dissocierJeton, jetonSous, persosDe, angleVers, orienterJeton, largeurJeton, largeurJetonDepart, abrege, garderJetons, nettoyerJetons, ordreJeton, pincerJeton, poserJeton, redimensionnerJeton, retirerJeton, teinte, JETON_W_MIN } from './jetons'; // fonctions testées
 
 describe('jetons de personnages', () => {
   it('abrège un nom', () => {
@@ -50,5 +50,18 @@ describe('jetons de personnages', () => {
     expect(orienterJeton(o, -90).angle).toBe(270); // ramené dans 0..360
     expect(orienterJeton(orienterJeton(o, 30), null).angle).toBeNull(); // effacée
     expect(nettoyerJetons([{ type: 'jeton', id: 'x', persoId: 'p', angle: 450 }])[0].angle).toBe(90); // lu du stockage
+  });
+  it('associe deux jetons superposés en camembert, puis dissocie', () => {
+    let j = poserJeton([], 'a', 'p1', { x: 100, y: 100 }, 40, 0); j = poserJeton(j, 'b', 'p2', { x: 110, y: 105 }, 40, 1); // deux jetons l'un sur l'autre
+    expect(jetonSous(j, j[1])?.id).toBe('a'); // proposé
+    expect(jetonSous(j, { ...j[1], x: 900 })).toBeNull(); // loin : rien
+    j = associerJetons(j, 'a', 'b');
+    expect(j).toHaveLength(1); expect(persosDe(j[0])).toEqual(['p1', 'p2']); // un seul jeton, deux personnages
+    expect(jetonSous(j, { ...j[0], id: 'z', persoId: 'p2', liens: [] })).toBeNull(); // déjà associés : rien de nouveau
+    const d = dissocierJeton(j, 'a', 'p1', 'n'); // retire p1
+    expect(d).toHaveLength(2); expect(persosDe(d[0])).toEqual(['p2']); expect(d[1].persoId).toBe('p1'); // chacun son jeton
+    expect(garderJetons(j, new Set(['p2']))[0].persoId).toBe('p2'); // personnage supprimé : le jeton se simplifie
+    expect(garderJetons(j, new Set())).toEqual([]); // plus personne : disparaît
+    expect(nettoyerJetons([{ type: 'jeton', id: 'x', persoId: 'p', liens: ['p', 'q', 'q', 3] }])[0].liens).toEqual(['q']); // lu du stockage
   });
 });

@@ -10,7 +10,8 @@ export const JETON_W_MAX = 4000; // diamètre maximal
 export interface ObjetJeton {
   id: string; // identifiant de l'objet
   type: 'jeton'; // genre d'objet
-  persoId: string; // le personnage représenté
+  persoId: string; // le personnage représenté (le premier, si plusieurs sont associés)
+  liens: string[]; // les autres personnages associés à ce jeton (« camembert »), vide pour un jeton simple
   x: number; // position horizontale (canevas)
   y: number; // position verticale (canevas)
   w: number; // diamètre
@@ -62,7 +63,43 @@ export function poserJeton(
 ): ObjetJeton[] {
   if (jetons.length >= OBJETS_MAX) return [...jetons]; // plafond
   const d = borne(w, JETON_W_MIN, JETON_W_MAX); // diamètre
-  return [...jetons, { id, type: 'jeton', persoId, x: borne(centre.x - d / 2, -COORD_MAX, COORD_MAX), y: borne(centre.y - d / 2, -COORD_MAX, COORD_MAX), w: d, angle: null, z: zMax + 1 }]; // ajouté
+  return [...jetons, { id, type: 'jeton', persoId, x: borne(centre.x - d / 2, -COORD_MAX, COORD_MAX), y: borne(centre.y - d / 2, -COORD_MAX, COORD_MAX), w: d, angle: null, liens: [], z: zMax + 1 }]; // ajouté
+}
+
+// Tous les personnages d'un jeton (un seul, ou plusieurs s'il est associé).
+export function persosDe(o: Pick<ObjetJeton, 'persoId' | 'liens'>): string[] {
+  return [o.persoId, ...o.liens]; // le premier puis les liés
+}
+
+// Le jeton « sous » le jeton `o` quand on le lâche : un autre jeton dont le centre est assez proche (le plus en avant), à condition qu'il apporte au moins un personnage de plus.
+export function jetonSous(jetons: readonly ObjetJeton[], o: ObjetJeton): ObjetJeton | null {
+  let choix: ObjetJeton | null = null;
+  const cx = o.x + o.w / 2; const cy = o.y + o.w / 2; // centre du jeton lâché
+  for (const j of jetons) {
+    if (j.id === o.id) continue; // lui-même
+    const d = Math.hypot(j.x + j.w / 2 - cx, j.y + j.w / 2 - cy); // distance des centres
+    if (d > Math.max(j.w, o.w) / 2) continue; // pas l'un sur l'autre
+    if (persosDe(o).every((p) => persosDe(j).includes(p))) continue; // rien de nouveau à associer
+    if (!choix || j.z >= choix.z) choix = j; // le plus devant
+  }
+  return choix;
+}
+
+// Associe le jeton `source` au jeton `cible` : la cible reprend les personnages de la source, la source disparaît.
+export function associerJetons(jetons: readonly ObjetJeton[], cibleId: string, sourceId: string): ObjetJeton[] {
+  const src = jetons.find((j) => j.id === sourceId); const cib = jetons.find((j) => j.id === cibleId);
+  if (!src || !cib || src.id === cib.id) return [...jetons]; // rien à faire
+  const tous = [...new Set([...persosDe(cib), ...persosDe(src)])].slice(0, 12); // sans doublon
+  return jetons.filter((j) => j.id !== sourceId).map((j) => (j.id === cibleId ? { ...j, persoId: tous[0], liens: tous.slice(1) } : j)); // un seul jeton en camembert
+}
+
+// Retire un personnage d'un jeton associé : il reçoit son propre jeton juste à côté (nouvelId). S'il ne reste qu'un personnage, le jeton redevient simple.
+export function dissocierJeton(jetons: readonly ObjetJeton[], id: string, persoId: string, nouvelId: string): ObjetJeton[] {
+  const o = jetons.find((j) => j.id === id);
+  if (!o || !persosDe(o).includes(persoId) || o.liens.length === 0) return [...jetons]; // pas associé
+  const reste = persosDe(o).filter((p) => p !== persoId); // ceux qui restent
+  const seul: ObjetJeton = { ...o, id: nouvelId, persoId, liens: [], angle: null, x: borne(o.x + o.w * 1.15, -COORD_MAX, COORD_MAX), z: o.z + 1 }; // le jeton du personnage retiré
+  return [...jetons.map((j) => (j.id === id ? { ...j, persoId: reste[0], liens: reste.slice(1) } : j)), seul]; // le jeton garde les autres
 }
 
 // Angle (degrés, 0 = haut, sens horaire, 0 à 360) de la direction (dx, dy) à l'écran.
@@ -104,7 +141,13 @@ export function retirerJeton(jetons: readonly ObjetJeton[], id: string): ObjetJe
 
 // Ne garde que les jetons dont le personnage existe encore.
 export function garderJetons(jetons: readonly ObjetJeton[], persoIds: ReadonlySet<string>): ObjetJeton[] {
-  return jetons.filter((o) => persoIds.has(o.persoId)); // sans les disparus
+  const res: ObjetJeton[] = []; // résultat
+  for (const o of jetons) {
+    const reste = persosDe(o).filter((p) => persoIds.has(p)); // personnages qui existent encore
+    if (reste.length === 0) continue; // plus personne : le jeton disparaît
+    res.push(reste.length === persosDe(o).length ? o : { ...o, persoId: reste[0], liens: reste.slice(1) }); // jeton allégé
+  }
+  return res;
 }
 
 // Nettoie la liste lue du stockage : jamais d'erreur.
@@ -120,6 +163,7 @@ export function nettoyerJetons(brut: unknown): ObjetJeton[] {
     vus.add(o.id); // pris
     res.push({
       id: o.id, type: 'jeton', persoId: o.persoId,
+      liens: (Array.isArray(o.liens) ? o.liens : []).filter((x): x is string => typeof x === 'string' && x !== '' && x !== o.persoId).filter((x, i, a) => a.indexOf(x) === i).slice(0, 11),
       x: borne(fini(o.x, 0), -COORD_MAX, COORD_MAX), y: borne(fini(o.y, 0), -COORD_MAX, COORD_MAX),
       w: borne(fini(o.w, 64), JETON_W_MIN, JETON_W_MAX), angle: typeof o.angle === 'number' && Number.isFinite(o.angle) ? ((o.angle % 360) + 360) % 360 : null, z: borne(fini(o.z, 0), -1_000_000, 1_000_000),
     }); // jeton propre

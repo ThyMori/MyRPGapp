@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.98.0 — 2026-12-17
+- Jetons associés en camembert (lâcher un jeton sur un autre), dissocier depuis le menu radial
+
 ## 0.97.1 — 2026-12-17
 - README : le voyage dessiné sur une carte est en 0.97.0
 
