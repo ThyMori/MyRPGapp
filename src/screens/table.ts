@@ -9,6 +9,7 @@ import { initObjets, type ObjetsTable } from './objetsTable'; // cartes posées
 import { initFiches, type FichesTable } from './fichesTable'; // fiches posées
 import { initVoyages, type VoyagesTable } from './voyagesTable'; // fiches Voyage posées
 import { saisirTexte } from '../ui/dialogue'; // demande du nom
+import { voyageDe, enregistrerVoyage } from '../state/voyages'; // voyages
 import { initTraces, type TracesCartes } from './traceCartes'; // tracés de voyage restés sur les cartes
 import { initTrajet } from './trajetTable'; // dessin d'un voyage sur une carte
 import { initJetons, type JetonsTable } from './jetonsTable'; // jetons de personnages
@@ -59,6 +60,7 @@ export function initTable(): void {
   const afficher = (): void => {
     const { tx, ty, zoom } = etat.vue; // vue courante
     monde.style.transform = `translate(${tx}px, ${ty}px) scale(${zoom})`; // les objets suivent la vue
+    monde.style.setProperty('--zi', String(1 / zoom)); // les traits des tracés gardent la même épaisseur à l'écran
     objets?.redessiner(); // les poignées suivent aussi
     fiches?.redessiner(); // et celles des fiches
     voyages?.redessiner(); // et des voyages
@@ -176,7 +178,8 @@ export function initTable(): void {
   voyages = initVoyages({ table, monde, etat, sauver, cadrer, zExtremes, centreVisible }); // fiches Voyage posées sur la table
   // Outil « Nouveau voyage » (à côté de « Tout voir ») : demande le nom, crée la fiche et la pose sur la table.
   // Toucher l'outil = nouvelle fiche ; le glisser sur une carte à grille = dessiner le voyage sur la carte (la fiche s'ouvre ensuite avec l'itinéraire tracé).
-  const trajet = initTrajet({ table, etat, terminer: (nom, trace, itineraire, carte) => voyages?.creer(nom, trace, itineraire, carte) });
+  const trajet = initTrajet({ table, etat, terminer: (nom, trace, itineraire, carte) => voyages?.creer(nom, trace, itineraire, carte),
+    majTrace: (id, trace, itineraire) => { const v = voyageDe(id); if (v) enregistrerVoyage({ ...v, trace, itineraire, modifie: Date.now() }, 'table:trace'); } });
   trajet.brancherOutil(byId('btn-nouveau-voyage'), () => {
     void (async () => {
       const nom = await saisirTexte('Nom du voyage (ex. : Vers Bree, De Bree à Fondcombe, À la recherche de…)', '', 'Créer'); // le nom est demandé à la création
@@ -184,7 +187,7 @@ export function initTable(): void {
       voyages?.creer(nom); // crée, pose, cadre
     })();
   });
-  traces = initTraces({ monde, etat, voir: (id) => voyages?.voir(id) }); // les tracés restent sur les cartes
+  traces = initTraces({ table, monde, etat, voir: (id) => voyages?.voir(id), editer: (id, objet) => trajet.editer(id, objet) }); // les tracés restent sur les cartes
   trajetRef = trajet; // la vue qui bouge redessine le tracé
   jetons = initJetons({ table, monde, bande: byId('jetons-bande'), etat, sauver, zExtremes, voirFiche }); // jetons et médaillons
   // Dés : l'outil sous les jetons ; les jets restent posés sur la table.

@@ -6,6 +6,7 @@ import { echelleDefinie, distanceTexte, pointDeCarte, pointVersCanevas } from '.
 import { ajouterEtape, celluleDuPoint, centreCellule, dispositionDe, itineraireDeFiche, pasDuTrajet, reseau, trajetDesEtapes, type Cellule } from '../table/trajet'; // trajet
 import type { ObjetCarte } from '../table/objets'; // carte posée
 import type { TraceVoyage } from '../pj/voyage'; // tracé gardé dans le voyage
+import { voyageDe } from '../state/voyages'; // voyage à modifier
 import { saisirTexte } from '../ui/dialogue'; // nom du voyage
 import { showToast } from '../ui/toast'; // messages
 import { radialOuvert } from '../ui/menuRadial'; // menu radial ouvert ?
@@ -15,10 +16,12 @@ const NS = 'http://www.w3.org/2000/svg'; // espace de noms SVG
 export interface FournituresTrajet {
   table: HTMLElement; // zone de la table
   etat: EtatTable; // état (cartes, vue)
+  majTrace: (voyageId: string, trace: TraceVoyage, itineraire: number[]) => void; // remplace le tracé d'un voyage existant
   terminer: (nom: string, trace: TraceVoyage, itineraire: number[], carte: { x: number; y: number; w: number; h: number }) => void; // crée le voyage avec son tracé
 }
 export interface TrajetTable {
   brancherOutil: (bouton: HTMLElement, clic: () => void) => void; // toucher = clic ; glisser sur la table = dessin
+  editer: (voyageId: string, carteObjetId: string) => void; // reprend le tracé d'un voyage pour le modifier
   actif: () => boolean; // un dessin est en cours ?
   redessiner: () => void; // la vue a changé
 }
@@ -27,6 +30,7 @@ export function initTrajet(f: FournituresTrajet): TrajetTable {
   const { table, etat } = f;
   let carteId: string | null = null; // objet carte dessiné (null = pas de dessin)
   let etapes: Cellule[] = []; // hexagones cliqués
+  let voyageEdite: string | null = null; // voyage dont on modifie le tracé (null = nouveau voyage)
 
   // — Calque d'affichage (pixels d'écran) et barre —
   const calque = document.createElement('div'); calque.className = 'mesure-etiquettes'; calque.style.zIndex = '6'; calque.hidden = true;
@@ -46,7 +50,7 @@ export function initTrajet(f: FournituresTrajet): TrajetTable {
   const carte = (): ObjetCarte | undefined => etat.objets.find((o) => o.id === carteId);
   const ratioDe = (o: ObjetCarte): number => o.iw / o.ih; // largeur / hauteur de l'image
 
-  function abandonner(): void { carteId = null; etapes = []; dessiner(); }
+  function abandonner(): void { carteId = null; etapes = []; voyageEdite = null; dessiner(); }
 
   // Redessine le tracé d'après la vue.
   function dessiner(): void {
@@ -70,13 +74,14 @@ export function initTrajet(f: FournituresTrajet): TrajetTable {
   // Termine : demande le nom, puis crée le voyage.
   async function arrivee(): Promise<void> {
     const o = carte(); const g = o?.grille; if (!o || !g || etapes.length < 2) { showToast('Pose au moins deux points : le départ et l\'arrivée.', 'error'); return; }
-    const nom = await saisirTexte('Nom du voyage (ex. : Vers Bree, De Bree à Fondcombe, À la recherche de…)', '', 'Créer');
-    if (nom === null || nom.trim() === '') return; // annulé : le dessin continue
+    const modif = voyageEdite; // modification d'un voyage existant : pas de nom à redemander
+    const nom = modif ? '' : await saisirTexte('Nom du voyage (ex. : Vers Bree, De Bree à Fondcombe, À la recherche de…)', '', 'Créer');
+    if (nom === null || (!modif && nom.trim() === '')) return; // annulé : le dessin continue
     const n = reseau(ratioDe(o), g); const trajet = trajetDesEtapes(etapes, dispositionDe(n));
-    const trace: TraceVoyage = { carteId: o.carteId, nom: o.nom, etapes: etapes.map((k) => centreCellule(n, k)), chemin: trajet.map((k) => centreCellule(n, k)), hexagones: trajet.length, distance: echelleDefinie(g) ? distanceTexte(pasDuTrajet(trajet) * g.echelle, g.unite) : '' };
+    const trace: TraceVoyage = { carteId: o.carteId, nom: o.nom, etapes: etapes.map((k) => centreCellule(n, k)), chemin: trajet.map((k) => centreCellule(n, k)), hexagones: trajet.length, couleur: voyageEdite ? (voyageDe(voyageEdite)?.trace?.couleur ?? '') : '', distance: echelleDefinie(g) ? distanceTexte(pasDuTrajet(trajet) * g.echelle, g.unite) : '' };
     const itineraire = itineraireDeFiche(trajet.map((k) => centreCellule(n, k)), n.t);
     const h = (o.w * (o.rogne.h * o.ih)) / (o.rogne.w * o.iw); // hauteur affichée de la carte
-    abandonner(); f.terminer(nom, trace, itineraire, { x: o.x, y: o.y, w: o.w, h });
+    abandonner(); if (modif) f.majTrace(modif, trace, itineraire); else f.terminer(nom, trace, itineraire, { x: o.x, y: o.y, w: o.w, h });
   }
 
   // Un toucher simple sur la carte dessinée pose une étape ; un glisser déplace la table comme d'habitude.
@@ -106,6 +111,15 @@ export function initTrajet(f: FournituresTrajet): TrajetTable {
     carteId = dessus.id; etapes = []; dessiner(); showToast('Touche un hexagone par étape, puis « Arrivée ».', 'info');
   };
 
+  // Reprend le tracé d'un voyage sur sa carte pour le modifier (les étapes existantes sont rechargées ; Arrivée remplace le tracé et l'itinéraire de la fiche).
+  const editer = (voyageId: string, carteObjetId: string): void => {
+    const v = voyageDe(voyageId); const o = etat.objets.find((x) => x.id === carteObjetId); const g = o?.grille;
+    if (!v?.trace || !o || !g?.actif) { showToast("Cette carte n'a plus de grille hexagonale : affiche-la pour modifier le tracé.", 'error'); return; }
+    const n = reseau(ratioDe(o), g);
+    carteId = o.id; voyageEdite = voyageId; etapes = v.trace.etapes.reduce<Cellule[]>((l, p) => ajouterEtape(l, celluleDuPoint(n, p)), []); dessiner();
+    showToast('Touche pour ajouter des étapes ; « Annuler le dernier point » en retire ; « Arrivée » valide.', 'info');
+  };
+
   // Outil : toucher = clic ; glisser sur la table = dessin sur la carte lâchée.
   const brancherOutil = (b: HTMLElement, clic: () => void): void => {
     let supprime = false; // le dernier geste était un glisser : le clic qui peut suivre est ignoré
@@ -132,5 +146,5 @@ export function initTrajet(f: FournituresTrajet): TrajetTable {
       window.addEventListener('pointermove', bouge); window.addEventListener('pointerup', fin, true); window.addEventListener('pointercancel', fin, true);
     });
   };
-  return { brancherOutil, actif: () => carteId !== null, redessiner: dessiner };
+  return { brancherOutil, editer, actif: () => carteId !== null, redessiner: dessiner };
 }

@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.100.0 — 2026-12-17
+- Voyage : tracé fin et bleu, sans croix, menu radial sur le tracé (couleur, modifier, renommer, effacer, supprimer, fiche)
+
 ## 0.99.1 — 2026-12-17
 - Voyage : rôle Arpenteur d'après le PDF du mode (aucun rôle en solo)
 

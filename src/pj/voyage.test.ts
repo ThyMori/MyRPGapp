@@ -20,8 +20,8 @@ describe('voyage', () => {
     expect(nettoyerVoyage(JSON.parse(JSON.stringify(v)))).toEqual(v);
   });
   it('le tracé sur une carte est gardé et nettoyé', () => {
-    const v = nettoyerVoyage({ id: 'a', trace: { carteId: 'c', nom: 'Eriador', etapes: [{ x: 0.1, y: 0.2 }, { x: 'x', y: 1 }, 3], chemin: [{ x: 0.1, y: 0.2 }, { x: 0.2, y: 0.2 }], hexagones: 12, distance: '240 km' } });
-    expect(v?.trace).toEqual({ carteId: 'c', nom: 'Eriador', etapes: [{ x: 0.1, y: 0.2 }], chemin: [{ x: 0.1, y: 0.2 }, { x: 0.2, y: 0.2 }], hexagones: 12, distance: '240 km' });
+    const v = nettoyerVoyage({ id: 'a', trace: { carteId: 'c', nom: 'Eriador', etapes: [{ x: 0.1, y: 0.2 }, { x: 'x', y: 1 }, 3], chemin: [{ x: 0.1, y: 0.2 }, { x: 0.2, y: 0.2 }], hexagones: 12, distance: '240 km', couleur: '#aa0000' } });
+    expect(v?.trace).toEqual({ carteId: 'c', nom: 'Eriador', etapes: [{ x: 0.1, y: 0.2 }], chemin: [{ x: 0.1, y: 0.2 }, { x: 0.2, y: 0.2 }], hexagones: 12, distance: '240 km', couleur: '#aa0000' });
     expect(nettoyerVoyage({ id: 'a', trace: { nom: 'sans carte' } })?.trace).toBeNull();
   });
   it('on peut ajouter des événements, et retirer seulement ceux qui ont été ajoutés', () => {
