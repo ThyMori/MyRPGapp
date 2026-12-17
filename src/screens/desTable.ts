@@ -203,21 +203,22 @@ export function initDes(f: FournituresDes): DesTable {
   // ---------- Bac à dés du chat ----------
   // Les dés jetés dans la fenêtre de chat roulent dans le bac, n'entrent pas dans l'état de la table ; le chat écrit le résultat en étiquette. Le jet précédent est retiré au lancer suivant (ou en touchant le bac).
   let racineBac: HTMLElement | null = null;
-  const viderBac = (): void => { racineBac?.remove(); racineBac = null; f.bac?.classList.add('vide'); };
+  let minuteurBac: number | undefined;
+  const viderBac = (): void => { window.clearTimeout(minuteurBac); racineBac?.remove(); racineBac = null; f.bac?.classList.remove('actif'); }; // le bac disparaît : il ne prend de place que pendant un lancer
   f.bac?.addEventListener('click', viderBac);
   const lancerBac = (des: DeTire[], reduit: boolean, reg: typeof etat.des.reglages, modif: number, mode: ModeJet, fin: (jet: ObjetJet) => void = (j) => f.surJetBac?.(j)): void => {
-    const bac = f.bac as HTMLElement; viderBac();
+    const bac = f.bac as HTMLElement; viderBac(); bac.classList.add('actif'); // visible avant la mesure
     const r = bac.getBoundingClientRect(), n = Math.max(1, desPhysiques(des).length);
     const cols = Math.max(1, Math.ceil(Math.sqrt(n * 1.3))), lignes = Math.ceil(n / cols);
     const taille = Math.max(14, Math.min(44, r.width / (cols * 1.3 + 0.4), r.height / (lignes * 1.3 + 0.4))); // les dés tiennent dans le bac
     const jet = creerJet(crypto.randomUUID(), { x: r.width / 2, y: r.height / 2 }, taille, reg.matiere, reg.couleur, des, 1, Date.now(), rng, modif, mode);
     etat.des.modif = 0; etat.des.modifDes = 0; etat.des.mode = 'normal'; majBoite(); // le modificateur et l'avantage ne servent qu'une fois
     if (reduit) showToast('Avantage / désavantage : 10 dés demandés au plus (20 dés jetés).', 'ok');
-    const { racine, anim } = construire(jet, true, bac, 1); racineBac = racine; bac.classList.remove('vide');
+    const { racine, anim } = construire(jet, true, bac, 1); racineBac = racine;
     const ms = rouler(jet, anim);
     jouerLancer(jet.matiere, desPhysiques(jet.des).length, ms / 1000);
     f.sauver();
-    window.setTimeout(() => fin(jet), ms + 80); // l'étiquette arrive dans la conversation quand les dés sont posés
+    window.setTimeout(() => { fin(jet); minuteurBac = window.setTimeout(viderBac, 2500); }, ms + 80); // l'étiquette arrive, puis le bac se retire arrive dans la conversation quand les dés sont posés
   };
 
   // ---------- Lancer ----------

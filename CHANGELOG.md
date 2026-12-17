@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.94.2 — 2026-12-17
+- Chat : le bac à dés n'apparaît que pendant un lancer
+
 ## 0.94.1 — 2026-12-17
 - Fiche posée utilisable seulement si sa surface atteint 75 % de la table ; double-clic = couvrir la table
 
