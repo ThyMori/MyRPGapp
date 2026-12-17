@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.101.0 — 2026-12-17
+- Voyage : événements créés sur un hexagone de l'itinéraire (pastilles sur la fiche et le tracé), itinéraire en lecture seule quand il vient d'une carte
+
 ## 0.100.1 — 2026-12-17
 - Double-clic en paysage : l'élément remplit l'écran sans déborder (le portrait garde le débordement)
 

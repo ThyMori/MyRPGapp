@@ -1,6 +1,6 @@
 // Tests de la fiche Voyage : nettoyage, liste, itinéraire, fatigue.
 import { describe, expect, it } from 'vitest';
-import { HEX_TOTAL, ajouterEvenement, retirerEvenement, ajouterVoyage, basculerHexagone, centreHexagone, dupliquerVoyage, fatigueApresToucher, nettoyerVoyage, nettoyerVoyages, renommerVoyage, supprimerVoyage, voyageVierge } from './voyage';
+import { HEX_TOTAL, ajouterEvenementIci, evenementsDe, ajouterEvenement, retirerEvenement, ajouterVoyage, basculerHexagone, centreHexagone, dupliquerVoyage, fatigueApresToucher, nettoyerVoyage, nettoyerVoyages, renommerVoyage, supprimerVoyage, voyageVierge } from './voyage';
 import { deplacerFichePj, supprimerDossierPj } from './dossiersPj';
 
 describe('voyage', () => {
@@ -29,6 +29,13 @@ describe('voyage', () => {
     expect(retirerEvenement(l, 2)).toHaveLength(7); expect(retirerEvenement(l, 6)).toHaveLength(6);
     const v = nettoyerVoyage({ id: 'a', evenements: Array.from({ length: 9 }, (_, i) => ({ cible: `c${i}` })) }); expect(v?.evenements).toHaveLength(9); expect(v?.evenements[8]?.cible).toBe('c8');
     expect(nettoyerVoyage({ id: 'a', evenements: [] })?.evenements).toHaveLength(6);
+  });
+  it('un événement peut être lié à un hexagone de l\'itinéraire', () => {
+    const l = ajouterEvenementIci(voyageVierge('a', 'x', 1).evenements, 42);
+    expect(l).toHaveLength(7); expect(l[6]?.hex).toBe(42); expect(evenementsDe(l, 42)).toEqual([6]); expect(evenementsDe(l, 1)).toEqual([]);
+    expect(ajouterEvenementIci(l, -1)).toHaveLength(7); expect(ajouterEvenementIci(l, HEX_TOTAL)).toHaveLength(7);
+    const v = nettoyerVoyage({ id: 'a', evenements: [{ hex: 5 }, { hex: 'x' }, { hex: HEX_TOTAL + 1 }, { hex: 1.5 }] });
+    expect(v?.evenements.slice(0, 4).map((e) => e.hex)).toEqual([5, null, null, null]);
   });
   it('la bibliothèque corrige les dossiers inconnus et les cycles', () => {
     const b = nettoyerVoyages({ fiches: [{ id: 'a', dossier: 'zz' }, { id: 'a' }, { id: 'b', dossier: 'd1' }], dossiers: [{ id: 'd1', parent: 'd2' }, { id: 'd2', parent: 'd1' }] });

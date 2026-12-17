@@ -54,6 +54,14 @@ export function initTraces(f: FournituresTraces): TracesCartes {
     const r = Math.max(2.5, o.w * 0.0035); // rayon du rond de départ (pas de croix : les marques d'étape viendront des règles de voyage)
     const d0 = px(tr.etapes[0] ?? source[0]); const anneau = traitCrayon(Array.from({ length: 13 }, (_, k) => ({ x: d0.x + r * 1.3 * Math.cos((k / 12) * 2 * Math.PI), y: d0.y + r * 1.3 * Math.sin((k / 12) * 2 * Math.PI) })), r * 0.1, r, g + 99);
     chemin('trace-crayon', cheminPoints(anneau)); // un rond au départ
+    // Événements de la fiche : une pastille numérotée sur l'hexagone du tracé (la feuille et le trajet montrent les mêmes événements).
+    const n = v.itineraire.length;
+    v.evenements.forEach((ev, k) => {
+      const rang = ev.hex === null ? -1 : v.itineraire.indexOf(ev.hex); if (rang < 0 || source.length < 1) return;
+      const idx = n > 1 ? Math.round((rang * (source.length - 1)) / (n - 1)) : 0; const c = pts[Math.min(idx, pts.length - 1)];
+      const rond = document.createElementNS(NS, 'circle'); rond.setAttribute('class', 'trace-evt'); rond.setAttribute('cx', String(c.x)); rond.setAttribute('cy', String(c.y)); rond.setAttribute('r', String(Math.max(3, o.w * 0.005))); svg.append(rond);
+      const t = document.createElementNS(NS, 'text'); t.setAttribute('class', 'trace-evt-num'); t.setAttribute('x', String(c.x)); t.setAttribute('y', String(c.y)); t.setAttribute('text-anchor', 'middle'); t.setAttribute('dominant-baseline', 'central'); t.textContent = String(k + 1); svg.append(t);
+    });
     const hit = chemin('trace-hit', cheminPoints(pts)); hit.setAttribute('aria-label', `Voyage « ${v.nom} » : toucher pour voir la fiche`);
     // Toucher (sans glisser) le tracé : cadre la fiche. Un glisser ne passe pas ici (la table s'en charge) car on n'arrête que le début du geste sur le trait.
     let depart: { id: number; x: number; y: number } | null = null;
@@ -70,7 +78,7 @@ export function initTraces(f: FournituresTraces): TracesCartes {
     const voulus = new Map<string, { cle: string }>();
     for (const v of bibliothequeVoyages().fiches) {
       const tr = v.trace; if (!tr) continue;
-      for (const o of f.etat.objets) if (o.carteId === tr.carteId) voulus.set(`${v.id}|${o.id}`, { cle: `${tr.chemin.length}/${tr.etapes.length}/${v.nom}|${o.x},${o.y},${o.w},${o.z},${o.rogne.x},${o.rogne.y},${o.rogne.w},${o.rogne.h}|${o.iw}x${o.ih}` });
+      for (const o of f.etat.objets) if (o.carteId === tr.carteId) voulus.set(`${v.id}|${o.id}`, { cle: `${tr.chemin.length}/${tr.etapes.length}/${v.nom}/${tr.couleur}/${v.itineraire.join(',')}/${v.evenements.map((e) => e.hex).join(',')}|${o.x},${o.y},${o.w},${o.z},${o.rogne.x},${o.rogne.y},${o.rogne.w},${o.rogne.h}|${o.iw}x${o.ih}` });
     }
     for (const [k, d] of dessins) if (!voulus.has(k)) { d.el.remove(); dessins.delete(k); } // voyage supprimé ou carte retirée
     for (const [k, w] of voulus) {

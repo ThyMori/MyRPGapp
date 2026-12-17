@@ -179,7 +179,7 @@ export function initTable(): void {
   // Outil « Nouveau voyage » (à côté de « Tout voir ») : demande le nom, crée la fiche et la pose sur la table.
   // Toucher l'outil = nouvelle fiche ; le glisser sur une carte à grille = dessiner le voyage sur la carte (la fiche s'ouvre ensuite avec l'itinéraire tracé).
   const trajet = initTrajet({ table, etat, terminer: (nom, trace, itineraire, carte) => voyages?.creer(nom, trace, itineraire, carte),
-    majTrace: (id, trace, itineraire) => { const v = voyageDe(id); if (v) enregistrerVoyage({ ...v, trace, itineraire, modifie: Date.now() }, 'table:trace'); } });
+    majTrace: (id, trace, itineraire) => { const v = voyageDe(id); if (v) enregistrerVoyage({ ...v, trace, itineraire, evenements: v.evenements.map((e) => (e.hex !== null && !itineraire.includes(e.hex) ? { ...e, hex: null } : e)), modifie: Date.now() }, 'table:trace'); } }); // (un événement dont l'hexagone n'est plus sur l'itinéraire perd son lieu)
   trajet.brancherOutil(byId('btn-nouveau-voyage'), () => {
     void (async () => {
       const nom = await saisirTexte('Nom du voyage (ex. : Vers Bree, De Bree à Fondcombe, À la recherche de…)', '', 'Créer'); // le nom est demandé à la création

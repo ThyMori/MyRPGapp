@@ -15,7 +15,7 @@ export const HEX_TOTAL = HEX_COLONNES * HEX_LIGNES; // nombre d'hexagones
 
 export interface Membre { nom: string; role: string; fatigue: number } // un membre de la compagnie
 export interface Monture { nom: string; vigueur: string } // un poney ou un cheval
-export interface Evenement { cible: string; evenement: string; consequence: string } // un événement en route
+export interface Evenement { cible: string; evenement: string; consequence: string; hex: number | null } // hex : hexagone de l'itinéraire où il a lieu (null = sans lieu) // un événement en route
 
 // Le tracé d'un voyage dessiné sur une carte de la table : la carte, les étapes (centres des hexagones, en largeurs d'image) et ce qu'on en a tiré.
 export interface TraceVoyage { carteId: string; nom: string; etapes: { x: number; y: number }[]; chemin: { x: number; y: number }[]; hexagones: number; distance: string; couleur: string } // chemin = centres de tous les hexagones traversés
@@ -42,7 +42,7 @@ export function voyageVierge(id: string, nom: string, maintenant: number): Fiche
     compagnie: Array.from({ length: LIGNES_COMPAGNIE }, () => ({ nom: '', role: '', fatigue: 0 })),
     montures: Array.from({ length: LIGNES_MONTURES }, () => ({ nom: '', vigueur: '' })),
     journal: '', itineraire: [], trace: null,
-    evenements: Array.from({ length: NB_EVENEMENTS }, () => ({ cible: '', evenement: '', consequence: '' })),
+    evenements: Array.from({ length: NB_EVENEMENTS }, () => ({ cible: '', evenement: '', consequence: '', hex: null })),
     cree: maintenant, modifie: maintenant,
   };
 }
@@ -67,15 +67,21 @@ export function nettoyerVoyage(brut: unknown): FicheVoyage | null {
     const points = (v: unknown, max: number): { x: number; y: number }[] => liste(v).slice(0, max).map(objet).filter((p) => typeof p.x === 'number' && Number.isFinite(p.x) && typeof p.y === 'number' && Number.isFinite(p.y)).map((p) => ({ x: p.x as number, y: p.y as number }));
     f.trace = { carteId: tr.carteId, nom: txt(tr.nom, NOM_MAX), etapes: points(tr.etapes, 200), chemin: points(tr.chemin, 2000), hexagones: ent(tr.hexagones, 0, 100000, 0), distance: txt(tr.distance, 40), couleur: /^#[0-9a-fA-F]{6}$/.test(String(tr.couleur)) ? String(tr.couleur).toLowerCase() : '' };
   }
-  liste(o.evenements).slice(0, MAX_EVENEMENTS).forEach((x, i) => { const e = objet(x); f.evenements[i] = { cible: txt(e.cible, 60), evenement: txt(e.evenement, 120), consequence: txt(e.consequence, 120) }; });
+  liste(o.evenements).slice(0, MAX_EVENEMENTS).forEach((x, i) => { const e = objet(x); f.evenements[i] = { cible: txt(e.cible, 60), evenement: txt(e.evenement, 120), consequence: txt(e.consequence, 120), hex: typeof e.hex === 'number' && Number.isInteger(e.hex) && e.hex >= 0 && e.hex < HEX_TOTAL ? e.hex : null }; });
   f.modifie = ent(o.modifie, 0, 8.64e15, f.cree); // date
   return f;
 }
 
 // Ajoute un événement vide à la fin (plafonné).
 export function ajouterEvenement(l: readonly Evenement[]): Evenement[] {
-  return l.length >= MAX_EVENEMENTS ? [...l] : [...l, { cible: '', evenement: '', consequence: '' }];
+  return l.length >= MAX_EVENEMENTS ? [...l] : [...l, { cible: '', evenement: '', consequence: '', hex: null }];
 }
+// Ajoute un événement vide lié à un hexagone de l'itinéraire.
+export function ajouterEvenementIci(l: readonly Evenement[], hex: number): Evenement[] {
+  return l.length >= MAX_EVENEMENTS || !Number.isInteger(hex) || hex < 0 || hex >= HEX_TOTAL ? [...l] : [...l, { cible: '', evenement: '', consequence: '', hex }];
+}
+// Indices des événements d'un hexagone.
+export const evenementsDe = (l: readonly Evenement[], hex: number): number[] => l.flatMap((e, i) => (e.hex === hex ? [i] : []));
 // Retire un événement AJOUTÉ (les six imprimés sur la feuille restent toujours).
 export function retirerEvenement(l: readonly Evenement[], i: number): Evenement[] {
   return i < NB_EVENEMENTS || i >= l.length ? [...l] : l.filter((_, k) => k !== i);

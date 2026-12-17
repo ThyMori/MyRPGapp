@@ -1,11 +1,13 @@
 // Fiche « Voyage » : un journal de voyage redessiné en HTML/CSS/SVG (aucune image du modèle n'est copiée), sur une feuille de 1100 × 851 unités.
 // Même approche que la fiche de personnage : zones à remplir en écriture manuscrite, taille de l'écriture qui s'adapte, enregistrement à chaque changement.
 // Tout texte passe par textContent ou .value.
-import { FATIGUE_MAX, HEX_COLONNES, HEX_TOTAL, MAX_EVENEMENTS, ajouterEvenement, basculerHexagone, centreHexagone, fatigueApresToucher, retirerEvenement, NB_EVENEMENTS, type FicheVoyage } from '../pj/voyage'; // données
+import { FATIGUE_MAX, HEX_COLONNES, HEX_TOTAL, MAX_EVENEMENTS, ajouterEvenement, ajouterEvenementIci, evenementsDe, basculerHexagone, centreHexagone, fatigueApresToucher, retirerEvenement, NB_EVENEMENTS, type FicheVoyage } from '../pj/voyage'; // données
 import { ROLES } from '../pj/voyageRoles'; // rôles de voyage (base et Arpenteur)
 import { aideDe } from '../pj/anneauChoix'; // rappel d'un choix
 import { cheminPoints, graineDe, hachures, hexagoneMain, traitCrayon } from '../table/croquis'; // traits au crayon
 import { el } from './dom'; // éléments
+import { choisirAction } from './dialogue'; // boîte de choix
+import { showToast } from './toast'; // messages
 
 export const VOYAGE_L = 1100; // largeur de la feuille (unités)
 export const VOYAGE_H = 851; // hauteur de la feuille
@@ -122,23 +124,42 @@ export function creerFeuilleVoyage(o: OptionsVoyage): FeuilleVoyage {
   const svgL = largeur * (HEX_COLONNES + 0.5); const svgH = R * (1.5 * 13 + 0.5); // taille de la carte
   const svg = document.createElementNS(NS, 'svg'); svg.setAttribute('viewBox', `0 0 ${svgL} ${svgH}`); svg.setAttribute('class', 'fp-hex-carte'); svg.setAttribute('role', 'group'); svg.setAttribute('aria-label', "Carte de l'itinéraire : touche un hexagone pour marquer une étape");
   const graine = graineDe(f.id); // le même tremblé à chaque affichage
-  const cellules: { g: SVGGElement; t: SVGTextElement }[] = [];
+  const cellules: { g: SVGGElement; t: SVGTextElement; ev: SVGTextElement }[] = [];
   const centres = Array.from({ length: HEX_TOTAL }, (_, i) => centreHexagone(i, R));
   for (let i = 0; i < HEX_TOTAL; i++) {
     const c = centres[i]; const g = document.createElementNS(NS, 'g'); g.setAttribute('class', 'fp-hex'); g.dataset.hex = String(i);
     const p = document.createElementNS(NS, 'path'); p.setAttribute('d', cheminPoints(hexagoneMain(c.x, c.y, R, graine + i * 31), true)); // contour irrégulier
     const h = document.createElementNS(NS, 'path'); h.setAttribute('class', 'fp-hex-hachure'); h.setAttribute('d', hachures(c.x, c.y, R, graine + i * 17)); // coups de crayon (case marquée)
     const t = document.createElementNS(NS, 'text'); t.setAttribute('x', c.x.toFixed(1)); t.setAttribute('y', (c.y + 6).toFixed(1)); t.setAttribute('text-anchor', 'middle');
-    g.append(p, h, t); svg.append(g); cellules.push({ g, t });
+    const ev = document.createElementNS(NS, 'g'); ev.setAttribute('class', 'fp-hex-evt'); // pastille d'événement (numéro) en haut à droite de la case
+    const rond = document.createElementNS(NS, 'path'); rond.setAttribute('d', cheminPoints(traitCrayon(Array.from({ length: 13 }, (_, q) => ({ x: c.x + R * 0.5 + 8 * Math.cos((q / 12) * 2 * Math.PI), y: c.y - R * 0.55 + 8 * Math.sin((q / 12) * 2 * Math.PI) })), 0.5, 4, graine + i)));
+    const te = document.createElementNS(NS, 'text'); te.setAttribute('x', (c.x + R * 0.5).toFixed(1)); te.setAttribute('y', (c.y - R * 0.55 + 3.5).toFixed(1)); te.setAttribute('text-anchor', 'middle'); ev.append(rond, te);
+    g.append(p, h, t, ev); svg.append(g); cellules.push({ g, t, ev: te });
   }
   const route = document.createElementNS(NS, 'path'); route.setAttribute('class', 'fp-hex-route'); route.setAttribute('fill', 'none'); route.setAttribute('pointer-events', 'none'); svg.append(route); // trait des étapes, au-dessus des cases
   const route2 = document.createElementNS(NS, 'path'); route2.setAttribute('class', 'fp-hex-route fp-hex-route2'); route2.setAttribute('fill', 'none'); route2.setAttribute('pointer-events', 'none'); svg.append(route2);
+  // Toucher un hexagone : étape déjà marquée → créer un événement ici (ou aller à ceux qui y sont) ; case vide → marquer l'étape, SEULEMENT si le voyage n'a pas de tracé de carte
+  // (le tracé d'un voyage dessiné sur une carte se change sur la carte, pas ici).
   svg.addEventListener('click', (e) => {
     const g = e.target instanceof Element ? e.target.closest<SVGGElement>('.fp-hex') : null; if (!g) return;
-    f.itineraire = basculerHexagone(f.itineraire, Number(g.dataset.hex)); changer();
+    const hex = Number(g.dataset.hex); const rang = f.itineraire.indexOf(hex);
+    if (rang < 0) { if (!f.trace) { f.itineraire = basculerHexagone(f.itineraire, hex); changer(); } return; } // case vide
+    void (async () => {
+      const ici = evenementsDe(f.evenements, hex);
+      const actions = ['Créer un événement ici', ...ici.map((k) => `Aller à l’événement ${k + 1}`), ...(f.trace ? [] : ['Retirer cette étape'])];
+      const a = await choisirAction(`Étape ${rang + 1}`, actions); if (a === null) return;
+      if (a === 0) {
+        const avant = f.evenements.length; f.evenements = ajouterEvenementIci(f.evenements, hex);
+        if (f.evenements.length === avant) { showToast('Trop d’événements sur cette fiche.', 'error'); return; }
+        changer(); dessinerEvenements(); for (const x of ajusteursEv) x();
+        zoneEv.scrollTop = (f.evenements.length - 1) * 85; zoneEv.querySelector<HTMLInputElement>(`[aria-label="Événement ${f.evenements.length} : Cible"]`)?.focus();
+      } else if (a <= ici.length) { zoneEv.scrollTop = ici[a - 1] * 85; }
+      else { f.itineraire = basculerHexagone(f.itineraire, hex); changer(); } // retirer l'étape (voyage sans tracé de carte)
+    })();
   });
   rafraichir.push(() => {
-    cellules.forEach((c, i) => { const rang = f.itineraire.indexOf(i); c.g.classList.toggle('marque', rang >= 0); c.t.textContent = rang >= 0 ? String(rang + 1) : ''; });
+    cellules.forEach((c, i) => { const rang = f.itineraire.indexOf(i); c.g.classList.toggle('marque', rang >= 0); c.t.textContent = rang >= 0 ? String(rang + 1) : '';
+      const ici = rang >= 0 ? evenementsDe(f.evenements, i) : []; c.g.classList.toggle('evenement', ici.length > 0); c.ev.textContent = ici.length === 0 ? '' : ici.length === 1 ? String(ici[0] + 1) : `${ici[0] + 1}+`; });
     const pts = f.itineraire.map((i) => centres[i]);
     route.setAttribute('d', cheminPoints(traitCrayon(pts, 1.6, 9, graine + 1))); route2.setAttribute('d', cheminPoints(traitCrayon(pts, 2.2, 11, graine + 2))); // deux passes de crayon
   });
@@ -151,7 +172,8 @@ export function creerFeuilleVoyage(o: OptionsVoyage): FeuilleVoyage {
     zoneEv.replaceChildren(); ajusteursEv.length = 0;
     f.evenements.forEach((ev, i) => {
       const y0 = 4 + i * 85;
-      texte(`Événement ${i + 1}`, 6, y0, 'fp-titre', undefined, zoneEv);
+      const rangEv = ev.hex !== null ? f.itineraire.indexOf(ev.hex) : -1; // étape de l'itinéraire où il a lieu
+      texte(`Événement ${i + 1}${rangEv >= 0 ? ` · étape ${rangEv + 1}` : ''}`, 6, y0, 'fp-titre', undefined, zoneEv);
       if (i >= NB_EVENEMENTS) { const x = el('button', 'fp-pas fp-evenement-retrait'); x.type = 'button'; x.textContent = '×'; x.title = 'Retirer cet événement'; x.setAttribute('aria-label', `Retirer l’événement ${i + 1}`); x.addEventListener('click', () => { f.evenements = retirerEvenement(f.evenements, i); changer(); dessinerEvenements(); for (const a of ajusteursEv) a(); }); poser(x, 150, y0 - 1, 22, 22, zoneEv); }
       ([['Cible', 'cible'], ['Événement', 'evenement'], ['Conséquence', 'consequence']] as const).forEach(([lib, cle], k) => {
         texte(lib, 6, y0 + 25 + k * 18, 'fp-lib fp-lib-petit', undefined, zoneEv);
