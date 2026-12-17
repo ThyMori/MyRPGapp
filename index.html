@@ -133,7 +133,15 @@
         <button class="icon-btn btn-voir-tout" id="btn-voir-tout" type="button" aria-label="Tout voir" title="Tout voir : cadre tous les objets de la table">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></svg>
         </button>
-        <div class="jetons-bande" id="jetons-bande" aria-label="Jetons des personnages" hidden></div>
+        <div class="coin-droit">
+          <div class="jetons-bande" id="jetons-bande" aria-label="Jetons des personnages" hidden></div>
+          <!-- Outil dés : toucher = choisir les dés ; appui long ou clic droit = menu radial des réglages -->
+          <button class="outil-des" id="outil-des" type="button" aria-label="Lancer des dés" title="Lancer des dés (appui long : réglages)">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l8.5 5v9l-8.5 5-8.5-5v-9zM12 2.5v19M3.5 7.5l8.5 5 8.5-5M12 12.5l-8.5 4M12 12.5l8.5 4" /></svg>
+          </button>
+        </div>
+        <!-- Résultat des derniers dés : détail et total, en bas -->
+        <div class="des-resultat" id="des-resultat" aria-live="polite" hidden></div>
         <div class="table" id="table" aria-label="Table de jeu">
           <!-- Les objets de la table viendront ici (repère du canevas : déplacé et zoomé par la vue) -->
           <div class="table-monde" id="table-monde"></div>
