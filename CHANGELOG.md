@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.99.1 — 2026-12-17
+- Voyage : rôle Arpenteur d'après le PDF du mode (aucun rôle en solo)
+
 ## 0.99.0 — 2026-12-17
 - Voyage : tracé au crayon qui reste sur la carte (toucher = fiche), coches en croix, rôles en liste, itinéraire à la main, événements en plus
 

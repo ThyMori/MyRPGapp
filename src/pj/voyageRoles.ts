@@ -9,10 +9,10 @@ export const ROLES_BASE: Choix[] = [
   { nom: 'Guetteur', aide: 'Règles de base. Veille et repère les dangers avant qu’ils n’arrivent. Compétence : Vigilance.' },
 ];
 
-// Mode Arpenteur (héros solitaire) : le héros voyage seul et tient lui-même les rôles.
-// ⚠ À vérifier avec le PDF du mode Arpenteur (non disponible pour cette version) : le texte est volontairement général.
+// Mode Arpenteur (d'après le PDF du mode, résumé reformulé) : en solo, aucun rôle de voyage n'est assigné ; le héros s'occupe de tous les aspects de l'expédition
+// et les Événements de voyage sont liés directement à des compétences. À deux en coopératif, on ne choisit pas de rôle non plus : chacun décrit l'aspect du voyage qui l'occupe.
 export const ROLES_ARPENTEUR: Choix[] = [
-  { nom: 'Tous les rôles (Arpenteur)', aide: 'Mode Arpenteur : seul en voyage, le héros tient tous les rôles (Guide, Éclaireur, Chasseur, Guetteur). Un héros Arpenteur est Inspiré en voyage. À vérifier avec le PDF du mode.' },
+  { nom: 'Aucun rôle (Arpenteur)', aide: 'Mode Arpenteur : pas de rôle de voyage. Le héros gère tous les aspects de l’expédition ; les Événements de voyage dépendent directement de compétences. À deux, en coopératif : pas de rôle non plus, chacun écrit l’aspect du voyage dont il s’occupe (saisie libre). À trois ou quatre : rôles habituels.' },
 ];
 
 export const ROLES: Choix[] = [...ROLES_BASE, ...ROLES_ARPENTEUR]; // tous les choix, dans l'ordre du menu
