@@ -1,11 +1,10 @@
 // Chat de la table : fenêtre repliable en bas à droite, historique (paroles et jets de dés) et menu « qui parle ». Seul fichier qui touche au DOM du chat ; les données sont dans src/table/chat.ts.
 import { pastillesDes, ajouterMessage, choixLocuteurs, heureMessage, locuteurDe, messageJet, messageTexte, type Locuteur, type MessageChat, type PastilleDe, type VerdictChat, type PersoTable } from '../table/chat'; // données du chat
-import { teinte } from '../table/jetons'; // teinte propre à un personnage
 import { resumer } from '../table/des'; // résumé d'un jet
 import type { ObjetJet } from '../table/jets'; // jets
 import type { EtatTable } from '../table/etat'; // état de la table
 import { byId } from '../ui/dom'; // recherche d'élément
-import { bibliotheque, surChangement } from '../state/pjAnneau'; // noms des personnages
+import { bibliotheque, surChangement, teinteDePerso } from '../state/pjAnneau'; // noms des personnages
 
 // Ce que la table fournit.
 export interface FournituresChat {
@@ -57,7 +56,7 @@ export function initChat(f: FournituresChat): ChatTable {
   // Dessine un message à la fin de la liste.
   const dessiner = (m: MessageChat): void => {
     const ligne = document.createElement('div'); ligne.className = `chat-msg chat-${m.qui.type}${m.jet ? ' chat-jet' : ''}`;
-    if (m.qui.type === 'perso' && m.qui.persoId) ligne.style.setProperty('--teinte', String(teinte(m.qui.persoId))); // couleur du personnage
+    if (m.qui.type === 'perso' && m.qui.persoId) ligne.style.setProperty('--teinte', String(teinteDePerso(m.qui.persoId))); // couleur du personnage
     const tete = document.createElement('div'); tete.className = 'chat-tete';
     const nom = document.createElement('span'); nom.className = 'chat-nom'; nom.textContent = m.qui.nom;
     const heure = document.createElement('span'); heure.className = 'chat-heure'; heure.textContent = heureMessage(m.t);

@@ -1,4 +1,5 @@
 // Fiche de personnage de L'Anneau Unique : données sérialisables (sans DOM), nettoyage à la lecture et liste des fiches.
+import { teinteSuivante } from './couleurs'; // couleur des personnages
 import { COMBAT, COMPETENCES, culturePar, type Attr } from './anneauDonnees'; // listes de compétences
 
 export const NOM_MAX = 60; // longueur max d'un nom
@@ -9,6 +10,7 @@ export interface Competence { rang: number; favorite: boolean } // rang 0 à 6
 
 export interface FicheAnneau {
   id: string; nom: string; // identité
+  teinte?: number | null; // couleur propre au personnage (0 à 359), choisie à la création
   dossier?: string | null; // dossier du menu PJ qui la contient (absent ou null = racine)
   culture: string; avantage: string; vocation: string; // en-tête gauche
   age: string; niveauVie: string; tresor: number; garant: string; voieOmbre: string; // en-tête milieu
@@ -49,7 +51,7 @@ export function ficheVierge(id: string, nom: string, maintenant: number): FicheA
   const combat: Record<string, number> = {}; // combat à zéro
   for (const c of COMBAT) combat[c.id] = 0;
   return {
-    id, nom, dossier: null, culture: '', avantage: '', vocation: '', age: '', niveauVie: '', tresor: 0, garant: '', voieOmbre: '', particularites: '', defauts: '',
+    id, nom, dossier: null, teinte: null, culture: '', avantage: '', vocation: '', age: '', niveauVie: '', tresor: 0, garant: '', voieOmbre: '', particularites: '', defauts: '',
     attributs: { corps: 0, coeur: 0, esprit: 0 }, srAjust: { corps: 0, coeur: 0, esprit: 0 }, enduranceMax: 0, espoirMax: 0, parade: 0,
     competences, combat, recompenses: '', vertus: '', vaillance: 1, sagesse: 1, pointsAventure: 0, pointsProgression: 0, pointsCommunaute: 0,
     enduranceActuelle: 0, espoirActuel: 0, ombre: 0, fatigue: 0, sequelles: '', epuise: false, melancolique: false, blesse: false, blessure: '',
@@ -66,6 +68,7 @@ export function nettoyerFiche(brut: unknown): FicheAnneau | null {
   if (id === '') return null; // sans identifiant : refusée
   const f = ficheVierge(id, txt(o.nom, NOM_MAX, 'Sans nom').trim() || 'Sans nom', ent(o.cree, 0, 8.64e15, 0)); // base saine
   f.modifie = ent(o.modifie, 0, 8.64e15, f.cree); // dernière modification
+  f.teinte = typeof o.teinte === 'number' && Number.isFinite(o.teinte) ? ((Math.round(o.teinte) % 360) + 360) % 360 : null; // couleur
   f.dossier = typeof o.dossier === 'string' && o.dossier !== '' ? o.dossier : null; // dossier (vérifié à la lecture de la liste)
   for (const k of ['culture', 'avantage', 'vocation', 'age', 'niveauVie', 'garant', 'voieOmbre'] as const) f[k] = txt(o[k], 80); // textes courts
   for (const k of ['particularites', 'defauts', 'recompenses', 'vertus', 'sequelles', 'blessure', 'equipement'] as const) f[k] = txt(o[k], 2000);
@@ -124,15 +127,18 @@ export function nettoyerPj(brut: unknown): BibliothequePj {
     while (p !== null) { if (parcours.has(p)) { d.parent = null; break; } parcours.add(p); p = dossiers.find((e) => e.id === p)?.parent ?? null; }
   }
   for (const f of fiches) if (f.dossier && !ids.has(f.dossier)) f.dossier = null; // dossier inconnu : racine
+  for (const f of [...fiches].reverse()) if (f.teinte === null || f.teinte === undefined) f.teinte = teinteSuivante(fiches.map((x) => x.teinte)); // anciens personnages : une couleur chacun, bien écartées
   return { fiches, dossiers };
 }
 
 // Ajoute une fiche en tête de liste.
 export const ajouterFiche = (b: BibliothequePj, f: FicheAnneau): BibliothequePj => ({ ...b, fiches: [f, ...b.fiches.filter((x) => x.id !== f.id)].slice(0, MAX_FICHES) });
-// Remplace une fiche (même identifiant) ; son dossier est celui de la liste (une copie périmée ne le défait pas).
-export const remplacerFiche = (b: BibliothequePj, f: FicheAnneau): BibliothequePj => ({ ...b, fiches: b.fiches.map((x) => (x.id === f.id ? { ...f, dossier: x.dossier ?? null } : x)) });
+// Remplace une fiche (même identifiant).
+export const remplacerFiche = (b: BibliothequePj, f: FicheAnneau): BibliothequePj => ({ ...b, fiches: b.fiches.map((x) => (x.id === f.id ? { ...f, dossier: x.dossier ?? null, teinte: x.teinte ?? f.teinte } : x)) }); // le dossier et la couleur sont ceux de la liste (une copie périmée ne les défait pas)
 // Renomme une fiche.
 export const renommerFiche = (b: BibliothequePj, id: string, nom: string, maintenant: number): BibliothequePj => ({ ...b, fiches: b.fiches.map((x) => (x.id === id ? { ...x, nom: nom.trim().slice(0, NOM_MAX) || x.nom, modifie: maintenant } : x)) });
+// Change la couleur d'un personnage (teinte 0 à 359).
+export const colorerFiche = (b: BibliothequePj, id: string, teinte: number): BibliothequePj => ({ ...b, fiches: b.fiches.map((x) => (x.id === id ? { ...x, teinte: ((Math.round(teinte) % 360) + 360) % 360 } : x)) });
 // Supprime une fiche.
 export const supprimerFiche = (b: BibliothequePj, id: string): BibliothequePj => ({ ...b, fiches: b.fiches.filter((x) => x.id !== id) });
 // Duplique une fiche (nouvel identifiant, nom « (copie) », juste après l'original, même dossier).
@@ -140,7 +146,7 @@ export function dupliquerFiche(b: BibliothequePj, id: string, nouvelId: string, 
   const i = b.fiches.findIndex((x) => x.id === id); // position
   const src = b.fiches[i]; // l'original
   if (!src) return b; // introuvable
-  const copie = nettoyerFiche({ ...structuredClone(src), id: nouvelId, nom: `${src.nom} (copie)`.slice(0, NOM_MAX), cree: maintenant, modifie: maintenant }); // copie propre
+  const copie = nettoyerFiche({ ...structuredClone(src), id: nouvelId, nom: `${src.nom} (copie)`.slice(0, NOM_MAX), cree: maintenant, modifie: maintenant, teinte: teinteSuivante(b.fiches.map((x) => x.teinte)) }); // copie propre, avec sa propre couleur
   if (!copie) return b; // ne devrait pas arriver
   const fiches = [...b.fiches]; // nouvelle liste
   fiches.splice(i + 1, 0, copie); // juste après
