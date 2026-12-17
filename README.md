@@ -89,3 +89,6 @@ L'outil dé sous les jetons et la boîte « Quels dés lancer ? » sont remplac�
 
 ### Total de la table (0.88.0)
 L'**infobulle** (survol d'un dé ; au doigt, un premier toucher) donne le détail et le total de CE jet ; un clic (ou un second toucher) l'efface. La **fenêtre du bas** donne le détail de chaque jet encore posé (6 dernières lignes) et le **total de la table** : somme de tous les jets posés. Elle se met à jour quand les dés d'un nouveau jet s'arrêtent et quand un jet est effacé, et disparaît quand la table n'a plus de dés ; la toucher la masque jusqu'au prochain changement. Pur et testé : `src/table/totalTable.ts`.
+
+### Barre de dés sur téléphone (0.89.0)
+Sur écran étroit (moins de 700 px) ou téléphone en paysage, la barre change de disposition : les **dés en colonne sur le bord gauche** (sous le bouton ≡, défilable si l'écran est bas, ⚙ en dessous) et la **boîte « Modifier » en bas** (valeur, ADV/DIS, ±), pour que tout soit à portée de pouce. Le bouton du haut de la colonne **replie** les dés (il ne reste que lui) et la boîte Modifier se replie avec. Grand écran : barre horizontale en bas, inchangée. Essayé en émulation tactile (Pixel 7), pas sur un vrai téléphone.
