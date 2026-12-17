@@ -259,3 +259,6 @@ body.glisse-carte { cursor: grabbing; user-select: none; -webkit-user-select: no
 .jet-des[data-de-couleur='violet'] { --de-corps: hsl(275 40% 34%); --de-encre: hsl(45 85% 82%); }
 .jet-des[data-de-couleur='or'] { --de-corps: hsl(42 72% 48%); --de-encre: hsl(30 60% 14%); }
 .jet-des[data-de-couleur='orange'] { --de-corps: hsl(24 88% 50%); --de-encre: hsl(30 60% 12%); }
+/* Dés 3D : l'image est un canevas posé sous des zones rondes invisibles (c'est elles qu'on touche). */
+.jet-3d { position: absolute; pointer-events: none; }
+.de-zone { border-radius: 50%; }

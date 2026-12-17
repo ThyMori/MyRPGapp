@@ -1,7 +1,7 @@
 {
   "name": "myrpgapp",
   "private": true,
-  "version": "0.84.0",
+  "version": "0.85.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -15,9 +15,11 @@
     "@fontsource/caveat": "^5.3.1",
     "@fontsource/cormorant-garamond": "^5.3.0",
     "@fontsource/source-sans-3": "^5.3.1",
-    "pdfjs-dist": "^6.5.438"
+    "pdfjs-dist": "^6.5.438",
+    "three": "^0.187.0"
   },
   "devDependencies": {
+    "@types/three": "^0.187.0",
     "typescript": "^7.0.2",
     "vite": "^8.3.8",
     "vitest": "^5.1.0"

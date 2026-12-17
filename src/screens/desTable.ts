@@ -9,6 +9,8 @@ import { demanderDes } from '../ui/dialogueDes'; // boîte de choix
 import { armerAppuiLong } from '../ui/appuiLong'; // appui long
 import { ouvrirRadial, type EntreeRadial } from '../ui/menuRadial'; // menu radial
 import { showToast } from '../ui/toast'; // messages
+import type { SceneDes } from '../dice3d/scene'; // scène 3D (type seulement : le code se charge à la demande)
+import { couleursDe, grainePourId } from '../dice3d/couleurs'; // couleurs du dé
 
 // Ce que la table fournit.
 export interface FournituresDes {
@@ -19,6 +21,7 @@ export interface FournituresDes {
   etat: EtatTable; // état
   sauver: () => void; // sauvegarde différée
   zExtremes: () => { min: number; max: number }; // z des objets
+  zoom: () => number; // zoom de la table (netteté de la 3D)
   centreVisible: () => { x: number; y: number; largeur: number }; // centre de la partie visible (canevas) et sa largeur
 }
 
@@ -33,6 +36,16 @@ export function initDes(f: FournituresDes): void {
   let montre: string | null = null; // jet dont le résultat est affiché en bas
   let minuteurResultat: number | undefined;
   const rng = (): number => Math.random();
+
+  // ---------- 3D à la demande ----------
+  // La scène 3D (Three.js, ~500 Ko) ne se charge qu'au premier besoin. undefined = pas encore essayé ; null = indisponible (pas de WebGL…) : on garde les dés 2D.
+  let scene3: SceneDes | null | undefined;
+  let chargement: Promise<SceneDes | null> | null = null;
+  const assurer3D = (): Promise<SceneDes | null> => {
+    if (scene3 !== undefined) return Promise.resolve(scene3);
+    chargement ??= import('../dice3d/scene').then((m) => { scene3 = m.SceneDes.creer(); return scene3; }).catch((e: unknown) => { console.warn('3D indisponible :', e); scene3 = null; return null; });
+    return chargement;
+  };
   const lancerMs = (): number => MS_ROULE[0] + Math.random() * (MS_ROULE[1] - MS_ROULE[0]);
 
   // ---------- Résultat en bas et infobulle ----------
@@ -58,12 +71,35 @@ export function initDes(f: FournituresDes): void {
   };
 
   // ---------- Dessin d'un jet ----------
-  type Anim = { figures: { fig: ReturnType<typeof creerFigureDe>; p: DePhysique; pos: HTMLElement }[] };
-  const construire = (j: ObjetJet): { racine: HTMLElement; anim: Anim } => {
+  type Anim = { figures: { fig: ReturnType<typeof creerFigureDe>; p: DePhysique; pos: HTMLElement }[]; toile?: HTMLCanvasElement; tourne3D?: () => number; poser3D?: () => void };
+  // Paramètres d'un jet pour la scène 3D.
+  const params3D = (j: ObjetJet, racine: HTMLElement): import('../dice3d/scene').ParamsJet => {
+    const c = couleursDe(racine);
+    return { des: desPhysiques(j.des), poses: j.poses, taille: j.taille, matiere: j.matiere, couleur: c.corps, encre: c.encre, zoom: f.zoom(), graine: grainePourId(j.id) };
+  };
+  const construire = (j: ObjetJet, aLancer = false): { racine: HTMLElement; anim: Anim } => {
     const racine = document.createElement('div'); racine.className = 'jet-des'; racine.dataset.objetType = 'jet'; racine.dataset.jetId = j.id;
     racine.dataset.deMatiere = j.matiere; racine.dataset.deCouleur = j.couleur;
     racine.style.cssText = `left:${j.x}px;top:${j.y}px;z-index:${j.z}`;
     const phys = desPhysiques(j.des); const anim: Anim = { figures: [] };
+    monde.append(racine); // dans la page tout de suite : les variables CSS des couleurs se lisent sur l'élément
+    const trois = scene3 ?? null;
+    if (trois) { // dés 3D : une image dessinée par la scène, et des zones rondes invisibles pour toucher les dés
+      const toile = document.createElement('canvas'); toile.className = 'jet-3d'; racine.append(toile); anim.toile = toile;
+      phys.forEach((_, i) => {
+        const pose = j.poses[i] ?? { dx: 0, dy: 0, rot: 0 };
+        const pos = document.createElement('div'); pos.className = 'de-pos de-zone';
+        pos.style.cssText = `left:${pose.dx - j.taille / 2}px;top:${pose.dy - j.taille / 2}px;width:${j.taille}px;height:${j.taille}px`;
+        racine.append(pos);
+      });
+      try {
+        anim.poser3D = (): void => trois.poser(toile, params3D(j, racine));
+        anim.tourne3D = (): number => trois.lancer(toile, params3D(j, racine), () => undefined);
+        if (!aLancer) anim.poser3D(); // un jet qui va rouler n'est pas d'abord dessiné posé
+        return { racine, anim };
+      }
+      catch (e) { console.warn('Dessin 3D impossible, retour aux dés 2D :', e); scene3 = null; racine.replaceChildren(); anim.toile = undefined; } // repli 2D
+    }
     phys.forEach((p, i) => {
       const pose = j.poses[i] ?? { dx: 0, dy: 0, rot: 0 };
       const pos = document.createElement('div'); pos.className = 'de-pos';
@@ -71,7 +107,6 @@ export function initDes(f: FournituresDes): void {
       const fig = creerFigureDe(p); fig.el.style.transform = `rotate(${pose.rot}deg)`;
       pos.append(fig.el); racine.append(pos); anim.figures.push({ fig, p, pos });
     });
-    monde.append(racine);
     return { racine, anim };
   };
 
@@ -82,7 +117,7 @@ export function initDes(f: FournituresDes): void {
     const racine = dessins.get(j.id); if (montre === j.id) { f.resultat.hidden = true; montre = null; }
     const finir = (): void => { enfonce.delete(j.id); racine?.remove(); dessins.delete(j.id); etat.jets = retirerJet(etat.jets, j.id); f.sauver(); };
     if (!racine || matchMedia('(prefers-reduced-motion: reduce)').matches) { finir(); return; }
-    const pos = [...racine.querySelectorAll<HTMLElement>('.de-pos')];
+    const pos = [...racine.querySelectorAll<HTMLElement>('.de-pos, .jet-3d')];
     pos.forEach((p, i) => p.animate([{ transform: 'scale(1)', opacity: 1, filter: 'blur(0) brightness(1)' }, { transform: 'scale(0.45) translateY(8%)', opacity: 0, filter: 'blur(2px) brightness(0.4)' }], { duration: 700, delay: i * 40, easing: 'ease-in', fill: 'forwards' }));
     window.setTimeout(finir, 700 + pos.length * 40 + 30);
   };
@@ -113,6 +148,7 @@ export function initDes(f: FournituresDes): void {
   // Le roulement : chaque dé arrive en tournant, les faces défilent, puis il se pose.
   const rouler = (j: ObjetJet, anim: Anim): number => {
     const reduit = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (anim.tourne3D) { if (reduit) { anim.poser3D?.(); return 0; } return anim.tourne3D(); } // dés 3D : la scène les fait rouler jusqu'à leur place
     let maxi = 0;
     anim.figures.forEach(({ fig, p, pos }, i) => {
       const pose = j.poses[i] ?? { dx: 0, dy: 0, rot: 0 };
@@ -144,8 +180,10 @@ export function initDes(f: FournituresDes): void {
 
   // ---------- Lancer ----------
   const lancer = async (): Promise<void> => {
+    void assurer3D(); // la 3D se charge pendant que tu choisis les dés
     const choix = await demanderDes(etat.des.dernier, etat.des.reglages);
     if (!choix) return;
+    await assurer3D(); // (déjà prête, en général)
     etat.des.dernier = choix;
     const reg = etat.des.reglages;
     const des = tirer(choix, reg, rngSur);
@@ -157,7 +195,7 @@ export function initDes(f: FournituresDes): void {
     const jet = creerJet(crypto.randomUUID(), centre, tailleDe(reg.taille, c.largeur), reg.matiere, reg.couleur, des, f.zExtremes().max + 1, Date.now(), rng);
     etat.jets = poserJet(etat.jets, jet);
     if (etat.jets.length === avant) { showToast('Trop de jets sur la table : clique sur des dés pour en effacer.', 'error'); return; }
-    const { racine, anim } = construire(jet); dessins.set(jet.id, racine); brancher(racine, jet);
+    const { racine, anim } = construire(jet, true); dessins.set(jet.id, racine); brancher(racine, jet);
     const ms = rouler(jet, anim);
     jouerLancer(jet.matiere, desPhysiques(jet.des).length, ms / 1000);
     f.sauver();
@@ -191,6 +229,7 @@ export function initDes(f: FournituresDes): void {
   f.bouton.addEventListener('contextmenu', (e) => { e.preventDefault(); appuiLongFait = true; ouvrirRadial(table, e.clientX, e.clientY, entrees()); }); // clic droit : même menu
 
   // ---------- Au démarrage : les jets restés sur la table ----------
-  for (const j of etat.jets) { const { racine, anim } = construire(j); dessins.set(j.id, racine); brancher(racine, j); for (const x of anim.figures) x.fig.face(x.p); }
+  const reposer = (): void => { for (const j of etat.jets) { if (dessins.has(j.id)) continue; const { racine, anim } = construire(j); dessins.set(j.id, racine); brancher(racine, j); for (const x of anim.figures) x.fig.face(x.p); } };
+  if (etat.jets.length > 0) void assurer3D().then(reposer); // la 3D (ou le repli 2D) se prépare, puis les dés réapparaissent
 
 }
