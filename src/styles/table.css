@@ -222,7 +222,7 @@ body.glisse-carte { cursor: grabbing; user-select: none; -webkit-user-select: no
 .des-ligne .icon-btn { border: 1px solid var(--line); font-size: 1.4rem; }
 .des-compte { text-align: center; font-size: 1.2rem; font-weight: 700; }
 .des-note { color: var(--text-dim); font-size: 0.8rem; margin-top: 4px; }
-.des-resultat { position: absolute; left: 50%; bottom: calc(78px + var(--safe-bottom)); transform: translateX(-50%); z-index: 6; max-width: min(92vw, 460px); padding: 10px 16px; border-radius: var(--radius); border: 1px solid var(--line); background: var(--bg-raised); box-shadow: 0 4px 18px var(--shade); text-align: center; cursor: pointer; }
+.des-resultat { position: absolute; left: 50%; bottom: calc(78px + var(--safe-bottom)); transform: translateX(-50%); z-index: 6; max-width: min(92vw, 520px); max-height: 42vh; overflow-y: auto; padding: 10px 16px; border-radius: var(--radius); border: 1px solid var(--line); background: var(--bg-raised); box-shadow: 0 4px 18px var(--shade); text-align: center; cursor: pointer; }
 .des-resultat[hidden] { display: none; }
 .des-detail { color: var(--text-dim); font-size: 0.95rem; }
 .des-total { font-family: var(--font-title); font-size: 1.7rem; color: var(--accent-strong); line-height: 1.2; }
@@ -301,3 +301,6 @@ body.glisse-carte { cursor: grabbing; user-select: none; -webkit-user-select: no
 .de-fantome-multi .de-copie:nth-child(3) { transform: translate(-7px, 6px); opacity: 0.65; }
 .de-fantome-multi .de-nombre { align-self: end; justify-self: end; transform: translate(10px, 2px); padding: 1px 7px; border-radius: 999px; background: var(--accent); color: var(--bg); font-weight: 700; font-size: 0.9rem; }
 .table.pose-des, .table.pose-des * { cursor: crosshair; }
+
+.des-jet { display: flex; justify-content: space-between; gap: 14px; text-align: left; }
+.des-jet-total { font-weight: 700; color: var(--text); white-space: nowrap; }

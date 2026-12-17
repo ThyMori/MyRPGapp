@@ -1,6 +1,7 @@
 // Dés sur la table : l'outil sous les jetons (toucher = choisir les dés, appui long = menu radial des réglages), les dés qui roulent et restent posés, l'infobulle du jet, l'effacement.
 // Les données (jets) sont dans l'état de la table (src/table/jets.ts) ; ce fichier ne fait que le dessin et les gestes.
 import { BARRE_DES, COULEURS, MATIERES, MULTIPLICATEURS, NOM_DE, TAILLES, choixMultiple, texteModif, desPhysiques, faceAuHasard, resumer, rngSur, tailleDe, typeLance, type Choix, type DePhysique, type Forme, type TypeChoix } from '../table/des'; // dés
+import { resumerTable } from '../table/totalTable'; // total de tous les jets
 import { ajusterModif, basculerMode, tirerAvecMode } from '../table/modif'; // modificateur, avantage
 import { creerJet, poserJet, retirerJet, type ObjetJet } from '../table/jets'; // jets
 import type { EtatTable } from '../table/etat'; // état de la table
@@ -34,8 +35,8 @@ export function initDes(f: FournituresDes): void {
   const dessins = new Map<string, HTMLElement>(); // id du jet → son dessin
   const enfonce = new Set<string>(); // jets en train de s'enfoncer
   let bulle: HTMLElement | null = null; // infobulle
-  let montre: string | null = null; // jet dont le résultat est affiché en bas
-  let minuteurResultat: number | undefined;
+  let montre: string | null = null; // jet dont l'infobulle est montrée au doigt
+  let minuteurBulle: number | undefined;
   const rng = (): number => Math.random();
 
   // ---------- 3D à la demande ----------
@@ -56,14 +57,33 @@ export function initDes(f: FournituresDes): void {
     for (const l of r.lignes) { const p = document.createElement('div'); p.className = 'des-detail'; p.textContent = l; zone.append(p); } // textContent : jamais de HTML
     const t = document.createElement('div'); t.className = 'des-total'; t.textContent = `Total : ${r.total}`; zone.append(t);
   };
-  const montrerResultat = (j: ObjetJet): void => {
-    montre = j.id;
-    remplir(f.resultat, j); f.resultat.hidden = false;
-    window.clearTimeout(minuteurResultat);
-    minuteurResultat = window.setTimeout(() => { f.resultat.hidden = true; montre = null; }, 20000); // disparaît seul après 20 s
+  // Fenêtre du bas : le détail de chaque jet encore posé et leur total. Elle se met à jour à chaque lancer et à chaque effacement.
+  const enVol = new Set<string>(); // jets qui roulent encore (pas comptés avant l'arrêt des dés)
+  const MAX_LIGNES = 6; // lignes de jets montrées (le total compte tous les jets)
+  const rafraichirTotal = (): void => {
+    const exclus = new Set([...enVol, ...enfonce]), t = resumerTable(etat.jets, exclus);
+    if (t.jets.length === 0) { f.resultat.hidden = true; f.resultat.replaceChildren(); return; }
+    f.resultat.replaceChildren();
+    const reste = t.jets.length - MAX_LIGNES;
+    if (reste > 0) { const p = document.createElement('div'); p.className = 'des-detail'; p.textContent = `… et ${reste} jet${reste > 1 ? 's' : ''} de plus`; f.resultat.append(p); }
+    for (const l of t.jets.slice(-MAX_LIGNES)) {
+      const ligne = document.createElement('div'); ligne.className = 'des-jet';
+      const a = document.createElement('span'); a.className = 'des-detail'; a.textContent = l.texte; // textContent : jamais de HTML
+      const b = document.createElement('span'); b.className = 'des-jet-total'; b.textContent = `= ${l.total}`;
+      ligne.append(a, b); f.resultat.append(ligne);
+    }
+    const tot = document.createElement('div'); tot.className = 'des-total'; tot.textContent = t.jets.length > 1 ? `Total de la table : ${t.total}` : `Total : ${t.total}`; f.resultat.append(tot);
+    f.resultat.hidden = false;
   };
-  f.resultat.addEventListener('click', () => { f.resultat.hidden = true; montre = null; }); // toucher le résultat le ferme
-  const cacherBulle = (): void => { bulle?.remove(); bulle = null; };
+  f.resultat.addEventListener('click', () => { f.resultat.hidden = true; }); // toucher la fenêtre la masque jusqu'au prochain lancer
+  // Au doigt (pas de survol) : un premier toucher sur un jet montre son infobulle.
+  const montrerBulle = (j: ObjetJet, x: number, y: number): void => {
+    cacherBulle(); bulle = document.createElement('div'); bulle.className = 'des-bulle'; remplir(bulle, j); table.append(bulle);
+    const r = table.getBoundingClientRect();
+    bulle.style.left = `${Math.max(4, Math.min(x - r.left + 14, r.width - bulle.offsetWidth - 6))}px`; bulle.style.top = `${Math.max(4, Math.min(y - r.top + 14, r.height - bulle.offsetHeight - 6))}px`;
+    window.clearTimeout(minuteurBulle); minuteurBulle = window.setTimeout(cacherBulle, 6000);
+  };
+  const cacherBulle = (): void => { bulle?.remove(); bulle = null; montre = null; window.clearTimeout(minuteurBulle); };
   const placerBulle = (e: PointerEvent): void => {
     if (!bulle) return;
     const r = table.getBoundingClientRect();
@@ -115,8 +135,8 @@ export function initDes(f: FournituresDes): void {
   const effacer = (j: ObjetJet): void => {
     if (enfonce.has(j.id)) return;
     enfonce.add(j.id); cacherBulle();
-    const racine = dessins.get(j.id); if (montre === j.id) { f.resultat.hidden = true; montre = null; }
-    const finir = (): void => { enfonce.delete(j.id); racine?.remove(); dessins.delete(j.id); etat.jets = retirerJet(etat.jets, j.id); f.sauver(); };
+    const racine = dessins.get(j.id); rafraichirTotal();
+    const finir = (): void => { enfonce.delete(j.id); racine?.remove(); dessins.delete(j.id); etat.jets = retirerJet(etat.jets, j.id); enfonce.delete(j.id); rafraichirTotal(); f.sauver(); };
     if (!racine || matchMedia('(prefers-reduced-motion: reduce)').matches) { finir(); return; }
     const pos = [...racine.querySelectorAll<HTMLElement>('.de-pos, .jet-3d')];
     pos.forEach((p, i) => p.animate([{ transform: 'scale(1)', opacity: 1, filter: 'blur(0) brightness(1)' }, { transform: 'scale(0.45) translateY(8%)', opacity: 0, filter: 'blur(2px) brightness(0.4)' }], { duration: 700, delay: i * 40, easing: 'ease-in', fill: 'forwards' }));
@@ -138,7 +158,7 @@ export function initDes(f: FournituresDes): void {
       const fin = (ev: PointerEvent): void => {
         window.removeEventListener('pointerup', fin, true); window.removeEventListener('pointercancel', annule, true);
         if (Math.hypot(ev.clientX - x0, ev.clientY - y0) > 8 || performance.now() - t0 > 600) return; // glissé ou appui long : rien
-        if (tactile && montre !== j.id) { montrerResultat(j); return; } // doigt : un premier toucher montre le détail
+        if (tactile && montre !== j.id) { montre = j.id; montrerBulle(j, ev.clientX, ev.clientY); return; } // doigt : un premier toucher montre le détail
         effacer(j);
       };
       const annule = (): void => { window.removeEventListener('pointerup', fin, true); window.removeEventListener('pointercancel', annule, true); };
@@ -201,7 +221,8 @@ export function initDes(f: FournituresDes): void {
     const ms = rouler(jet, anim);
     jouerLancer(jet.matiere, desPhysiques(jet.des).length, ms / 1000);
     f.sauver();
-    window.setTimeout(() => { if (dessins.has(jet.id)) montrerResultat(jet); }, ms + 80); // le résultat arrive quand les dés sont posés
+    enVol.add(jet.id);
+    window.setTimeout(() => { enVol.delete(jet.id); rafraichirTotal(); }, ms + 80); // le total se met à jour quand les dés sont posés
   };
 
   // ---------- Menu radial des réglages ----------
@@ -345,6 +366,6 @@ export function initDes(f: FournituresDes): void {
 
   // ---------- Au démarrage : les jets restés sur la table ----------
   const reposer = (): void => { for (const j of etat.jets) { if (dessins.has(j.id)) continue; const { racine, anim } = construire(j); dessins.set(j.id, racine); brancher(racine, j); for (const x of anim.figures) x.fig.face(x.p); } };
-  if (etat.jets.length > 0) void assurer3D().then(reposer); // la 3D (ou le repli 2D) se prépare, puis les dés réapparaissent
+  if (etat.jets.length > 0) void assurer3D().then(() => { reposer(); rafraichirTotal(); }); // la 3D (ou le repli 2D) se prépare, puis les dés réapparaissent
 
 }

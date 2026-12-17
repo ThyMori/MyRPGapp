@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.88.0 — 2026-12-17
+- Fenêtre du bas = total de tous les jets posés (détail par jet) ; l'infobulle garde le détail d'un jet
+
 ## 0.87.0 — 2026-12-17
 - Boîte Modifier (ADV, DIS, +2 +5 −2 −5), icônes 3D dans la barre de dés, plusieurs dés qui suivent la souris
 
