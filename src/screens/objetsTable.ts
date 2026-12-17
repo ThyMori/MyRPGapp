@@ -14,6 +14,7 @@ import { brancherDepot, ecouter, ouvrirCarteDuVolet, type Glissee } from '../ui/
 import { ouvrirRadial, radialOuvert, type EntreeRadial } from '../ui/menuRadial'; // menu radial
 import { armerAppuiLong } from '../ui/appuiLong'; // appui long
 import { showToast } from '../ui/toast'; // messages
+import { ajouterPoint, cumuls, echelleDefinie, longueurEnTexte, longueursSegments, pointDeCarte, pointVersCanevas, retirerDernier, type PointMesure } from '../table/mesure'; // mesure de distances
 
 const NS = 'http://www.w3.org/2000/svg'; // espace de noms SVG
 const COINS: Coin[] = ['no', 'ne', 'so', 'se']; // poignées de redimensionnement
@@ -53,6 +54,8 @@ export function initObjets(f: Fournitures): ObjetsTable {
   let banque: Promise<BanqueImages> | undefined; // banque ouverte une fois
   let choisi: string | null = null; // carte en édition (null = toutes verrouillées)
   let rognage = false; // mode rognage ?
+  let mesureId: string | null = null; // carte sur laquelle on mesure « à la volée » (null = pas de mesure)
+  let mesure: PointMesure[] = []; // points posés, en largeurs de l'image (pas enregistrés)
 
   // Calque des poignées, en pixels d'écran (il ne grossit pas avec le zoom).
   const calque = document.createElement('div'); // calque
@@ -61,6 +64,78 @@ export function initObjets(f: Fournitures): ObjetsTable {
   const cadre = document.createElement('div'); // cadre de sélection
   cadre.className = 'objet-cadre'; // style
   calque.append(cadre); // ajoute
+
+  // Calque de la mesure (en pixels d'écran) : ligne brisée, points, étiquettes ; et barre d'outils.
+  const calqueMesure = document.createElement('div'); // calque
+  calqueMesure.className = 'mesure-etiquettes'; // même emprise que dans la vue en grand
+  calqueMesure.style.zIndex = '6'; // au-dessus des poignées
+  const svgMesure = document.createElementNS(NS, 'svg'); // dessin
+  svgMesure.setAttribute('class', 'mesure-svg'); // style
+  const ligneMesure = document.createElementNS(NS, 'polyline'); // ligne brisée
+  ligneMesure.setAttribute('fill', 'none'); // pas de remplissage
+  ligneMesure.setAttribute('class', 'mesure-ligne'); // style
+  ligneMesure.setAttribute('stroke-linejoin', 'round'); // coins arrondis
+  const pointsMesure = document.createElementNS(NS, 'path'); // un rond par point
+  pointsMesure.setAttribute('fill', 'none'); // pas de remplissage
+  pointsMesure.setAttribute('class', 'mesure-points'); // style
+  pointsMesure.setAttribute('stroke-linecap', 'round'); // bouts ronds
+  svgMesure.append(ligneMesure, pointsMesure); // assemble
+  const etiquettes = document.createElement('div'); // étiquettes de distance
+  etiquettes.className = 'mesure-etiquettes'; // style
+  calqueMesure.append(svgMesure, etiquettes); // calque complet
+  calqueMesure.hidden = true; // caché hors mesure
+  table.append(calqueMesure); // dans la table
+  const barre = document.createElement('div'); // barre d'outils de la mesure
+  barre.className = 'mesure-volee'; // style
+  const bouton = (t: string, f2: () => void): HTMLButtonElement => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn mesure-bouton'; b.textContent = t; b.addEventListener('click', f2); return b; }; // bouton
+  const total = document.createElement('span'); // « Total : 42 km »
+  total.className = 'mesure-total'; // style
+  const btnRetour = bouton('Annuler le dernier point', () => { mesure = retirerDernier(mesure); dessinerMesure(); }); // retire le dernier
+  const btnEffacer = bouton('Effacer', () => { mesure = []; dessinerMesure(); }); // vide
+  const btnFin = bouton('Terminer', () => finirMesure()); // quitte
+  barre.append(total, btnRetour, btnEffacer, btnFin); // assemble
+  barre.hidden = true; // cachée hors mesure
+  barre.addEventListener('pointerdown', (e) => e.stopPropagation()); // la table ne déplace pas sa vue sous la barre
+  table.append(barre); // dans la table
+
+  // Quitte la mesure.
+  function finirMesure(): void { mesureId = null; mesure = []; dessinerMesure(); }
+  // Redessine la mesure d'après la vue et la carte.
+  function dessinerMesure(): void {
+    const o = trouver(mesureId); // la carte mesurée
+    const g = o?.grille; // sa grille (= l'échelle)
+    if (mesureId !== null && (!o || !echelleDefinie(g))) { mesureId = null; mesure = []; } // carte retirée ou échelle perdue
+    const actif = mesureId !== null && o !== undefined && echelleDefinie(g); // mesure en cours ?
+    calqueMesure.hidden = !actif; barre.hidden = !actif; // montre ou cache
+    table.classList.toggle('mesure-volee-active', actif); // curseur
+    if (!actif || !o || !g) return; // rien à dessiner
+    const v = vue(); // vue
+    const ecran = mesure.map((q) => { const c = pointVersCanevas(o, q); return { x: v.tx + c.x * v.zoom, y: v.ty + c.y * v.zoom }; }); // points à l'écran
+    ligneMesure.setAttribute('points', ecran.map((q) => `${q.x},${q.y}`).join(' ')); // ligne
+    pointsMesure.setAttribute('d', ecran.map((q) => `M${q.x} ${q.y}L${q.x} ${q.y}`).join('')); // points
+    etiquettes.replaceChildren(); // vide
+    const seg = longueursSegments(mesure); // longueurs
+    const cum = cumuls(mesure); // cumuls
+    const poser = (t: string, q: { x: number; y: number }, classe: string): void => { const e = document.createElement('span'); e.className = classe; e.textContent = t; e.style.left = `${q.x}px`; e.style.top = `${q.y}px`; etiquettes.append(e); }; // étiquette
+    if (mesure.length > 2) seg.forEach((l, i) => poser(longueurEnTexte(l, g), { x: (ecran[i].x + ecran[i + 1].x) / 2, y: (ecran[i].y + ecran[i + 1].y) / 2 }, 'mesure-etiquette')); // un segment chacun
+    const fin = cum.length > 1 ? longueurEnTexte(cum[cum.length - 1], g) : ''; // distance totale
+    if (fin !== '') poser(fin, ecran[ecran.length - 1], 'mesure-etiquette mesure-etiquette-total'); // total au dernier point
+    total.textContent = mesure.length === 0 ? 'Touche la carte pour poser des points' : mesure.length === 1 ? 'Touche un autre point' : mesure.length > 2 ? `Total : ${fin}` : `Distance : ${fin}`; // texte de la barre
+    btnRetour.hidden = mesure.length === 0; btnEffacer.hidden = mesure.length === 0; // boutons utiles seulement
+  }
+  // Un toucher simple (sans glisser) sur la carte mesurée pose un point ; un glisser déplace la table comme d'habitude.
+  let toucheMesure: { id: number; x: number; y: number; bouge: boolean } | null = null; // toucher en cours
+  table.addEventListener('pointerdown', (e) => { toucheMesure = mesureId !== null && e.isPrimary && e.button === 0 && !(e.target instanceof Element && e.target.closest('.mesure-volee')) ? { id: e.pointerId, x: e.clientX, y: e.clientY, bouge: false } : null; }, true); // début
+  table.addEventListener('pointermove', (e) => { if (toucheMesure && toucheMesure.id === e.pointerId && Math.hypot(e.clientX - toucheMesure.x, e.clientY - toucheMesure.y) > 6) toucheMesure.bouge = true; }, true); // il bouge : c'est un glisser
+  table.addEventListener('pointerup', (e) => {
+    const t = toucheMesure; toucheMesure = null; // terminé
+    const o = trouver(mesureId); // la carte mesurée
+    if (!t || t.bouge || t.id !== e.pointerId || !o || radialOuvert()) return; // pas un toucher simple
+    const r = table.getBoundingClientRect(); const v = vue(); // table et vue
+    const q = pointDeCarte(o, (e.clientX - r.left - v.tx) / v.zoom, (e.clientY - r.top - v.ty) / v.zoom); // point sur la carte
+    if (!q) return; // hors de la carte
+    mesure = ajouterPoint(mesure, q); dessinerMesure(); // pose le point
+  }, true); // fin
 
   const trouver = (id: string | null): ObjetCarte | undefined => (id === null ? undefined : etat.objets.find((o) => o.id === id)); // l'objet
   const remplacer = (n: ObjetCarte): void => { etat.objets = etat.objets.map((o) => (o.id === n.id ? n : o)); }; // met à jour un objet
@@ -148,6 +223,7 @@ export function initObjets(f: Fournitures): ObjetsTable {
     for (const o of etat.objets) dessiner(o); // les autres
     if (choisi !== null && !ids.has(choisi)) { choisi = null; rognage = false; } // la sélection a disparu
     placer(); // poignées
+    dessinerMesure(); // la mesure suit (carte retirée, grille changée)
   };
 
   // Retire l'objet choisi de la table.
@@ -177,6 +253,7 @@ export function initObjets(f: Fournitures): ObjetsTable {
 
   // Place le cadre et les poignées selon la carte en édition et la vue.
   function placer(): void {
+    dessinerMesure(); // la mesure suit la vue
     const o = trouver(choisi); // objet choisi
     calque.hidden = !o; // rien à montrer sans sélection
     if (!o) return; // fini
@@ -213,6 +290,10 @@ export function initObjets(f: Fournitures): ObjetsTable {
     else l.push({ libelle: 'Placer', signe: '✥', action: () => choisir(id) }); // déplacer, redimensionner (poignées)
     l.push({ libelle: rognage && edition ? 'Fini' : 'Rogner', signe: '✂', action: () => { choisi = id; rognage = !(rognage && edition); synchroniser(); } }); // rognage
     if (edition && rognage && (o.rogne.w < 1 || o.rogne.h < 1)) l.push({ libelle: 'Tout l’image', signe: '▣', action: () => { remplacer(sansRogne(o)); modifie(); } }); // enlève le rognage
+    l.push({ libelle: 'Mesurer', signe: '📏', action: () => { // mesure à la volée
+      if (!echelleDefinie(o.grille)) { showToast("Pas d'échelle : ouvre la carte en grand et affiche la grille.", 'error'); return; } // sans échelle, pas de mesure
+      choisi = null; rognage = false; mesureId = id; mesure = []; synchroniser(); // sort de l'édition et démarre
+    } });
     l.push({ libelle: '1:1', signe: '⊡', action: () => { remplacer(tailleOrigine(o)); modifie(); } }); // taille d'origine
     l.push({ libelle: 'Devant', signe: '▲', action: () => { etat.objets = changerOrdre(etat.objets, id, 'devant'); modifie(); } }); // devant
     l.push({ libelle: 'Derrière', signe: '▼', action: () => { etat.objets = changerOrdre(etat.objets, id, 'derriere'); modifie(); } }); // derrière
@@ -313,6 +394,7 @@ export function initObjets(f: Fournitures): ObjetsTable {
     if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return; // on écrit : ne pas toucher
     if (document.querySelector('dialog[open]')) return; // une boîte est ouverte
     if ((e.key === 'Delete' || e.key === 'Backspace') && choisi) { e.preventDefault(); retirer(); } // retire
+    else if (e.key === 'Escape' && mesureId) finirMesure(); // Échap quitte la mesure
     else if (e.key === 'Escape' && choisi) { if (rognage) rognage = false; else choisi = null; synchroniser(); } // quitte
   });
 
