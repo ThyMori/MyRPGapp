@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.97.0 — 2026-12-17
+- Voyage dessiné sur une carte : glisser l'outil sur une carte à grille, un toucher par étape, Arrivée ouvre la fiche avec l'itinéraire tracé
+
 ## 0.96.0 — 2026-12-17
 - Une couleur bien différente par personnage (automatique, modifiable), reprise par jeton, médaillon, chat et menu PJ
 

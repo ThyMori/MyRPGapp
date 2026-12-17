@@ -16,6 +16,9 @@ export interface Membre { nom: string; role: string; fatigue: number } // un mem
 export interface Monture { nom: string; vigueur: string } // un poney ou un cheval
 export interface Evenement { cible: string; evenement: string; consequence: string } // un événement en route
 
+// Le tracé d'un voyage dessiné sur une carte de la table : la carte, les étapes (centres des hexagones, en largeurs d'image) et ce qu'on en a tiré.
+export interface TraceVoyage { carteId: string; nom: string; etapes: { x: number; y: number }[]; hexagones: number; distance: string }
+
 export interface FicheVoyage {
   id: string; nom: string; // identité (nom du voyage : « Vers Bree », « De Bree à Fondcombe »…)
   dossier?: string | null; // dossier du menu Voyage (absent ou null = racine)
@@ -24,6 +27,7 @@ export interface FicheVoyage {
   montures: Monture[]; // poneys et chevaux (6 lignes)
   journal: string; // journal libre
   itineraire: number[]; // hexagones parcourus, dans l'ordre (indices dans la grille)
+  trace: TraceVoyage | null; // tracé dessiné sur une carte (null = voyage sans carte)
   evenements: Evenement[]; // six événements
   cree: number; modifie: number; // dates (ms)
 }
@@ -36,7 +40,7 @@ export function voyageVierge(id: string, nom: string, maintenant: number): Fiche
     id, nom: nom.trim().slice(0, NOM_MAX) || 'Voyage', dossier: null, annee: '', saison: '', depart: '', destination: '', duree: '',
     compagnie: Array.from({ length: LIGNES_COMPAGNIE }, () => ({ nom: '', role: '', fatigue: 0 })),
     montures: Array.from({ length: LIGNES_MONTURES }, () => ({ nom: '', vigueur: '' })),
-    journal: '', itineraire: [],
+    journal: '', itineraire: [], trace: null,
     evenements: Array.from({ length: NB_EVENEMENTS }, () => ({ cible: '', evenement: '', consequence: '' })),
     cree: maintenant, modifie: maintenant,
   };
@@ -57,6 +61,11 @@ export function nettoyerVoyage(brut: unknown): FicheVoyage | null {
   f.journal = txt(o.journal, 4000);
   const vus = new Set<number>(); // hexagones déjà pris
   for (const n of liste(o.itineraire).slice(0, HEX_TOTAL)) { if (typeof n === 'number' && Number.isInteger(n) && n >= 0 && n < HEX_TOTAL && !vus.has(n)) { vus.add(n); f.itineraire.push(n); } }
+  const tr = objet(o.trace); // tracé sur une carte
+  if (typeof tr.carteId === 'string' && tr.carteId !== '') {
+    const pts = liste(tr.etapes).slice(0, 200).map(objet).filter((p) => typeof p.x === 'number' && Number.isFinite(p.x) && typeof p.y === 'number' && Number.isFinite(p.y)).map((p) => ({ x: p.x as number, y: p.y as number }));
+    f.trace = { carteId: tr.carteId, nom: txt(tr.nom, NOM_MAX), etapes: pts, hexagones: ent(tr.hexagones, 0, 100000, 0), distance: txt(tr.distance, 40) };
+  }
   liste(o.evenements).slice(0, NB_EVENEMENTS).forEach((x, i) => { const e = objet(x); f.evenements[i] = { cible: txt(e.cible, 60), evenement: txt(e.evenement, 120), consequence: txt(e.consequence, 120) }; });
   f.modifie = ent(o.modifie, 0, 8.64e15, f.cree); // date
   return f;

@@ -4,7 +4,7 @@
 import { voyageDe, bibliothequeVoyages, enregistrerVoyage, surChangementVoyages } from '../state/voyages'; // bibliothèque partagée
 import { FICHE_L, deplacerFiche, hauteurFiche, ordreFiche, pincerFiche, redimensionnerFiche, retirerFiche } from '../table/fiches'; // géométrie commune aux feuilles
 import { garderVoyagesExistants, poserVoyage, type ObjetVoyage } from '../table/voyages'; // données des voyages posés
-import { ajouterVoyage, voyageVierge } from '../pj/voyage'; // création
+import { ajouterVoyage, voyageVierge, type TraceVoyage } from '../pj/voyage'; // création
 import type { EtatTable } from '../table/etat'; // état de la table
 import { assezGrand, type Rect } from '../table/vueSur'; // rectangle du canevas, seuil de surface
 import { versCanevas } from '../table/vue'; // géométrie de la vue
@@ -28,7 +28,7 @@ export interface FournituresVoyages {
 
 // Ce que rend le module.
 export interface VoyagesTable {
-  creer: (nom: string) => void; // crée un voyage, le pose au centre de la vue et le cadre
+  creer: (nom: string, trace?: TraceVoyage, itineraire?: number[]) => void; // crée un voyage (avec un tracé de carte, s'il y en a un), le pose au centre de la vue et le cadre
   redessiner: () => void; // la vue a changé : replace les poignées
   deselectionner: () => void; // clic dans le vide
 }
@@ -190,8 +190,8 @@ export function initVoyages(f: FournituresVoyages): VoyagesTable {
   });
 
   // Bouton « Nouveau voyage » : crée le voyage (dans la bibliothèque, à la racine), le pose au centre de la vue et le cadre pour qu'on puisse le remplir tout de suite.
-  const nouveauVoyage = (nom: string): void => {
-    const v = voyageVierge(crypto.randomUUID(), nom, Date.now()); // voyage vide
+  const nouveauVoyage = (nom: string, trace?: TraceVoyage, itineraire?: number[]): void => {
+    const v = { ...voyageVierge(crypto.randomUUID(), nom, Date.now()), trace: trace ?? null, itineraire: itineraire ?? [] }; // voyage vide, ou avec le tracé dessiné sur la carte
     if (!remplacerVoyages(ajouterVoyage(bibliothequeVoyages(), v), 'table')) showToast("Impossible d'enregistrer le voyage (stockage plein ?).", 'error');
     const c = f.centreVisible(); const o = poser(v.id, { x: c.x, y: c.y }, c.largeur); // posé au centre de ce qu'on voit
     if (o) f.cadrer({ x: o.x, y: o.y, w: o.w, h: hauteurFiche(o) }); // cadré : la fiche est utilisable

@@ -91,6 +91,8 @@ export function creerFeuilleVoyage(o: OptionsVoyage): FeuilleVoyage {
   // — Itinéraire : carte d'hexagones, un toucher marque l'étape (numérotée dans l'ordre), un second la retire —
   trait(30, 298, 1040, 2);
   texte('Itinéraire', 40, 306, 'fp-titre');
+  const lienCarte = texte('', 150, 310, 'fp-lib fp-lib-ital'); // rappel du tracé dessiné sur une carte
+  rafraichir.push(() => { lienCarte.textContent = f.trace ? `Tracé sur « ${f.trace.nom} » · ${f.trace.hexagones} hexagones${f.trace.distance ? ` · ${f.trace.distance}` : ''}` : ''; });
   const R = 24; const largeur = Math.sqrt(3) * R; // rayon d'un hexagone, largeur
   const svgL = largeur * (HEX_COLONNES + 0.5); const svgH = R * (1.5 * HEX_LIGNES + 0.5); // taille de la carte
   const svg = document.createElementNS(NS, 'svg'); svg.setAttribute('viewBox', `0 0 ${svgL} ${svgH}`); svg.setAttribute('class', 'fp-hex-carte'); svg.setAttribute('role', 'group'); svg.setAttribute('aria-label', "Carte de l'itinéraire : touche un hexagone pour marquer une étape");

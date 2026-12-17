@@ -19,6 +19,11 @@ describe('voyage', () => {
     const v = { ...voyageVierge('a', 'De Bree à Fondcombe', 5), annee: '2965', itineraire: [4, 2] };
     expect(nettoyerVoyage(JSON.parse(JSON.stringify(v)))).toEqual(v);
   });
+  it('le tracé sur une carte est gardé et nettoyé', () => {
+    const v = nettoyerVoyage({ id: 'a', trace: { carteId: 'c', nom: 'Eriador', etapes: [{ x: 0.1, y: 0.2 }, { x: 'x', y: 1 }, 3], hexagones: 12, distance: '240 km' } });
+    expect(v?.trace).toEqual({ carteId: 'c', nom: 'Eriador', etapes: [{ x: 0.1, y: 0.2 }], hexagones: 12, distance: '240 km' });
+    expect(nettoyerVoyage({ id: 'a', trace: { nom: 'sans carte' } })?.trace).toBeNull();
+  });
   it('la bibliothèque corrige les dossiers inconnus et les cycles', () => {
     const b = nettoyerVoyages({ fiches: [{ id: 'a', dossier: 'zz' }, { id: 'a' }, { id: 'b', dossier: 'd1' }], dossiers: [{ id: 'd1', parent: 'd2' }, { id: 'd2', parent: 'd1' }] });
     expect(b.fiches.map((f) => f.id)).toEqual(['a', 'b']); expect(b.fiches[0]?.dossier).toBeNull();

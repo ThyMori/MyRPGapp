@@ -421,3 +421,10 @@ body.glisse-carte { cursor: grabbing; user-select: none; -webkit-user-select: no
 .btn-nouveau-voyage:hover, .btn-nouveau-voyage:focus-visible { opacity: 1; }
 .btn-nouveau-voyage::after { content: attr(data-libelle); position: absolute; top: calc(100% + 6px); right: 0; padding: 4px 8px; white-space: nowrap; font-size: 0.8rem; color: var(--text); background: var(--bg-raised); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 2px 8px var(--shade); opacity: 0; pointer-events: none; transition: opacity 0.12s; }
 .btn-nouveau-voyage:hover::after, .btn-nouveau-voyage:focus-visible::after { opacity: 1; }
+
+/* Dessin d'un voyage sur une carte : hexagones du trajet, outil qui suit le doigt. */
+.trajet-hex { fill: var(--accent); fill-opacity: 0.28; stroke: var(--accent); stroke-width: 1.5; }
+.btn-nouveau-voyage { touch-action: none; }
+.outil-fantome { position: fixed; z-index: 300; pointer-events: none; transform: translate(-50%, -50%); opacity: 0.9; }
+.outil-fantome::after { display: none; }
+.trajet-barre { bottom: auto; top: 12px; } /* en haut : le bas de la table porte la barre de dés */
