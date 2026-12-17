@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.83.0 — 2026-12-17
+- Mesure à la volée depuis la table (menu radial d'une carte posée)
+
 ## 0.82.0 — 2026-12-17
 - Menu radial : « Éditer » ouvre la carte ou la fiche comme depuis le menu de gauche ; l'ancien « Modifier » devient « Placer »
 

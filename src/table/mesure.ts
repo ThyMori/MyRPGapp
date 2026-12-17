@@ -69,3 +69,21 @@ export function ajouterPoint(pts: readonly PointMesure[], p: PointMesure): Point
 export function retirerDernier(pts: readonly PointMesure[]): PointMesure[] {
   return pts.slice(0, -1); // sans le dernier
 }
+
+// Ce qu'il faut savoir d'une carte posée sur la table pour y mesurer (sous-ensemble de ObjetCarte).
+export interface CartePosee { x: number; y: number; w: number; iw: number; ih: number; rogne: { x: number; y: number; w: number; h: number } }
+
+// Point du canevas (wx, wy) → point en largeurs de l'image entière, ou null s'il tombe hors de la partie visible de la carte.
+export function pointDeCarte(o: CartePosee, wx: number, wy: number): PointMesure | null {
+  if (!Number.isFinite(wx) || !Number.isFinite(wy) || o.w <= 0 || o.rogne.w <= 0 || o.iw <= 0 || o.ih <= 0) return null; // données absurdes
+  const h = (o.w * (o.rogne.h * o.ih)) / (o.rogne.w * o.iw); // hauteur affichée
+  if (wx < o.x || wx > o.x + o.w || wy < o.y || wy > o.y + h) return null; // hors de la carte
+  const ratio = o.iw / o.ih; // largeur / hauteur de l'image
+  return { x: o.rogne.x + ((wx - o.x) / o.w) * o.rogne.w, y: o.rogne.y / ratio + ((wy - o.y) / o.w) * o.rogne.w }; // en largeurs d'image
+}
+
+// Point en largeurs d'image → point du canevas (l'inverse de pointDeCarte).
+export function pointVersCanevas(o: CartePosee, p: PointMesure): PointMesure {
+  const ratio = o.iw / o.ih; // largeur / hauteur de l'image
+  return { x: o.x + ((p.x - o.rogne.x) / o.rogne.w) * o.w, y: o.y + ((p.y - o.rogne.y / ratio) / o.rogne.w) * o.w }; // sur le canevas
+}
