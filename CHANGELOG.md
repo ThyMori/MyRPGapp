@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.92.0 — 2026-12-17
+- Chat pleine hauteur avec bac à dés : les dés jetés dans le chat s'écrivent en étiquette sous le locuteur choisi
+
 ## 0.91.0 — 2026-12-17
 - Chat de la table : historique des paroles et des jets, menu « qui parle » (MJ, méta, personnages de la table), fenêtre repliable
 

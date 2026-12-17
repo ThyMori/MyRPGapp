@@ -19,6 +19,10 @@ export interface FournituresDes {
   monde: HTMLElement; // repère du canevas
   barre: HTMLElement; // la barre de dés, en bas
   resultat: HTMLElement; // zone du résultat, en bas
+  bac?: HTMLElement; // le bac à dés du chat (dés jetés dans la fenêtre de chat)
+  panneauChat?: HTMLElement; // la fenêtre de chat (lâcher un dé dessus = le jeter dans le bac)
+  chatOuvert?: () => boolean; // la fenêtre de chat est-elle dépliée ? (alors un simple toucher jette dans le bac)
+  surJetBac?: (jet: ObjetJet) => void; // appelé quand un jet du bac est posé (le chat l'écrit en étiquette)
   surJet?: (jet: ObjetJet) => void; // appelé quand un jet est posé (le chat l'écrit dans l'historique)
   etat: EtatTable; // état
   sauver: () => void; // sauvegarde différée
@@ -86,16 +90,16 @@ export function initDes(f: FournituresDes): void {
   // ---------- Dessin d'un jet ----------
   type Anim = { figures: { fig: ReturnType<typeof creerFigureDe>; p: DePhysique; pos: HTMLElement }[]; toile?: HTMLCanvasElement; tourne3D?: () => number; poser3D?: () => void };
   // Paramètres d'un jet pour la scène 3D.
-  const params3D = (j: ObjetJet, racine: HTMLElement): import('../dice3d/scene').ParamsJet => {
+  const params3D = (j: ObjetJet, racine: HTMLElement, zoom = f.zoom()): import('../dice3d/scene').ParamsJet => {
     const c = couleursDe(racine);
-    return { des: desPhysiques(j.des), poses: j.poses, taille: j.taille, matiere: j.matiere, couleur: c.corps, encre: c.encre, zoom: f.zoom(), graine: grainePourId(j.id) };
+    return { des: desPhysiques(j.des), poses: j.poses, taille: j.taille, matiere: j.matiere, couleur: c.corps, encre: c.encre, zoom, graine: grainePourId(j.id) };
   };
-  const construire = (j: ObjetJet, aLancer = false): { racine: HTMLElement; anim: Anim } => {
+  const construire = (j: ObjetJet, aLancer = false, hote: HTMLElement = monde, zoom = f.zoom()): { racine: HTMLElement; anim: Anim } => {
     const racine = document.createElement('div'); racine.className = 'jet-des'; racine.dataset.objetType = 'jet'; racine.dataset.jetId = j.id;
     racine.dataset.deMatiere = j.matiere; racine.dataset.deCouleur = j.couleur;
     racine.style.cssText = `left:${j.x}px;top:${j.y}px;z-index:${j.z}`;
     const phys = desPhysiques(j.des); const anim: Anim = { figures: [] };
-    monde.append(racine); // dans la page tout de suite : les variables CSS des couleurs se lisent sur l'élément
+    hote.append(racine); // dans la page tout de suite : les variables CSS des couleurs se lisent sur l'élément
     const trois = scene3 ?? null;
     if (trois) { // dés 3D : une image dessinée par la scène, et des zones rondes invisibles pour toucher les dés
       const toile = document.createElement('canvas'); toile.className = 'jet-3d'; racine.append(toile); anim.toile = toile;
@@ -106,8 +110,8 @@ export function initDes(f: FournituresDes): void {
         pos.classList.toggle('ecarte', phys[i].ecarte === true); racine.append(pos);
       });
       try {
-        anim.poser3D = (): void => trois.poser(toile, params3D(j, racine));
-        anim.tourne3D = (): number => trois.lancer(toile, params3D(j, racine), () => undefined);
+        anim.poser3D = (): void => trois.poser(toile, params3D(j, racine, zoom));
+        anim.tourne3D = (): number => trois.lancer(toile, params3D(j, racine, zoom), () => undefined);
         if (!aLancer) anim.poser3D(); // un jet qui va rouler n'est pas d'abord dessiné posé
         return { racine, anim };
       }
@@ -190,14 +194,35 @@ export function initDes(f: FournituresDes): void {
     return maxi;
   };
 
+  // ---------- Bac à dés du chat ----------
+  // Les dés jetés dans la fenêtre de chat roulent dans le bac, n'entrent pas dans l'état de la table ; le chat écrit le résultat en étiquette. Le jet précédent est retiré au lancer suivant (ou en touchant le bac).
+  let racineBac: HTMLElement | null = null;
+  const viderBac = (): void => { racineBac?.remove(); racineBac = null; f.bac?.classList.add('vide'); };
+  f.bac?.addEventListener('click', viderBac);
+  const lancerBac = (des: import('../table/des').DeTire[], reduit: boolean, reg: typeof etat.des.reglages, modif: number, mode: typeof etat.des.mode): void => {
+    const bac = f.bac as HTMLElement; viderBac();
+    const r = bac.getBoundingClientRect(), n = Math.max(1, desPhysiques(des).length);
+    const cols = Math.max(1, Math.ceil(Math.sqrt(n * 1.3))), lignes = Math.ceil(n / cols);
+    const taille = Math.max(14, Math.min(44, r.width / (cols * 1.3 + 0.4), r.height / (lignes * 1.3 + 0.4))); // les dés tiennent dans le bac
+    const jet = creerJet(crypto.randomUUID(), { x: r.width / 2, y: r.height / 2 }, taille, reg.matiere, reg.couleur, des, 1, Date.now(), rng, modif, mode);
+    etat.des.modif = 0; etat.des.mode = 'normal'; majBoite(); // le modificateur et l'avantage ne servent qu'une fois
+    if (reduit) showToast('Avantage / désavantage : 10 dés demandés au plus (20 dés jetés).', 'ok');
+    const { racine, anim } = construire(jet, true, bac, 1); racineBac = racine; bac.classList.remove('vide');
+    const ms = rouler(jet, anim);
+    jouerLancer(jet.matiere, desPhysiques(jet.des).length, ms / 1000);
+    f.sauver();
+    window.setTimeout(() => f.surJetBac?.(jet), ms + 80); // l'étiquette arrive dans la conversation quand les dés sont posés
+  };
+
   // ---------- Lancer ----------
   // Lance ces dés ; `ou` = où ils tombent (point du canevas), sinon au centre de ce qu'on voit.
-  const lancer = async (choix: Choix, ou?: { x: number; y: number }): Promise<void> => {
+  const lancer = async (choix: Choix, ou?: { x: number; y: number }, versBac = false): Promise<void> => {
     await assurer3D(); // (déjà prête, en général)
     const reg = etat.des.reglages;
     const mode = etat.des.mode, modif = etat.des.modif;
     const { des, reduit } = tirerAvecMode(choix, reg, mode, rngSur);
     if (des.length === 0) return;
+    if (versBac && f.bac) { lancerBac(des, reduit, reg, modif, mode); return; } // dés jetés dans la fenêtre de chat
     const c = f.centreVisible();
     const hasard = c.largeur * 0.08;
     const base = ou ?? c;
@@ -292,13 +317,14 @@ export function initDes(f: FournituresDes): void {
     const fin = (): void => { window.removeEventListener('pointermove', bouge, true); window.removeEventListener('pointerdown', bas, true); window.removeEventListener('pointerup', haut, true); window.removeEventListener('keydown', clavier, true); fantome.remove(); table.classList.remove('pose-des'); annulerMultiple = null; };
     const bouge = (e: PointerEvent): void => place(e.clientX, e.clientY);
     const surTable = (e: PointerEvent): boolean => { const sur = document.elementFromPoint(e.clientX, e.clientY); return !!sur && table.contains(sur) && !f.barre.contains(sur); };
+    const surChat = (e: PointerEvent): boolean => { const sur = document.elementFromPoint(e.clientX, e.clientY); return !!sur && !!f.panneauChat?.contains(sur); };
     let pris = false; // un appui sur la table est en cours
     const bas = (e: PointerEvent): void => {
       if (e.button !== 0) { fin(); return; } // clic droit ou autre : on annule
-      if (!surTable(e)) { fin(); return; } // appui hors de la table (barre, volet…) : on annule
+      if (!surTable(e) && !surChat(e)) { fin(); return; } // appui hors de la table et du chat (barre, volet…) : on annule
       pris = true; e.stopPropagation(); e.preventDefault(); place(e.clientX, e.clientY); // la table ne bouge pas
     };
-    const haut = (e: PointerEvent): void => { if (!pris) return; e.stopPropagation(); fin(); if (surTable(e)) void lancer(choixMultiple(t, n), f.pointCanevas(e.clientX, e.clientY)); };
+    const haut = (e: PointerEvent): void => { if (!pris) return; e.stopPropagation(); fin(); if (surChat(e)) void lancer(choixMultiple(t, n), undefined, true); else if (surTable(e)) void lancer(choixMultiple(t, n), f.pointCanevas(e.clientX, e.clientY)); };
     const clavier = (e: KeyboardEvent): void => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); fin(); } };
     annulerMultiple = fin;
     window.setTimeout(() => { window.addEventListener('pointermove', bouge, true); window.addEventListener('pointerdown', bas, true); window.addEventListener('pointerup', haut, true); window.addEventListener('keydown', clavier, true); }, 0);
@@ -334,9 +360,10 @@ export function initDes(f: FournituresDes): void {
         window.removeEventListener('pointermove', bouge); window.removeEventListener('pointerup', fin, true); window.removeEventListener('pointercancel', fin, true);
         const glisse = fantome !== null; fantome?.remove(); fantome = null;
         if (radialFait || ev.type === 'pointercancel') return;
-        if (!glisse) { void lancer({ [t]: 1 }); return; } // simple toucher
+        if (!glisse) { void lancer({ [t]: 1 }, undefined, f.chatOuvert?.() === true); return; } // simple toucher : dans le bac si le chat est ouvert
         const sur = document.elementFromPoint(ev.clientX, ev.clientY);
-        if (sur && table.contains(sur) && !f.barre.contains(sur)) void lancer({ [t]: 1 }, f.pointCanevas(ev.clientX, ev.clientY)); // lâché sur la table
+        if (sur && f.panneauChat?.contains(sur)) void lancer({ [t]: 1 }, undefined, true); // lâché sur le chat : dans le bac
+        else if (sur && table.contains(sur) && !f.barre.contains(sur)) void lancer({ [t]: 1 }, f.pointCanevas(ev.clientX, ev.clientY)); // lâché sur la table
       };
       window.addEventListener('pointermove', bouge); window.addEventListener('pointerup', fin, true); window.addEventListener('pointercancel', fin, true);
     });

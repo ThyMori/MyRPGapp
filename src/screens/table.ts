@@ -153,7 +153,7 @@ export function initTable(): void {
   jetons = initJetons({ table, monde, bande: byId('jetons-bande'), etat, sauver, zExtremes, voirFiche }); // jetons et médaillons
   // Dés : l'outil sous les jetons ; les jets restent posés sur la table.
   chat = initChat({ etat, sauver }); // chat : historique et menu « qui parle »
-  initDes({ table, monde, barre: byId('barre-des'), resultat: byId('des-resultat'), surJet: (j) => chat?.ecrireJet(j), etat, sauver, zExtremes, zoom: () => etat.vue.zoom, pointCanevas: (cx, cy) => { const t = table.getBoundingClientRect(); return versCanevas(etat.vue, cx - t.left, cy - t.top); }, centreVisible: () => {
+  initDes({ table, monde, barre: byId('barre-des'), resultat: byId('des-resultat'), surJet: (j) => chat?.ecrireJet(j), surJetBac: (j) => chat?.ecrireJet(j), bac: byId('chat-bac'), panneauChat: byId('chat-fenetre'), chatOuvert: () => etat.chat.ouvert, etat, sauver, zExtremes, zoom: () => etat.vue.zoom, pointCanevas: (cx, cy) => { const t = table.getBoundingClientRect(); return versCanevas(etat.vue, cx - t.left, cy - t.top); }, centreVisible: () => {
     const t = table.getBoundingClientRect(); const volet = byId('volet').getBoundingClientRect(); // partie libre : le volet vient sur la table
     const cache = etat.volet ? Math.max(0, Math.min(t.width * 0.7, volet.right - t.left)) : 0;
     const c = versCanevas(etat.vue, cache + (t.width - cache) / 2, t.height / 2);

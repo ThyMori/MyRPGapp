@@ -85,6 +85,7 @@ export function initChat(f: FournituresChat): ChatTable {
   const majBadge = (): void => { badge.textContent = nonLus > 99 ? '99+' : String(nonLus); badge.hidden = nonLus === 0; bouton.setAttribute('aria-label', nonLus > 0 ? `Ouvrir le chat (${nonLus} non lu${nonLus > 1 ? 's' : ''})` : 'Ouvrir le chat'); };
   const afficherEtat = (): void => {
     racine.classList.toggle('ouvert', chat.ouvert);
+    byId('app').classList.toggle('chat-ouvert', chat.ouvert); // la barre de dés et les boutons font de la place
     fenetre.hidden = !chat.ouvert;
     bouton.setAttribute('aria-expanded', String(chat.ouvert));
   };

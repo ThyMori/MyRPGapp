@@ -169,6 +169,8 @@
               </button>
             </header>
             <div class="chat-liste" id="chat-liste" role="log" aria-live="polite" aria-label="Historique de la table"></div>
+            <!-- Bac à dés : les dés jetés ici roulent dans la fenêtre et leur résultat s'écrit dans la conversation -->
+            <div class="chat-bac vide" id="chat-bac" aria-label="Bac à dés du chat"><span class="chat-bac-aide">Touche un dé de la barre, ou glisse-le ici, pour le jeter dans le chat</span></div>
             <form class="chat-saisie" id="chat-saisie" autocomplete="off">
               <select class="chat-qui" id="chat-qui" aria-label="Qui parle ou agit"></select>
               <input class="chat-texte" id="chat-texte" type="text" maxlength="2000" placeholder="Écrire…" aria-label="Message" enterkeyhint="send" />
