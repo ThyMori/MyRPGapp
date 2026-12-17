@@ -1,9 +1,10 @@
 // Section « PJ » du volet : les fiches de personnages, rangées par jeu. Premier sous-menu : L'Anneau Unique (liste, création, renommer, dupliquer, supprimer).
 // Les données (src/pj/) sont pures ; ici, uniquement le DOM et le stockage.
-import { bibliotheque, enregistrerFiche, remplacerBibliotheque, surChangement } from '../state/pjAnneau'; // bibliothèque partagée avec la table
+import { teinteDePerso, bibliotheque, enregistrerFiche, remplacerBibliotheque, surChangement } from '../state/pjAnneau'; // bibliothèque partagée avec la table
 import { armerGlisser, brancherRangeur } from './pontCartes'; // glisser vers la table ou dans un dossier
 import { ajouterDossierPj, cheminPj, deplacerDossierPj, deplacerFichePj, dossiersDePj, fichesDePj, renommerDossierPj, supprimerDossierPj } from '../pj/dossiersPj'; // dossiers
-import { ajouterFiche, dupliquerFiche, ficheVierge, renommerFiche, supprimerFiche, type BibliothequePj, type FicheAnneau } from '../pj/anneau'; // liste et fiches
+import { teinteSuivante, COULEURS_PERSO } from '../pj/couleurs'; // couleurs des personnages
+import { colorerFiche, ajouterFiche, dupliquerFiche, ficheVierge, renommerFiche, supprimerFiche, type BibliothequePj, type FicheAnneau } from '../pj/anneau'; // liste et fiches
 import { choisirAction, choisirDossier, confirmer, saisirTexte } from './dialogue'; // boîtes
 import { byId, el } from './dom'; // éléments
 import { ouvrirFiche } from './ficheAnneau'; // fiche en grand
@@ -37,11 +38,12 @@ export function initVoletPj(): void {
   const actions = async (id: string): Promise<void> => {
     const f = bibliotheque().fiches.find((x) => x.id === id); // la fiche
     if (!f) return;
-    const a = await choisirAction(`Personnage « ${f.nom} »`, ['Ouvrir la fiche', 'Renommer', 'Dupliquer', 'Supprimer', 'Déplacer vers…']); // choix
+    const a = await choisirAction(`Personnage « ${f.nom} »`, ['Ouvrir la fiche', 'Renommer', 'Dupliquer', 'Supprimer', 'Déplacer vers…', 'Couleur…']); // choix
     if (a === 0) await ouvrir(id);
     else if (a === 1) await renommer(id);
     else if (a === 2) { appliquer(dupliquerFiche(bibliotheque(), id, nouvelId(), Date.now())); showToast('Personnage dupliqué.', 'ok'); }
     else if (a === 3 && (await confirmer('Supprimer le personnage ?', `« ${f.nom} » sera supprimé. C'est définitif.`, 'Supprimer'))) appliquer(supprimerFiche(bibliotheque(), id)); // confirmé
+    else if (a === 5) { const c = await choisirAction(`Couleur de « ${f.nom} »`, COULEURS_PERSO.map((x) => x.nom)); if (c !== null) appliquer(colorerFiche(bibliotheque(), id, COULEURS_PERSO[c].teinte)); } // couleur du jeton, du médaillon et du chat
     else if (a === 4) { const r = await choisirDossier(`Déplacer « ${f.nom} » vers…`, pourChoix(bibliotheque()), null); if (r) appliquer(deplacerFichePj(bibliotheque(), id, r.id)); } // déplacer
   };
 
@@ -82,7 +84,8 @@ export function initVoletPj(): void {
       for (const f of fichesDePj(bib, parent)) {
         const l = el('div', 'cartes-ligne'); l.style.paddingLeft = `${4 + niveau * 14}px`; // retrait
         const nom = el('button', 'cartes-nom pj-nom'); nom.type = 'button';
-        nom.append(el('span', 'pj-titre', f.nom), el('span', 'pj-detail', [f.culture, f.vocation].filter((x) => x).join(' · ')));
+        const pastille = el('span', 'pj-pastille'); pastille.style.setProperty('--jeton-teinte', String(teinteDePerso(f.id))); // sa couleur
+        nom.append(pastille, el('span', 'pj-titre', f.nom), el('span', 'pj-detail', [f.culture, f.vocation].filter((x) => x).join(' · ')));
         const aGlisse = armerGlisser(l, () => ({ fiche: { jeu: 'anneau', persoId: f.id }, nom: f.nom }), () => undefined, () => ({ zone: 'pj', kind: 'perso', id: f.id, nom: f.nom })); // glisser : sur la table (pose la fiche) ou dans un dossier
         nom.addEventListener('click', () => { if (!aGlisse()) void ouvrir(f.id); });
         const crayon = el('button', 'icon-btn cartes-plus', '✎'); crayon.type = 'button'; crayon.title = 'Renommer'; crayon.setAttribute('aria-label', `Renommer ${f.nom}`);
@@ -96,7 +99,7 @@ export function initVoletPj(): void {
 
   // « Nouveau personnage » : une fiche vierge dans le dossier choisi, ouverte tout de suite (on la remplit à la main).
   byId('btn-pj-anneau-nouveau').addEventListener('click', () => {
-    const f = { ...ficheVierge(nouvelId(), 'Nouveau personnage', Date.now()), dossier: courant }; // fiche vide
+    const f = { ...ficheVierge(nouvelId(), 'Nouveau personnage', Date.now()), dossier: courant, teinte: teinteSuivante(bibliotheque().fiches.map((x) => x.teinte)) }; // fiche vide, avec une couleur bien différente des autres
     if (courant !== null) ouverts.add(courant); // montre le dossier où elle arrive
     appliquer(ajouterFiche(bibliotheque(), f)); // rangée en tête
     void ouvrir(f.id); // montre la fiche

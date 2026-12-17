@@ -1,11 +1,14 @@
 // Jetons de personnages : la bande discrète de médaillons (un par fiche posée sur la table) et les jetons ronds posés sur la table.
 // Glisser un médaillon vers la table pose un jeton. Un jeton est verrouillé par défaut ; appui long ou clic droit : menu radial.
-import { bibliotheque, ficheDe, surChangement } from '../state/pjAnneau'; // bibliothèque partagée
-import { angleVers, largeurJeton, orienterJeton, abrege, deplacerJeton, garderJetons, ordreJeton, pincerJeton, poserJeton, redimensionnerJeton, retirerJeton, teinte, type ObjetJeton } from '../table/jetons'; // données des jetons
+import { bibliotheque, ficheDe, remplacerBibliotheque, surChangement, teinteDePerso } from '../state/pjAnneau'; // bibliothèque partagée
+import { angleVers, largeurJeton, orienterJeton, abrege, deplacerJeton, garderJetons, ordreJeton, pincerJeton, poserJeton, redimensionnerJeton, retirerJeton, type ObjetJeton } from '../table/jetons'; // données des jetons
 import type { EtatTable } from '../table/etat'; // état de la table
 import { versCanevas } from '../table/vue'; // géométrie de la vue
 import { armerGlisser, brancherDepot, type Glissee } from '../ui/pontCartes'; // glisser depuis un médaillon
 import { ouvrirRadial, radialOuvert, type EntreeRadial } from '../ui/menuRadial'; // menu radial
+import { colorerFiche } from '../pj/anneau'; // changer une couleur
+import { COULEURS_PERSO } from '../pj/couleurs'; // couleurs au choix
+import { choisirAction } from '../ui/dialogue'; // choix dans une liste
 import { showToast } from '../ui/toast'; // messages
 
 // Ce que la table fournit.
@@ -43,7 +46,7 @@ export function initJetons(f: FournituresJetons): JetonsTable {
 
   // Peint un rond (jeton ou médaillon) : teinte du personnage et nom abrégé.
   const peindre = (el: HTMLElement, persoId: string): void => {
-    el.style.setProperty('--jeton-teinte', String(teinte(persoId))); // couleur propre au personnage
+    el.style.setProperty('--jeton-teinte', String(teinteDePerso(persoId))); // couleur propre au personnage
     const t = document.createElement('span'); t.className = 'jeton-texte'; t.textContent = abrege(nomDe(persoId)); el.replaceChildren(t); // texte sûr, gravé
     el.title = nomDe(persoId); // nom entier au survol
   };
@@ -51,7 +54,7 @@ export function initJetons(f: FournituresJetons): JetonsTable {
   // Place un jeton.
   const placer = (o: ObjetJeton, d: Dessin): void => {
     d.el.style.cssText = `left:${o.x}px;top:${o.y}px;width:${o.w}px;height:${o.w}px;z-index:${o.z};font-size:${o.w * 0.36}px`; // place (le repère est déjà zoomé)
-    d.el.style.setProperty('--jeton-teinte', String(teinte(o.persoId))); // couleur
+    d.el.style.setProperty('--jeton-teinte', String(teinteDePerso(o.persoId))); // couleur
     d.el.classList.toggle('en-edition', o.id === choisi); // marque
     d.el.classList.toggle('selection', o.id === selection); // jeton sélectionné
     d.el.style.setProperty('--lisere', `${1.5 / zoom()}px`); // liseré de sélection : 1,5 px à l'écran quel que soit le zoom
@@ -74,6 +77,7 @@ export function initJetons(f: FournituresJetons): JetonsTable {
     l.push({ libelle: 'La fiche', signe: '▭', action: () => f.voirFiche(o.persoId) }); // recadre sur la fiche posée ou l'ouvre en grand
     if (choisi === id) l.push({ libelle: 'Terminer', signe: '✓', action: () => choisir(null) });
     else l.push({ libelle: 'Taille', signe: '⤢', action: () => choisir(id) }); // poignées et pincement
+    l.push({ libelle: 'Couleur', signe: '●', action: () => { void (async () => { const c = await choisirAction(`Couleur de « ${nomDe(o.persoId)} »`, COULEURS_PERSO.map((x) => x.nom)); if (c !== null) remplacerBibliotheque(colorerFiche(bibliotheque(), o.persoId, COULEURS_PERSO[c].teinte), 'table:jetons'); })(); } }); // couleur du personnage (partout)
     l.push({ libelle: 'Orientation', signe: '➤', action: () => orienter(id) }); // la flèche suit la souris, un clic valide
     if (o.angle !== null) l.push({ libelle: 'Sans flèche', signe: '○', action: () => { remplacer(orienterJeton(o, null)); modifie(); } });
     l.push({ libelle: 'Devant', signe: '▲', action: () => { etat.jetons = ordreJeton(etat.jetons, id, f.zExtremes().max + 1); modifie(); } });
@@ -184,7 +188,7 @@ export function initJetons(f: FournituresJetons): JetonsTable {
   // Bande de médaillons : un par personnage dont la fiche est posée sur la table.
   let signature = ''; // personnages et noms déjà montrés (pour ne pas tout refaire inutilement)
   const medaillons = (): void => {
-    const sig = etat.fiches.map((x) => `${x.persoId}:${nomDe(x.persoId)}`).join('|'); // ce qui compte
+    const sig = etat.fiches.map((x) => `${x.persoId}:${nomDe(x.persoId)}:${teinteDePerso(x.persoId)}`).join('|'); // ce qui compte
     if (sig === signature) return; signature = sig;
     bande.replaceChildren();
     const vus = new Set<string>();
