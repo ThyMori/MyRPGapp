@@ -92,3 +92,6 @@ L'**infobulle** (survol d'un dé ; au doigt, un premier toucher) donne le détai
 
 ### Barre de dés sur téléphone (0.89.0)
 Sur écran étroit (moins de 700 px) ou téléphone en paysage, la barre change de disposition : les **dés en colonne sur le bord gauche** (sous le bouton ≡, défilable si l'écran est bas, ⚙ en dessous) et la **boîte « Modifier » en bas** (valeur, ADV/DIS, ±), pour que tout soit à portée de pouce. Le bouton du haut de la colonne **replie** les dés (il ne reste que lui) et la boîte Modifier se replie avec. Grand écran : barre horizontale en bas, inchangée. Essayé en émulation tactile (Pixel 7), pas sur un vrai téléphone.
+
+### Bouton « Tout voir » et boutons flottants (0.90.0)
+Le bouton **Tout voir** passe en haut à droite (dans le coin des jetons) : il n'est plus jamais recouvert par la barre de dés. Sur téléphone, la colonne de dés se place juste à droite du volet quand il est ouvert (paysage), et la barre de mesure et la mesure à la volée se décalent pour rester visibles. Vérifié en émulation tactile (portrait et paysage) : aucun bouton flottant n'est masqué.
