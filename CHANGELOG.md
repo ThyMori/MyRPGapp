@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.93.3 — 2026-12-17
+- Chat : descend automatiquement à chaque message
+
 ## 0.93.2 — 2026-12-17
 - Jet de fiche : seuil à 75 % de la table (largeur ou hauteur)
 

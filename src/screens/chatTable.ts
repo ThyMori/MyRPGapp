@@ -81,12 +81,12 @@ export function initChat(f: FournituresChat): ChatTable {
 
   // Ajoute un message à l'historique et à l'écran.
   const poser = (m: MessageChat): void => {
-    const collee = liste.scrollHeight - liste.scrollTop - liste.clientHeight < 40; // lecture en bas : on suit
     const avant = chat.messages.length;
     chat.messages = ajouterMessage(chat.messages, m);
     dessiner(m);
     if (chat.messages.length === avant) liste.firstElementChild?.remove(); // plafond atteint : le plus ancien disparaît aussi de l'écran
-    if (collee) enBas();
+    enBas(); // toujours descendre au dernier message (pour ne rien rater)
+    requestAnimationFrame(enBas); // et après la mise en page (étiquettes de dés plus hautes)
     if (!chat.ouvert) { nonLus++; majBadge(); }
     f.sauver();
   };
@@ -100,7 +100,7 @@ export function initChat(f: FournituresChat): ChatTable {
   };
   const ouvrir = (oui: boolean): void => {
     chat.ouvert = oui; afficherEtat();
-    if (oui) { nonLus = 0; majBadge(); rafraichirQui(); enBas(); }
+    if (oui) { nonLus = 0; majBadge(); rafraichirQui(); enBas(); requestAnimationFrame(enBas); }
     f.sauver();
   };
   bouton.addEventListener('click', () => ouvrir(!chat.ouvert));

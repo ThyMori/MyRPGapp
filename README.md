@@ -111,3 +111,6 @@ L'**ascenseur du chat** est noir (plus discret).
 
 ### Jets de fiche automatisés (0.93.1)
 L'étiquette d'un jet dans le chat montre **une pastille par dé** (le dé du Destin est entouré ; un dé écarté ou compté pour 0 est atténué et barré), puis le **verdict en grand : Réussite / Grande réussite / Réussite extraordinaire en vert, Échec en rouge**, et le **total en petit** (info). Le rang n'est plus écrit. Les jets de compétence sont **entièrement automatiques** : **compétence favorite = dé du Destin favorisé** (deux dés, on garde le meilleur ; ADV de la barre aussi, DIS annule la faveur), **Épuisé** (1 à 3 comptent 0), **Mélancolique** (Œil = échec automatique). **Le lancer n'a lieu que si la largeur ou la hauteur de la feuille prend au moins 75 % de la table** (fiche en grand, ou fiche posée assez zoomée) ; en dessous, toucher une compétence montre seulement son rappel de règle. Les jets de dés ordinaires ont aussi une pastille par dé.
+
+### Chat : défilement automatique (0.93.3)
+Le chat **descend toujours au dernier message** (paroles, étiquettes de dés arrivées après l'arrêt des dés) et à l'ouverture du panneau.
