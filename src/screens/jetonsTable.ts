@@ -1,14 +1,14 @@
 // Jetons de personnages : la bande discrète de médaillons (un par fiche posée sur la table) et les jetons ronds posés sur la table.
 // Glisser un médaillon vers la table pose un jeton. Un jeton est verrouillé par défaut ; appui long ou clic droit : menu radial.
 import { bibliotheque, ficheDe, remplacerBibliotheque, surChangement, teinteDePerso } from '../state/pjAnneau'; // bibliothèque partagée
-import { angleVers, largeurJeton, orienterJeton, abrege, deplacerJeton, garderJetons, ordreJeton, pincerJeton, poserJeton, redimensionnerJeton, retirerJeton, type ObjetJeton } from '../table/jetons'; // données des jetons
+import { associerJetons, dissocierJeton, jetonSous, persosDe, angleVers, largeurJeton, orienterJeton, abrege, deplacerJeton, garderJetons, ordreJeton, pincerJeton, poserJeton, redimensionnerJeton, retirerJeton, type ObjetJeton } from '../table/jetons'; // données des jetons
 import type { EtatTable } from '../table/etat'; // état de la table
 import { versCanevas } from '../table/vue'; // géométrie de la vue
 import { armerGlisser, brancherDepot, type Glissee } from '../ui/pontCartes'; // glisser depuis un médaillon
 import { ouvrirRadial, radialOuvert, type EntreeRadial } from '../ui/menuRadial'; // menu radial
 import { colorerFiche } from '../pj/anneau'; // changer une couleur
 import { COULEURS_PERSO } from '../pj/couleurs'; // couleurs au choix
-import { choisirAction } from '../ui/dialogue'; // choix dans une liste
+import { choisirAction, confirmer } from '../ui/dialogue'; // choix dans une liste
 import { showToast } from '../ui/toast'; // messages
 
 // Ce que la table fournit.
@@ -55,6 +55,7 @@ export function initJetons(f: FournituresJetons): JetonsTable {
   const placer = (o: ObjetJeton, d: Dessin): void => {
     d.el.style.cssText = `left:${o.x}px;top:${o.y}px;width:${o.w}px;height:${o.w}px;z-index:${o.z};font-size:${o.w * 0.36}px`; // place (le repère est déjà zoomé)
     d.el.style.setProperty('--jeton-teinte', String(teinteDePerso(o.persoId))); // couleur
+    if (o.liens.length > 0) d.el.style.setProperty('--fond-jeton', camembert(persosDe(o))); else d.el.style.removeProperty('--fond-jeton'); // camembert si plusieurs personnages
     d.el.classList.toggle('en-edition', o.id === choisi); // marque
     d.el.classList.toggle('selection', o.id === selection); // jeton sélectionné
     d.el.style.setProperty('--lisere', `${1.5 / zoom()}px`); // liseré de sélection : 1,5 px à l'écran quel que soit le zoom
@@ -66,22 +67,43 @@ export function initJetons(f: FournituresJetons): JetonsTable {
     if (d.grip) d.grip.style.cssText = `width:${36 / z}px;height:${36 / z}px;font-size:${18 / z}px;right:${-12 / z}px;bottom:${-12 / z}px`;
     d.el.style.outline = o.id === choisi ? `${2 / z}px solid var(--accent)` : ''; // cadre de sélection
   };
-  const etiqueter = (o: ObjetJeton, d: Dessin): void => { // texte (garde les boutons d'édition)
-    let t = d.el.querySelector<HTMLElement>('.jeton-texte'); if (!t) { t = document.createElement('span'); t.className = 'jeton-texte'; d.el.prepend(t); }
-    t.textContent = abrege(nomDe(o.persoId)); d.el.title = nomDe(o.persoId); // texte sûr
+  const etiqueter = (o: ObjetJeton, d: Dessin): void => { // texte, ou parts de camembert (garde les boutons d'édition)
+    const ids = persosDe(o); // un ou plusieurs personnages
+    d.el.querySelectorAll('.jeton-texte, .jeton-part').forEach((x) => x.remove()); // refait
+    d.el.title = ids.map(nomDe).join(' + '); // noms entiers au survol
+    if (ids.length === 1) { const t = document.createElement('span'); t.className = 'jeton-texte'; t.textContent = abrege(nomDe(ids[0])); d.el.prepend(t); return; } // texte sûr
+    const n = ids.length; ids.forEach((id, i) => { // une part par personnage : initiales au milieu de la part
+      const a = ((i + 0.5) / n) * 2 * Math.PI; // direction du milieu de la part (0 = haut, sens horaire)
+      const t = document.createElement('span'); t.className = 'jeton-part'; t.textContent = abrege(nomDe(id)).slice(0, 2); // texte sûr
+      t.style.left = `${50 + 30 * Math.sin(a)}%`; t.style.top = `${50 - 30 * Math.cos(a)}%`; d.el.prepend(t);
+    });
+  };
+  // Fond « camembert » : une couleur par personnage, séparées d'un trait sombre.
+  const camembert = (ids: string[]): string => {
+    const n = ids.length; const part = 360 / n;
+    return `conic-gradient(${ids.map((id, i) => { const c = `hsl(${teinteDePerso(id)} 55% 42%)`; const a = i * part; const z = (i + 1) * part; return `${c} ${a + 0.8}deg ${z - 0.8}deg, hsl(0 0% 8%) ${z - 0.8}deg ${z + 0.8}deg`; }).join(', ')})`;
+  };
+  // Choisit un personnage parmi ceux d'un jeton (direct s'il n'y en a qu'un).
+  const choisirPerso = async (titre: string, ids: string[]): Promise<string | null> => {
+    if (ids.length === 1) return ids[0]; // un seul
+    const c = await choisirAction(titre, ids.map(nomDe)); return c === null ? null : ids[c];
   };
 
   const entrees = (id: string): EntreeRadial[] => {
     const o = trouver(id); if (!o) return []; // disparu
     const l: EntreeRadial[] = [];
-    l.push({ libelle: 'La fiche', signe: '▭', action: () => f.voirFiche(o.persoId) }); // recadre sur la fiche posée ou l'ouvre en grand
+    const ids = persosDe(o); // personnages du jeton
+    l.push({ libelle: 'La fiche', signe: '▭', action: () => { void choisirPerso('Quelle fiche ?', ids).then((p) => { if (p) f.voirFiche(p); }); } }); // recadre sur la fiche posée ou l'ouvre en grand
     if (choisi === id) l.push({ libelle: 'Terminer', signe: '✓', action: () => choisir(null) });
     else l.push({ libelle: 'Taille', signe: '⤢', action: () => choisir(id) }); // poignées et pincement
-    l.push({ libelle: 'Couleur', signe: '●', action: () => { void (async () => { const c = await choisirAction(`Couleur de « ${nomDe(o.persoId)} »`, COULEURS_PERSO.map((x) => x.nom)); if (c !== null) remplacerBibliotheque(colorerFiche(bibliotheque(), o.persoId, COULEURS_PERSO[c].teinte), 'table:jetons'); })(); } }); // couleur du personnage (partout)
+    l.push({ libelle: 'Couleur', signe: '●', action: () => { void (async () => { const p = await choisirPerso('Quelle couleur changer ?', ids); if (!p) return; const c = await choisirAction(`Couleur de « ${nomDe(p)} »`, COULEURS_PERSO.map((x) => x.nom)); if (c !== null) remplacerBibliotheque(colorerFiche(bibliotheque(), p, COULEURS_PERSO[c].teinte), 'table:jetons'); })(); } }); // couleur du personnage (partout)
     l.push({ libelle: 'Orientation', signe: '➤', action: () => orienter(id) }); // la flèche suit la souris, un clic valide
     if (o.angle !== null) l.push({ libelle: 'Sans flèche', signe: '○', action: () => { remplacer(orienterJeton(o, null)); modifie(); } });
-    l.push({ libelle: 'Devant', signe: '▲', action: () => { etat.jetons = ordreJeton(etat.jetons, id, f.zExtremes().max + 1); modifie(); } });
-    l.push({ libelle: 'Derrière', signe: '▼', action: () => { etat.jetons = ordreJeton(etat.jetons, id, f.zExtremes().min - 1); modifie(); } });
+    l.push({ libelle: 'Ordre', signe: '⇅', sous: [
+      { libelle: 'Devant', signe: '▲', action: () => { etat.jetons = ordreJeton(etat.jetons, id, f.zExtremes().max + 1); modifie(); } },
+      { libelle: 'Derrière', signe: '▼', action: () => { etat.jetons = ordreJeton(etat.jetons, id, f.zExtremes().min - 1); modifie(); } },
+    ] });
+    if (ids.length > 1) l.push({ libelle: 'Dissocier', signe: '✂', action: () => { void choisirPerso('Dissocier lequel ?', ids).then((p) => { if (!p) return; etat.jetons = dissocierJeton(etat.jetons, id, p, crypto.randomUUID()); modifie(); showToast(`« ${nomDe(p)} » retrouve son propre jeton.`, 'ok'); }); } }); // le personnage retiré reçoit son jeton à côté
     l.push({ libelle: 'Supprimer', signe: '🗑', danger: true, action: () => { etat.jetons = retirerJeton(etat.jetons, id); if (choisi === id) choisi = null; if (selection === id) selection = null; modifie(); } }); // seulement ce jeton
     return l;
   };
@@ -156,7 +178,12 @@ export function initJetons(f: FournituresJetons): JetonsTable {
         if (ev.pointerId !== e.pointerId) return;
         window.clearTimeout(minuteur); el.classList.remove('orientation');
         el.removeEventListener('pointermove', bouge); el.removeEventListener('pointerup', fin); el.removeEventListener('pointercancel', fin);
-        if (mode !== 'attente') { f.sauver(); return; } // déplacé ou orienté : enregistré
+        if (mode !== 'attente') { // déplacé ou orienté : enregistré
+          f.sauver();
+          const moi = trouver(o.id); const dessous = mode === 'deplacer' && moi ? jetonSous(etat.jetons, moi) : null; // lâché sur un autre jeton ?
+          if (moi && dessous) void confirmer('Associer les jetons ?', `« ${persosDe(moi).map(nomDe).join(' + ')} » et « ${persosDe(dessous).map(nomDe).join(' + ')} » ne feront plus qu'un jeton en camembert aux couleurs de chacun.`, 'Associer').then((ok) => { if (!ok) return; etat.jetons = associerJetons(etat.jetons, dessous.id, moi.id); if (selection === moi.id) selection = dessous.id; modifie(); });
+          return;
+        }
         if (performance.now() - t0 > 350) return; // appui long sans mouvement : rien
         const maintenant = performance.now(); // un toucher bref
         if (dernierTap && dernierTap.id === o.id && maintenant - dernierTap.t < 350 && Math.hypot(derX - dernierTap.x, derY - dernierTap.y) < 24) { dernierTap = null; ouvrirRadial(table, ev.clientX, ev.clientY, entrees(o.id)); } // double toucher : menu radial
