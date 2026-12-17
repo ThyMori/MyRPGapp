@@ -207,7 +207,7 @@ export function initTable(): void {
     if (!d || !e.isPrimary || performance.now() - d.t > 350 || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 8) { dernier = null; return; } // trop long ou déplacé : pas un tap
     const cible = document.elementFromPoint(e.clientX, e.clientY); // où on a touché (la table capture le pointeur : e.target serait elle)
     if (cible?.closest('input, textarea, button, select, [contenteditable], .fp-hex-carte, .fp-aide, .fp-menu, .fp-bulle, .fp-option, .tb-radial, .fiche-edition, .poignee')) { dernier = null; return; } // un champ : le double-clic garde l'édition
-    if (cible?.closest('[data-objet-type="jeton"]')) { dernier = null; return; } // un jeton gère lui-même son double toucher (menu radial)
+    if (cible?.closest('[data-objet-type="jeton"]:not(.jeton-petit)')) { dernier = null; return; } // un jeton gère lui-même son double toucher (menu radial)
     const maintenant = performance.now();
     if (!dernier || maintenant - dernier.t > 350 || Math.hypot(e.clientX - dernier.x, e.clientY - dernier.y) > 24) { dernier = { t: maintenant, x: e.clientX, y: e.clientY }; return; } // premier tap
     dernier = null; // deuxième tap

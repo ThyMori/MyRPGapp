@@ -443,3 +443,5 @@ body.glisse-carte { cursor: grabbing; user-select: none; -webkit-user-select: no
 
 .trace-evt { fill: var(--bg-raised); stroke: var(--trace); stroke-width: calc(1.2px * var(--zi, 1)); }
 .trace-evt-num { fill: var(--text); font-size: calc(9px * var(--zi, 1)); font-weight: 700; pointer-events: none; }
+
+.objet-jeton.jeton-petit { cursor: zoom-in; } /* jeton trop petit à l'écran : protégé, double-clic pour zoomer */

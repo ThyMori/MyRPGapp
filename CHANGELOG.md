@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.101.1 — 2026-12-17
+- Jetons : protégés contre le déplacement quand ils font moins de 32 px à l'écran
+
 ## 0.101.0 — 2026-12-17
 - Voyage : événements créés sur un hexagone de l'itinéraire (pastilles sur la fiche et le tracé), itinéraire en lecture seule quand il vient d'une carte
 

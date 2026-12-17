@@ -1,7 +1,7 @@
 // Jetons de personnages : la bande discrète de médaillons (un par fiche posée sur la table) et les jetons ronds posés sur la table.
 // Glisser un médaillon vers la table pose un jeton. Un jeton est verrouillé par défaut ; appui long ou clic droit : menu radial.
 import { bibliotheque, ficheDe, remplacerBibliotheque, surChangement, teinteDePerso } from '../state/pjAnneau'; // bibliothèque partagée
-import { associerJetons, dissocierJeton, jetonSous, persosDe, angleVers, largeurJeton, orienterJeton, abrege, deplacerJeton, garderJetons, ordreJeton, pincerJeton, poserJeton, redimensionnerJeton, retirerJeton, type ObjetJeton } from '../table/jetons'; // données des jetons
+import { jetonDeplacable, associerJetons, dissocierJeton, jetonSous, persosDe, angleVers, largeurJeton, orienterJeton, abrege, deplacerJeton, garderJetons, ordreJeton, pincerJeton, poserJeton, redimensionnerJeton, retirerJeton, type ObjetJeton } from '../table/jetons'; // données des jetons
 import type { EtatTable } from '../table/etat'; // état de la table
 import { versCanevas } from '../table/vue'; // géométrie de la vue
 import { armerGlisser, brancherDepot, type Glissee } from '../ui/pontCartes'; // glisser depuis un médaillon
@@ -56,6 +56,7 @@ export function initJetons(f: FournituresJetons): JetonsTable {
     d.el.style.cssText = `left:${o.x}px;top:${o.y}px;width:${o.w}px;height:${o.w}px;z-index:${o.z};font-size:${o.w * 0.36}px`; // place (le repère est déjà zoomé)
     d.el.style.setProperty('--jeton-teinte', String(teinteDePerso(o.persoId))); // couleur
     if (o.liens.length > 0) d.el.style.setProperty('--fond-jeton', camembert(persosDe(o))); else d.el.style.removeProperty('--fond-jeton'); // camembert si plusieurs personnages
+    d.el.classList.toggle('jeton-petit', !jetonDeplacable(o.w, zoom())); // trop petit à l'écran : protégé (le glisser déplace la table)
     d.el.classList.toggle('en-edition', o.id === choisi); // marque
     d.el.classList.toggle('selection', o.id === selection); // jeton sélectionné
     d.el.style.setProperty('--lisere', `${1.5 / zoom()}px`); // liseré de sélection : 1,5 px à l'écran quel que soit le zoom
@@ -156,6 +157,7 @@ export function initJetons(f: FournituresJetons): JetonsTable {
     // Gestes : toucher = sélectionner ; glisser = déplacer ; appui long puis glisser = orienter ; double toucher = menu radial.
     el.addEventListener('pointerdown', (e) => {
       if (e.button !== 0 || choisi === o.id) return; // clic droit : menu ; en redimensionnement, le calque s'en occupe
+      if (!jetonDeplacable(trouver(o.id)?.w ?? o.w, zoom())) return; // trop petit à l'écran : protégé, le geste va à la table (déplacement de la vue, double-clic pour zoomer)
       e.stopPropagation(); // la table ne bouge pas
       el.setPointerCapture(e.pointerId);
       selection = o.id; for (const [i, x] of dessins) x.el.classList.toggle('selection', i === o.id); // sélectionné tout de suite

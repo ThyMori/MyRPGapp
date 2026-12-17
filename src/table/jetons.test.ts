@@ -65,3 +65,11 @@ describe('jetons de personnages', () => {
     expect(nettoyerJetons([{ type: 'jeton', id: 'x', persoId: 'p', liens: ['p', 'q', 'q', 3] }])[0].liens).toEqual(['q']); // lu du stockage
   });
 });
+
+import { JETON_PX_MIN, jetonDeplacable } from './jetons';
+describe('protection des petits jetons', () => {
+  it("un jeton plus petit que le plancher à l'écran ne se déplace pas", () => {
+    expect(jetonDeplacable(40, 1)).toBe(true); expect(jetonDeplacable(40, 0.5)).toBe(false); expect(jetonDeplacable(JETON_PX_MIN, 1)).toBe(true);
+    expect(jetonDeplacable(100, 0.3)).toBe(false); expect(jetonDeplacable(100, 0.32)).toBe(true); expect(jetonDeplacable(NaN, 1)).toBe(false);
+  });
+});

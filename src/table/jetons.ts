@@ -5,6 +5,12 @@ import { OBJETS_MAX, type ObjetCarte } from './objets'; // plafond d'objets, car
 
 export const JETON_W_MIN = 8; // diamètre minimal (unités du canevas)
 export const JETON_W_MAX = 4000; // diamètre maximal
+export const JETON_PX_MIN = 32; // diamètre minimal À L'ÉCRAN pour qu'un jeton se déplace (un doigt ou une souris le saisit alors sans hésiter) ; en dessous, le glisser déplace la table
+
+// Le jeton (diamètre w en unités du canevas) est-il assez grand à l'écran pour être déplacé ?
+export function jetonDeplacable(w: number, zoom: number): boolean {
+  return Number.isFinite(w) && Number.isFinite(zoom) && w * zoom >= JETON_PX_MIN;
+}
 
 // Un jeton posé. (x, y) = coin haut gauche de son carré englobant, w = diamètre.
 export interface ObjetJeton {
