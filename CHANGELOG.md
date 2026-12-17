@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.90.1 — 2026-12-17
+- Au doigt, un seul toucher efface le jet (plus de premier toucher infobulle), tolérance de 20 px
+
 ## 0.90.0 — 2026-12-17
 - Tout voir en haut à droite (plus recouvert par les dés), colonne de dés décalée du volet en paysage, mesures décalées sur téléphone
 

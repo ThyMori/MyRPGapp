@@ -95,3 +95,6 @@ Sur écran étroit (moins de 700 px) ou téléphone en paysage, la barre change 
 
 ### Bouton « Tout voir » et boutons flottants (0.90.0)
 Le bouton **Tout voir** passe en haut à droite (dans le coin des jetons) : il n'est plus jamais recouvert par la barre de dés. Sur téléphone, la colonne de dés se place juste à droite du volet quand il est ouvert (paysage), et la barre de mesure et la mesure à la volée se décalent pour rester visibles. Vérifié en émulation tactile (portrait et paysage) : aucun bouton flottant n'est masqué.
+
+### Toucher un dé efface le jet (0.91.0)
+Au doigt, **un seul toucher** sur un dé efface tout le jet (les dés s'enfoncent dans la table), comme le clic à la souris. Le premier toucher qui ne faisait qu'afficher une infobulle est supprimé : au doigt, le détail et le total sont dans la fenêtre du bas. Tolérance de mouvement du doigt : 20 px (8 px à la souris).

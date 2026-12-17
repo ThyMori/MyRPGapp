@@ -35,8 +35,6 @@ export function initDes(f: FournituresDes): void {
   const dessins = new Map<string, HTMLElement>(); // id du jet → son dessin
   const enfonce = new Set<string>(); // jets en train de s'enfoncer
   let bulle: HTMLElement | null = null; // infobulle
-  let montre: string | null = null; // jet dont l'infobulle est montrée au doigt
-  let minuteurBulle: number | undefined;
   const rng = (): number => Math.random();
 
   // ---------- 3D à la demande ----------
@@ -76,14 +74,7 @@ export function initDes(f: FournituresDes): void {
     f.resultat.hidden = false;
   };
   f.resultat.addEventListener('click', () => { f.resultat.hidden = true; }); // toucher la fenêtre la masque jusqu'au prochain lancer
-  // Au doigt (pas de survol) : un premier toucher sur un jet montre son infobulle.
-  const montrerBulle = (j: ObjetJet, x: number, y: number): void => {
-    cacherBulle(); bulle = document.createElement('div'); bulle.className = 'des-bulle'; remplir(bulle, j); table.append(bulle);
-    const r = table.getBoundingClientRect();
-    bulle.style.left = `${Math.max(4, Math.min(x - r.left + 14, r.width - bulle.offsetWidth - 6))}px`; bulle.style.top = `${Math.max(4, Math.min(y - r.top + 14, r.height - bulle.offsetHeight - 6))}px`;
-    window.clearTimeout(minuteurBulle); minuteurBulle = window.setTimeout(cacherBulle, 6000);
-  };
-  const cacherBulle = (): void => { bulle?.remove(); bulle = null; montre = null; window.clearTimeout(minuteurBulle); };
+  const cacherBulle = (): void => { bulle?.remove(); bulle = null; };
   const placerBulle = (e: PointerEvent): void => {
     if (!bulle) return;
     const r = table.getBoundingClientRect();
@@ -143,7 +134,7 @@ export function initDes(f: FournituresDes): void {
     window.setTimeout(finir, 700 + pos.length * 40 + 30);
   };
 
-  // Gestes d'un dé : survol (infobulle), toucher = effacer le jet (au toucher : un premier toucher montre le résultat).
+  // Gestes d'un dé : survol (infobulle), un clic ou un seul toucher efface tout le jet.
   const brancher = (racine: HTMLElement, j: ObjetJet): void => {
     racine.addEventListener('pointerenter', (e) => {
       if (e.pointerType !== 'mouse' || enfonce.has(j.id)) return;
@@ -154,11 +145,10 @@ export function initDes(f: FournituresDes): void {
     racine.addEventListener('pointerdown', (e) => {
       if (e.button !== 0) return;
       e.stopPropagation(); // la table ne bouge pas
-      const x0 = e.clientX, y0 = e.clientY, t0 = performance.now(), tactile = e.pointerType !== 'mouse';
+      const x0 = e.clientX, y0 = e.clientY, t0 = performance.now(), tolerance = e.pointerType === 'mouse' ? 8 : 20; // un doigt bouge toujours un peu
       const fin = (ev: PointerEvent): void => {
         window.removeEventListener('pointerup', fin, true); window.removeEventListener('pointercancel', annule, true);
-        if (Math.hypot(ev.clientX - x0, ev.clientY - y0) > 8 || performance.now() - t0 > 600) return; // glissé ou appui long : rien
-        if (tactile && montre !== j.id) { montre = j.id; montrerBulle(j, ev.clientX, ev.clientY); return; } // doigt : un premier toucher montre le détail
+        if (Math.hypot(ev.clientX - x0, ev.clientY - y0) > tolerance || performance.now() - t0 > 700) return; // glissé ou appui long : rien
         effacer(j);
       };
       const annule = (): void => { window.removeEventListener('pointerup', fin, true); window.removeEventListener('pointercancel', annule, true); };
