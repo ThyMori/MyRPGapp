@@ -50,6 +50,8 @@ export interface EtatDes {
   reglages: ReglagesDes; // réglages courants
   dernier: Choix; // dernier choix de dés (ancien réglage, gardé pour les anciennes sauvegardes)
   barreRepliee: boolean; // la barre de dés du bas est repliée
+  modif: number; // modificateur du prochain jet (boîte « Modifier »)
+  mode: ModeJet; // avantage / désavantage du prochain jet
 }
 
 // Valeurs de départ.
@@ -57,7 +59,7 @@ export function reglagesDepart(): ReglagesDes {
   return { matiere: 'resine', taille: 'moyen', couleur: 'noir', anneau: false, runes: false };
 }
 export function etatDesDepart(): EtatDes {
-  return { reglages: reglagesDepart(), dernier: { d20: 1 }, barreRepliee: false };
+  return { reglages: reglagesDepart(), dernier: { d20: 1 }, barreRepliee: false, modif: 0, mode: 'normal' };
 }
 
 // Un identifiant parmi une liste, sinon le repli.
@@ -89,10 +91,15 @@ export function nettoyerChoix(brut: unknown): Choix {
   return choix;
 }
 
+// Un modificateur lu du stockage : entier entre -MODIF_MAX et MODIF_MAX.
+export function modifSur(v: unknown): number {
+  return typeof v === 'number' && Number.isFinite(v) ? Math.max(-MODIF_MAX, Math.min(MODIF_MAX, Math.round(v))) : 0;
+}
+
 // Remet l'état des dés en ordre.
 export function nettoyerEtatDes(brut: unknown): EtatDes {
   const o = typeof brut === 'object' && brut !== null ? (brut as Record<string, unknown>) : {};
-  return { reglages: nettoyerReglages(o.reglages), dernier: nettoyerChoix(o.dernier), barreRepliee: o.barreRepliee === true };
+  return { reglages: nettoyerReglages(o.reglages), dernier: nettoyerChoix(o.dernier), barreRepliee: o.barreRepliee === true, modif: modifSur(o.modif), mode: o.mode === 'adv' || o.mode === 'dis' ? o.mode : 'normal' };
 }
 
 // Nombre total de dés d'un choix.
@@ -129,6 +136,7 @@ export interface DeTire {
   type: TypeDe;
   valeur: number; // valeur numérique (d100 : 1 à 100)
   face: number; // face (= valeur, sauf D12 Anneau)
+  ecarte?: boolean; // dé non retenu (avantage / désavantage) : il reste sur la table mais ne compte pas
 }
 
 // Valeur comptée d'une face du D12 Anneau.
@@ -163,12 +171,12 @@ export function tirer(c: Choix, r: ReglagesDes, rng: () => number): DeTire[] {
 
 // Un dé physique à dessiner : le d100 en donne deux (dizaines et unités).
 export type Forme = 'd2' | 'd4' | 'd6' | 'd6s' | 'd8' | 'd10' | 'dizaines' | 'unites' | 'd12' | 'd12a' | 'd20';
-export interface DePhysique { forme: Forme; face: number } // face : 1..n ; unités et dizaines : 0..9
+export interface DePhysique { forme: Forme; face: number; ecarte?: boolean } // face : 1..n ; unités et dizaines : 0..9
 export function desPhysiques(des: readonly DeTire[]): DePhysique[] {
   const r: DePhysique[] = [];
   for (const d of des) {
-    if (d.type === 'd100') { const v = d.valeur === 100 ? 0 : d.valeur; r.push({ forme: 'dizaines', face: Math.floor(v / 10) }, { forme: 'unites', face: v % 10 }); }
-    else r.push({ forme: d.type, face: d.face });
+    if (d.type === 'd100') { const v = d.valeur === 100 ? 0 : d.valeur; r.push({ forme: 'dizaines', face: Math.floor(v / 10), ...(d.ecarte ? { ecarte: true } : {}) }, { forme: 'unites', face: v % 10, ...(d.ecarte ? { ecarte: true } : {}) }); }
+    else r.push({ forme: d.type, face: d.face, ...(d.ecarte ? { ecarte: true } : {}) });
   }
   return r;
 }
@@ -201,20 +209,33 @@ export function texteValeur(d: DeTire): string {
   return String(d.valeur);
 }
 
+// Mode d'un jet : normal, avantage (le meilleur de deux dés) ou désavantage (le moins bon).
+export type ModeJet = 'normal' | 'adv' | 'dis';
+export const MODIF_MAX = 999; // le modificateur reste entre -999 et 999
+
+// Texte d'un modificateur : « +2 », « −5 », ou « 0 ».
+export function texteModif(m: number): string {
+  return m > 0 ? `+${m}` : m < 0 ? `−${-m}` : '0';
+}
+
 // Résumé d'un jet.
 export interface Resume {
-  lignes: string[]; // une ligne par type (« 3 D6 : 4 + 2 + 5 = 11 »)
-  total: number; // somme de tous les dés
+  lignes: string[]; // une ligne par type (« 3 D6 : 4 + 2 + 5 = 11 »), puis le mode et le modificateur
+  total: number; // somme des dés retenus + modificateur
 }
-export function resumer(des: readonly DeTire[]): Resume {
+export function resumer(des: readonly DeTire[], modif = 0, mode: ModeJet = 'normal'): Resume {
   const lignes: string[] = [];
+  if (mode !== 'normal') lignes.push(mode === 'adv' ? 'Avantage : le meilleur de chaque paire' : 'Désavantage : le moins bon de chaque paire');
   for (const t of TYPES_DE) {
     const g = des.filter((d) => d.type === t);
     if (g.length === 0) continue;
-    const somme = g.reduce((n, d) => n + d.valeur, 0);
-    lignes.push(`${g.length > 1 ? `${g.length} ` : ''}${NOM_DE[t]} : ${g.map(texteValeur).join(' + ')}${g.length > 1 ? ` = ${somme}` : ''}`);
+    const gardes = g.filter((d) => !d.ecarte), ecartes = g.filter((d) => d.ecarte);
+    const somme = gardes.reduce((n, d) => n + d.valeur, 0);
+    const reste = ecartes.length > 0 ? ` (écarté${ecartes.length > 1 ? 's' : ''} : ${ecartes.map(texteValeur).join(', ')})` : '';
+    lignes.push(`${gardes.length > 1 ? `${gardes.length} ` : ''}${NOM_DE[t]} : ${gardes.map(texteValeur).join(' + ')}${gardes.length > 1 ? ` = ${somme}` : ''}${reste}`);
   }
-  return { lignes, total: des.reduce((n, d) => n + d.valeur, 0) };
+  if (modif !== 0) lignes.push(`Modificateur : ${texteModif(modif)}`);
+  return { lignes, total: des.filter((d) => !d.ecarte).reduce((n, d) => n + d.valeur, 0) + modif };
 }
 
 // Les dés de la barre, dans l'ordre d'affichage (comme dans Fantasy Grounds : du plus grand au plus petit, le D100 à la fin, le D2 au bout).

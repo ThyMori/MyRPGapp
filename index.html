@@ -143,6 +143,18 @@
             <svg class="plier-fleche" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
           </button>
           <div class="barre-des-liste" id="barre-des-liste"></div>
+          <!-- Boîte « Modifier » : modificateur du prochain jet, avantage (ADV) et désavantage (DIS) -->
+          <div class="boite-modif" id="boite-modif" role="group" aria-label="Modificateur du prochain jet">
+            <button class="modif-valeur" id="modif-valeur" type="button" title="Modificateur du prochain jet (toucher : remettre à 0)"><span class="modif-nombre" id="modif-nombre">0</span><span class="modif-libelle">Modifier</span></button>
+            <div class="modif-grille">
+              <button type="button" data-mode="adv" aria-pressed="false" title="Avantage : chaque dé est jeté deux fois, on garde le meilleur">ADV</button>
+              <button type="button" data-pas="2">+2</button>
+              <button type="button" data-pas="5">+5</button>
+              <button type="button" data-mode="dis" aria-pressed="false" title="Désavantage : chaque dé est jeté deux fois, on garde le moins bon">DIS</button>
+              <button type="button" data-pas="-2">−2</button>
+              <button type="button" data-pas="-5">−5</button>
+            </div>
+          </div>
           <button class="barre-des-reglages" id="barre-des-reglages" type="button" aria-label="Réglages des dés" title="Réglages : matière, taille, couleur, D12 Anneau, D6 runes">⚙</button>
         </div>
         <!-- Résultat des derniers dés : détail et total, en bas -->

@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.87.0 — 2026-12-17
+- Boîte Modifier (ADV, DIS, +2 +5 −2 −5), icônes 3D dans la barre de dés, plusieurs dés qui suivent la souris
+
 ## 0.86.0 — 2026-12-17
 - Barre de dés repliable en bas (toucher, glisser sur la table, clic droit = ×2 à ×20, réglages ⚙) à la place de l'outil dé
 

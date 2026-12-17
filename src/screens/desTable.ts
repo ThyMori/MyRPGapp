@@ -1,6 +1,7 @@
 // Dés sur la table : l'outil sous les jetons (toucher = choisir les dés, appui long = menu radial des réglages), les dés qui roulent et restent posés, l'infobulle du jet, l'effacement.
 // Les données (jets) sont dans l'état de la table (src/table/jets.ts) ; ce fichier ne fait que le dessin et les gestes.
-import { BARRE_DES, COULEURS, MATIERES, MULTIPLICATEURS, NOM_DE, TAILLES, choixMultiple, desPhysiques, faceAuHasard, resumer, rngSur, tailleDe, tirer, typeLance, type Choix, type DePhysique, type Forme, type TypeChoix } from '../table/des'; // dés
+import { BARRE_DES, COULEURS, MATIERES, MULTIPLICATEURS, NOM_DE, TAILLES, choixMultiple, texteModif, desPhysiques, faceAuHasard, resumer, rngSur, tailleDe, typeLance, type Choix, type DePhysique, type Forme, type TypeChoix } from '../table/des'; // dés
+import { ajusterModif, basculerMode, tirerAvecMode } from '../table/modif'; // modificateur, avantage
 import { creerJet, poserJet, retirerJet, type ObjetJet } from '../table/jets'; // jets
 import type { EtatTable } from '../table/etat'; // état de la table
 import { jouerLancer } from '../audio/sonDes'; // sons
@@ -50,7 +51,7 @@ export function initDes(f: FournituresDes): void {
 
   // ---------- Résultat en bas et infobulle ----------
   const remplir = (zone: HTMLElement, j: ObjetJet): void => {
-    const r = resumer(j.des);
+    const r = resumer(j.des, j.modif, j.mode);
     zone.replaceChildren();
     for (const l of r.lignes) { const p = document.createElement('div'); p.className = 'des-detail'; p.textContent = l; zone.append(p); } // textContent : jamais de HTML
     const t = document.createElement('div'); t.className = 'des-total'; t.textContent = `Total : ${r.total}`; zone.append(t);
@@ -90,7 +91,7 @@ export function initDes(f: FournituresDes): void {
         const pose = j.poses[i] ?? { dx: 0, dy: 0, rot: 0 };
         const pos = document.createElement('div'); pos.className = 'de-pos de-zone';
         pos.style.cssText = `left:${pose.dx - j.taille / 2}px;top:${pose.dy - j.taille / 2}px;width:${j.taille}px;height:${j.taille}px`;
-        racine.append(pos);
+        pos.classList.toggle('ecarte', phys[i].ecarte === true); racine.append(pos);
       });
       try {
         anim.poser3D = (): void => trois.poser(toile, params3D(j, racine));
@@ -102,7 +103,7 @@ export function initDes(f: FournituresDes): void {
     }
     phys.forEach((p, i) => {
       const pose = j.poses[i] ?? { dx: 0, dy: 0, rot: 0 };
-      const pos = document.createElement('div'); pos.className = 'de-pos';
+      const pos = document.createElement('div'); pos.className = phys[i].ecarte ? 'de-pos ecarte' : 'de-pos';
       pos.style.cssText = `left:${pose.dx - j.taille / 2}px;top:${pose.dy - j.taille / 2}px;width:${j.taille}px;height:${j.taille}px`;
       const fig = creerFigureDe(p); fig.el.style.transform = `rotate(${pose.rot}deg)`;
       pos.append(fig.el); racine.append(pos); anim.figures.push({ fig, p, pos });
@@ -183,16 +184,19 @@ export function initDes(f: FournituresDes): void {
   const lancer = async (choix: Choix, ou?: { x: number; y: number }): Promise<void> => {
     await assurer3D(); // (déjà prête, en général)
     const reg = etat.des.reglages;
-    const des = tirer(choix, reg, rngSur);
+    const mode = etat.des.mode, modif = etat.des.modif;
+    const { des, reduit } = tirerAvecMode(choix, reg, mode, rngSur);
     if (des.length === 0) return;
     const c = f.centreVisible();
     const hasard = c.largeur * 0.08;
     const base = ou ?? c;
     const centre = { x: base.x + (Math.random() - 0.5) * hasard * 2, y: base.y + (Math.random() - 0.5) * hasard * 2 };
     const avant = etat.jets.length;
-    const jet = creerJet(crypto.randomUUID(), centre, tailleDe(reg.taille, c.largeur), reg.matiere, reg.couleur, des, f.zExtremes().max + 1, Date.now(), rng);
+    const jet = creerJet(crypto.randomUUID(), centre, tailleDe(reg.taille, c.largeur), reg.matiere, reg.couleur, des, f.zExtremes().max + 1, Date.now(), rng, modif, mode);
     etat.jets = poserJet(etat.jets, jet);
     if (etat.jets.length === avant) { showToast('Trop de jets sur la table : clique sur des dés pour en effacer.', 'error'); return; }
+    etat.des.modif = 0; etat.des.mode = 'normal'; majBoite(); // le modificateur et l'avantage ne servent qu'une fois
+    if (reduit) showToast('Avantage / désavantage : 10 dés demandés au plus (20 dés jetés).', 'ok');
     const { racine, anim } = construire(jet, true); dessins.set(jet.id, racine); brancher(racine, jet);
     const ms = rouler(jet, anim);
     jouerLancer(jet.matiere, desPhysiques(jet.des).length, ms / 1000);
@@ -222,6 +226,20 @@ export function initDes(f: FournituresDes): void {
   const reglagesBtn = f.barre.querySelector<HTMLElement>('#barre-des-reglages') as HTMLElement;
   // Ce qu'on écrit sur l'icône de chaque dé.
   const ETIQUETTE: Record<TypeChoix, string> = { d2: '2', d4: '4', d6: '6', d8: '8', d10: '10', d12: '12', d20: '20', d100: '00' };
+  // Icône d'un dé de la barre en mini-rendu 3D (remplace le dessin 2D quand la scène est prête).
+  const icones3D = (): void => {
+    const trois = scene3; if (!trois) return;
+    for (const bouton of liste.querySelectorAll<HTMLElement>('.de-bouton')) {
+      const t = bouton.dataset.de as TypeChoix, reel = typeLance(t, etat.des.reglages);
+      try {
+        const c = couleursDe(bouton), toile = document.createElement('canvas');
+        const des: DePhysique[] = t === 'd100' ? [{ forme: 'dizaines', face: 0 }, { forme: 'unites', face: 0 }] : [{ forme: reel as Forme, face: reel === 'd12a' ? 12 : reel === 'd6s' ? 6 : t === 'd10' ? 10 : Number(t.slice(1)) }];
+        const taille = t === 'd100' ? 30 : 40, poses = t === 'd100' ? [{ dx: -17, dy: 0, rot: 0 }, { dx: 17, dy: 0, rot: 0 }] : [{ dx: 0, dy: 0, rot: 0 }];
+        trois.icone(toile, { des, poses, taille, matiere: etat.des.reglages.matiere, couleur: c.corps, encre: c.encre, zoom: 1, graine: 1.7 }, t === 'd100' ? 52 : 46);
+        bouton.replaceChildren(toile);
+      } catch (e) { console.warn('Icône 3D impossible :', e); return; }
+    }
+  };
   const dessinerBarre = (): void => {
     const r = etat.des.reglages;
     liste.replaceChildren();
@@ -236,13 +254,50 @@ export function initDes(f: FournituresDes): void {
       if (t === 'd10') { const tx = fig.el.querySelector('.de-chiffre'); if (tx) tx.textContent = ETIQUETTE.d10; } // le D10 écrit « 10 » sur son icône
       bouton.append(fig.el); liste.append(bouton); brancherDe(bouton, t);
     }
+    void assurer3D().then((sc) => { if (sc) icones3D(); }); // puis les mini-rendus 3D
   };
   const replier = (oui: boolean): void => { f.barre.classList.toggle('repliee', oui); plier.setAttribute('aria-expanded', String(!oui)); plier.setAttribute('aria-label', oui ? 'Déplier la barre de dés' : 'Replier la barre de dés'); };
   plier.addEventListener('click', () => { etat.des.barreRepliee = !etat.des.barreRepliee; replier(etat.des.barreRepliee); f.sauver(); });
 
+  // Une copie de l'icône d'un dé (canevas 3D ou dessin 2D).
+  const copieIcone = (bouton: HTMLElement): HTMLElement | null => {
+    const src = bouton.querySelector('canvas, svg'); if (!src) return null;
+    if (src instanceof HTMLCanvasElement) { const c = document.createElement('canvas'); c.width = src.width; c.height = src.height; c.style.cssText = src.style.cssText; c.getContext('2d')?.drawImage(src, 0, 0); return c; }
+    return src.cloneNode(true) as unknown as HTMLElement;
+  };
+
+  // Plusieurs dés choisis : ils suivent la souris, un clic (ou un toucher) sur la table les lance là ; Échap annule.
+  let annulerMultiple: (() => void) | null = null;
+  const poserPlusieurs = (t: TypeChoix, n: number, x0: number, y0: number): void => {
+    annulerMultiple?.();
+    const bouton = liste.querySelector<HTMLElement>(`[data-de="${t}"]`);
+    const fantome = document.createElement('div'); fantome.className = 'de-fantome-multi jet-des'; fantome.dataset.deMatiere = etat.des.reglages.matiere; fantome.dataset.deCouleur = etat.des.reglages.couleur;
+    for (let i = 0; i < Math.min(3, n); i++) { const c = bouton ? copieIcone(bouton) : null; if (c) { const w = document.createElement('div'); w.className = 'de-copie'; w.append(c); fantome.append(w); } }
+    const nb = document.createElement('div'); nb.className = 'de-nombre'; nb.textContent = `×${n}`; fantome.append(nb);
+    document.body.append(fantome); table.classList.add('pose-des');
+    const place = (x: number, y: number): void => { fantome.style.left = `${x}px`; fantome.style.top = `${y}px`; };
+    place(x0, y0);
+    const fin = (): void => { window.removeEventListener('pointermove', bouge, true); window.removeEventListener('pointerdown', bas, true); window.removeEventListener('pointerup', haut, true); window.removeEventListener('keydown', clavier, true); fantome.remove(); table.classList.remove('pose-des'); annulerMultiple = null; };
+    const bouge = (e: PointerEvent): void => place(e.clientX, e.clientY);
+    const surTable = (e: PointerEvent): boolean => { const sur = document.elementFromPoint(e.clientX, e.clientY); return !!sur && table.contains(sur) && !f.barre.contains(sur); };
+    let pris = false; // un appui sur la table est en cours
+    const bas = (e: PointerEvent): void => {
+      if (e.button !== 0) { fin(); return; } // clic droit ou autre : on annule
+      if (!surTable(e)) { fin(); return; } // appui hors de la table (barre, volet…) : on annule
+      pris = true; e.stopPropagation(); e.preventDefault(); place(e.clientX, e.clientY); // la table ne bouge pas
+    };
+    const haut = (e: PointerEvent): void => { if (!pris) return; e.stopPropagation(); fin(); if (surTable(e)) void lancer(choixMultiple(t, n), f.pointCanevas(e.clientX, e.clientY)); };
+    const clavier = (e: KeyboardEvent): void => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); fin(); } };
+    annulerMultiple = fin;
+    window.setTimeout(() => { window.addEventListener('pointermove', bouge, true); window.addEventListener('pointerdown', bas, true); window.addEventListener('pointerup', haut, true); window.addEventListener('keydown', clavier, true); }, 0);
+    showToast(`${n} dés : clique sur la table pour les lancer (Échap : annuler).`, 'ok');
+  };
+
   // Radial des multiplicateurs : ×2 à ×20 (comme Fantasy Grounds).
+  let rayonMenu = { x: 0, y: 0 }; // où le menu s'est ouvert (le dé apparaît là, puis suit la souris)
   const radialMultiples = (t: TypeChoix, x: number, y: number, pid?: number): void => {
-    ouvrirRadial(table, x, y, MULTIPLICATEURS.map((n) => ({ libelle: `×${n}`, signe: '⚄', action: () => { void lancer(choixMultiple(t, n)); } })), pid);
+    rayonMenu = { x, y };
+    ouvrirRadial(table, x, y, MULTIPLICATEURS.map((n) => ({ libelle: `×${n}`, signe: '⚄', action: () => { const m = rayonMenu; poserPlusieurs(t, n, m.x, m.y); } })), pid);
   };
 
   // Gestes d'un dé de la barre : toucher = lancer au centre ; glisser sur la table = lancer là où on lâche ; clic droit ou appui long = ×2…×20.
@@ -258,7 +313,7 @@ export function initDes(f: FournituresDes): void {
         if (radialFait || ev.pointerId !== e.pointerId) return;
         if (!fantome && Math.hypot(ev.clientX - x0, ev.clientY - y0) > 10) { // il glisse : un dé suit le doigt
           fantome = document.createElement('div'); fantome.className = 'de-fantome jet-des'; fantome.dataset.deMatiere = etat.des.reglages.matiere; fantome.dataset.deCouleur = etat.des.reglages.couleur;
-          const modele = bouton.querySelector('svg'); if (modele) fantome.append(modele.cloneNode(true)); document.body.append(fantome);
+          const modele = copieIcone(bouton); if (modele) fantome.append(modele); document.body.append(fantome);
         }
         if (fantome) { fantome.style.left = `${ev.clientX}px`; fantome.style.top = `${ev.clientY}px`; }
       };
@@ -275,6 +330,16 @@ export function initDes(f: FournituresDes): void {
     });
   }
 
+  // Boîte « Modifier ».
+  const nombre = f.barre.querySelector<HTMLElement>('#modif-nombre') as HTMLElement;
+  const majBoite = (): void => {
+    nombre.textContent = texteModif(etat.des.modif);
+    for (const b of f.barre.querySelectorAll<HTMLElement>('[data-mode]')) b.setAttribute('aria-pressed', String(etat.des.mode === b.dataset.mode));
+  };
+  for (const b of f.barre.querySelectorAll<HTMLElement>('[data-pas]')) b.addEventListener('click', () => { etat.des.modif = ajusterModif(etat.des.modif, Number(b.dataset.pas)); majBoite(); f.sauver(); });
+  for (const b of f.barre.querySelectorAll<HTMLElement>('[data-mode]')) b.addEventListener('click', () => { etat.des.mode = basculerMode(etat.des.mode, b.dataset.mode === 'dis' ? 'dis' : 'adv'); majBoite(); f.sauver(); });
+  (f.barre.querySelector('#modif-valeur') as HTMLElement).addEventListener('click', () => { etat.des.modif = 0; etat.des.mode = 'normal'; majBoite(); f.sauver(); }); // toucher la valeur : tout remettre à zéro
+  majBoite();
   reglagesBtn.addEventListener('click', () => { const r = reglagesBtn.getBoundingClientRect(); ouvrirRadial(table, r.left + r.width / 2, r.top + r.height / 2, entrees()); });
   replier(etat.des.barreRepliee); dessinerBarre();
 
