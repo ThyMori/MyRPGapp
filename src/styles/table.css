@@ -188,7 +188,7 @@ body.glisse-carte { cursor: grabbing; user-select: none; -webkit-user-select: no
 
 /* Jeton : sélection, orientation (appui long puis glisser) et petite flèche « regarde par là ». */
 .objet-jeton { cursor: grab; }
-.objet-jeton.selection { box-shadow: 0 0 0 max(2px, 0.08em) var(--accent), 0 0 0.6em hsl(210 80% 74% / 0.7), 0 0.12em 0 hsl(var(--jeton-teinte) 55% 20%), 0 0.2em 0.12em hsl(0 0% 0% / 0.5); }
+.objet-jeton.selection { box-shadow: 0 0 0 var(--lisere, 1.5px) var(--accent), 0 0.12em 0 hsl(var(--jeton-teinte) 55% 20%), 0 0.2em 0.12em hsl(0 0% 0% / 0.5); } /* liseré fin : épaisseur fixe à l'écran (réglée par le zoom) */
 .objet-jeton.orientation { animation: jeton-pulse 0.5s ease-in-out infinite alternate; cursor: crosshair; }
 @keyframes jeton-pulse { from { filter: brightness(1); } to { filter: brightness(1.3); } }
 .jeton-fleche { position: absolute; inset: -16%; pointer-events: none; transform-origin: 50% 50%; }

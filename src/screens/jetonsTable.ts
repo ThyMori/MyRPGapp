@@ -54,6 +54,7 @@ export function initJetons(f: FournituresJetons): JetonsTable {
     d.el.style.setProperty('--jeton-teinte', String(teinte(o.persoId))); // couleur
     d.el.classList.toggle('en-edition', o.id === choisi); // marque
     d.el.classList.toggle('selection', o.id === selection); // jeton sélectionné
+    d.el.style.setProperty('--lisere', `${1.5 / zoom()}px`); // liseré de sélection : 1,5 px à l'écran quel que soit le zoom
     let fl = d.el.querySelector<HTMLElement>('.jeton-fleche'); // flèche d'orientation
     if (o.angle === null) fl?.remove();
     else { if (!fl) { fl = document.createElement('span'); fl.className = 'jeton-fleche'; fl.setAttribute('aria-hidden', 'true'); d.el.append(fl); } fl.style.transform = `rotate(${o.angle}deg)`; } // petite pointe sur le bord, tournée vers la direction regardée
