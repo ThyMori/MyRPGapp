@@ -50,7 +50,8 @@ export interface EtatDes {
   reglages: ReglagesDes; // réglages courants
   dernier: Choix; // dernier choix de dés (ancien réglage, gardé pour les anciennes sauvegardes)
   barreRepliee: boolean; // la barre de dés du bas est repliée
-  modif: number; // modificateur du prochain jet (boîte « Modifier »)
+  modif: number; // modificateur fixe du prochain jet (ajouté au total ; la boîte « Modifier » n'y touche plus)
+  modifDes: number; // dés en plus ou en moins au prochain jet (+1D, −2D…), boîte « Modifier »
   mode: ModeJet; // avantage / désavantage du prochain jet
 }
 
@@ -59,7 +60,7 @@ export function reglagesDepart(): ReglagesDes {
   return { matiere: 'resine', taille: 'moyen', couleur: 'noir', anneau: false, runes: false };
 }
 export function etatDesDepart(): EtatDes {
-  return { reglages: reglagesDepart(), dernier: { d20: 1 }, barreRepliee: false, modif: 0, mode: 'normal' };
+  return { reglages: reglagesDepart(), dernier: { d20: 1 }, barreRepliee: false, modif: 0, modifDes: 0, mode: 'normal' };
 }
 
 // Un identifiant parmi une liste, sinon le repli.
@@ -99,7 +100,7 @@ export function modifSur(v: unknown): number {
 // Remet l'état des dés en ordre.
 export function nettoyerEtatDes(brut: unknown): EtatDes {
   const o = typeof brut === 'object' && brut !== null ? (brut as Record<string, unknown>) : {};
-  return { reglages: nettoyerReglages(o.reglages), dernier: nettoyerChoix(o.dernier), barreRepliee: o.barreRepliee === true, modif: modifSur(o.modif), mode: o.mode === 'adv' || o.mode === 'dis' ? o.mode : 'normal' };
+  return { reglages: nettoyerReglages(o.reglages), dernier: nettoyerChoix(o.dernier), barreRepliee: o.barreRepliee === true, modif: modifSur(o.modif), modifDes: modifDesSur(o.modifDes), mode: o.mode === 'adv' || o.mode === 'dis' ? o.mode : 'normal' };
 }
 
 // Nombre total de dés d'un choix.
@@ -212,6 +213,16 @@ export function texteValeur(d: DeTire): string {
 // Mode d'un jet : normal, avantage (le meilleur de deux dés) ou désavantage (le moins bon).
 export type ModeJet = 'normal' | 'adv' | 'dis';
 export const MODIF_MAX = 999; // le modificateur reste entre -999 et 999
+
+export const MODIF_DES_MAX = 10; // la boîte « Modifier » ajoute ou retire 10 dés au plus
+// Un modificateur de dés lu du stockage : entier entre -MODIF_DES_MAX et MODIF_DES_MAX.
+export function modifDesSur(v: unknown): number {
+  return typeof v === 'number' && Number.isFinite(v) ? Math.max(-MODIF_DES_MAX, Math.min(MODIF_DES_MAX, Math.round(v))) : 0;
+}
+// Texte d'un modificateur de dés : « +1D », « −2D », ou « 0 ».
+export function texteModifDes(m: number): string {
+  return m === 0 ? '0' : `${m > 0 ? '+' : '−'}${Math.abs(m)}D`;
+}
 
 // Texte d'un modificateur : « +2 », « −5 », ou « 0 ».
 export function texteModif(m: number): string {

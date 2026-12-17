@@ -1,7 +1,7 @@
 // Tests de la boîte « Modifier ».
 import { describe, expect, it } from 'vitest'; // outils de test
-import { MAX_DES, MODIF_MAX, modifSur, nettoyerEtatDes, resumer, reglagesDepart, texteModif } from './des'; // dés
-import { ajusterModif, basculerMode, tirerAvecMode } from './modif'; // fonctions testées
+import { MAX_DES, MODIF_MAX, modifSur, nettoyerEtatDes, resumer, reglagesDepart, texteModif, texteModifDes } from './des'; // dés
+import { ajusterModif, ajusterModifDes, appliquerModifDes, basculerMode, tirerAvecMode } from './modif'; // fonctions testées
 import { creerJet, nettoyerJets } from './jets'; // jets
 
 const suite = (...v: number[]) => { let i = 0; return () => v[i++ % v.length]; }; // hasard fixé
@@ -59,5 +59,22 @@ describe('avantage et désavantage', () => {
     const [r] = nettoyerJets(JSON.parse(JSON.stringify([j])));
     expect(r.modif).toBe(-2); expect(r.mode).toBe('adv'); expect(r.des.filter((d) => d.ecarte)).toHaveLength(1);
     expect(nettoyerJets([{ ...j, modif: 'x', mode: 'zz' }])[0]).toMatchObject({ modif: 0, mode: 'normal' });
+  });
+});
+
+describe('modificateur de dés (+1D, −2D…)', () => {
+  it('ajoute des dés du type le plus nombreux', () => {
+    expect(appliquerModifDes({ d20: 1 }, 2)).toEqual({ d20: 3 });
+    expect(appliquerModifDes({ d6: 2, d8: 1 }, 1)).toEqual({ d6: 3, d8: 1 });
+  });
+  it('retire des dés mais en garde toujours un', () => {
+    expect(appliquerModifDes({ d20: 1 }, -2)).toEqual({ d20: 1 });
+    expect(appliquerModifDes({ d6: 3 }, -2)).toEqual({ d6: 1 });
+    expect(appliquerModifDes({ d6: 2, d8: 1 }, -5)).toEqual({ d8: 1 });
+  });
+  it('ne dépasse pas MAX_DES et le texte est lisible', () => {
+    expect(appliquerModifDes({ d6: MAX_DES }, 3)).toEqual({ d6: MAX_DES });
+    expect(texteModifDes(1)).toBe('+1D'); expect(texteModifDes(-2)).toBe('−2D'); expect(texteModifDes(0)).toBe('0');
+    expect(ajusterModifDes(9, 2)).toBe(10); expect(nettoyerEtatDes({ modifDes: 'x' }).modifDes).toBe(0);
   });
 });

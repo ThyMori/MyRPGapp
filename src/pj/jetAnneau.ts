@@ -2,12 +2,13 @@
 // ⚠ Règles à confirmer avec le livre (voir README) : Œil = 0 et Gandalf = 12 sur le dé du Destin, runes = 6 des dés de Maîtrise, Épuisé : 1 à 3 comptent 0, Œil + Mélancolique = échec automatique.
 import { COMBAT, COMPETENCES } from './anneauDonnees'; // listes de compétences
 import { srAttribut, type FicheAnneau } from './anneau'; // fiche et SR
-import { texteModif, tirerUn, type DeTire, type ModeJet } from '../table/des'; // dés
+import { texteModif, texteModifDes, tirerUn, type DeTire, type ModeJet } from '../table/des'; // dés
 import type { PastilleDe, VerdictChat } from '../table/chat'; // pastilles et verdict du chat
 
 export const SEUIL_EPUISE = 3; // Épuisé : un dé de Maîtrise de 1 à 3 compte pour 0
 export const FACE_RUNE = 6; // face du dé de Maîtrise qui porte la rune
 export const MAITRISE_MAX = 6; // un rang de compétence va de 0 à 6
+export const MAITRISE_JET_MAX = 12; // avec les dés de la boîte « Modifier », jusqu'à 12 dés de Maîtrise
 
 // Ce qu'il faut savoir d'une compétence de la fiche pour la lancer.
 export interface ParamsJet {
@@ -46,7 +47,7 @@ export function desJetAnneau(rang: number, mode: ModeJet, rng: () => number): De
     const garderB = mode === 'adv' ? rangDe(b) > rangDe(a) : rangDe(b) < rangDe(a); // égalité : le premier reste
     des.push(garderB ? { ...a, ecarte: true } : a, garderB ? b : { ...b, ecarte: true });
   }
-  for (let i = 0; i < Math.max(0, Math.min(MAITRISE_MAX, rang)); i++) des.push(tirerUn('d6s', rng));
+  for (let i = 0; i < Math.max(0, Math.min(MAITRISE_JET_MAX, rang)); i++) des.push(tirerUn('d6s', rng));
   return des;
 }
 
@@ -55,7 +56,7 @@ export interface ResultatJet { lignes: string[]; total: number; reussi: boolean;
 
 
 // Lit les dés tirés par desJetAnneau : total, runes, réussite contre le SR.
-export function evaluerJetAnneau(des: readonly DeTire[], p: ParamsJet, _mode: ModeJet = 'normal', modif = 0, note: string | null = null): ResultatJet {
+export function evaluerJetAnneau(des: readonly DeTire[], p: ParamsJet, _mode: ModeJet = 'normal', modif = 0, note: string | null = null, modifDes = 0): ResultatJet {
   const destins = des.filter((d) => d.type === 'd12a');
   const garde = destins.find((d) => !d.ecarte) ?? destins[0];
   const maitrise = des.filter((d) => d.type === 'd6s');
@@ -68,6 +69,7 @@ export function evaluerJetAnneau(des: readonly DeTire[], p: ParamsJet, _mode: Mo
   const niveau = !reussi ? 'echec' : runes >= 2 ? 'extraordinaire' : runes === 1 ? 'grande' : 'reussite';
   const lignes = [`${p.nom} · SR ${p.sr}`];
   if (note) lignes.push(note);
+  if (modifDes !== 0) lignes.push(`Dés de Maîtrise : ${texteModifDes(modifDes)}`);
   if (p.epuise && maitrise.some((d) => d.face <= SEUIL_EPUISE)) lignes.push('Épuisé : les 1 à 3 comptent pour 0');
   if (echecAuto) lignes.push('Mélancolique : l’Œil est un échec automatique');
   if (modif !== 0) lignes.push(`Modificateur : ${texteModif(modif)}`);

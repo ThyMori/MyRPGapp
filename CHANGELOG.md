@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.93.4 — 2026-12-17
+- Boîte Modifier : +1D, +2D, −1D, −2D (dés en plus ou en moins, pas des points)
+
 ## 0.93.3 — 2026-12-17
 - Chat : descend automatiquement à chaque message
 
