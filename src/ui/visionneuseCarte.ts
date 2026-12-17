@@ -5,6 +5,7 @@ import {
   cheminHexagones, echelleTexte, glisserGrille, grilleDefaut, largeurCarte, modifierGrille, redimensionnerGrille, TAILLE_MAX, TAILLE_MIN, type GrilleCarte, type Orientation, type Unite,
 } from '../table/grilleCarte'; // grille
 import { NOM_MAX } from '../table/cartes'; // nom sûr
+import { ajouterPoint, cumuls, echelleDefinie, longueurEnTexte, longueursSegments, retirerDernier, type PointMesure } from '../table/mesure'; // mesure de distances
 
 const LARGEUR_SCENE = 1000; // largeur de la carte à zoom 1, en pixels d'écran
 
@@ -75,11 +76,40 @@ export function ouvrirVisionneuse(o: OptionsVisionneuse): Promise<void> {
     chemin.setAttribute('vector-effect', 'non-scaling-stroke'); // trait de même épaisseur quel que soit le zoom
     chemin.setAttribute('stroke-linejoin', 'round'); // coins arrondis
     svg.append(chemin); // dans le calque
-    scene.append(img, svg); // carte
+    const svgMesure = document.createElementNS(NS, 'svg'); // calque de la mesure
+    svgMesure.setAttribute('viewBox', `0 0 1 ${1 / ratio}`); // mêmes unités que la grille
+    svgMesure.setAttribute('class', 'visionneuse-grille'); // même emprise, ne capte rien
+    svgMesure.setAttribute('preserveAspectRatio', 'none'); // remplit la carte
+    const ligneMesure = document.createElementNS(NS, 'polyline'); // la ligne brisée
+    ligneMesure.setAttribute('fill', 'none'); // pas de remplissage
+    ligneMesure.setAttribute('class', 'mesure-ligne'); // style
+    ligneMesure.setAttribute('vector-effect', 'non-scaling-stroke'); // épaisseur fixe
+    ligneMesure.setAttribute('stroke-linejoin', 'round'); // coins arrondis
+    const pointsMesure = document.createElementNS(NS, 'path'); // un rond par point (segments nuls à bouts ronds)
+    pointsMesure.setAttribute('fill', 'none'); // pas de remplissage
+    pointsMesure.setAttribute('class', 'mesure-points'); // style
+    pointsMesure.setAttribute('vector-effect', 'non-scaling-stroke'); // épaisseur fixe
+    pointsMesure.setAttribute('stroke-linecap', 'round'); // bouts ronds = points
+    svgMesure.append(ligneMesure, pointsMesure); // dans le calque
+    scene.append(img, svg, svgMesure); // carte
     zone.append(scene); // dans la zone
     const indice = el('p', 'visionneuse-indice', 'Glisse pour déplacer · molette ou pincement pour zoomer'); // aide
     const echelleEtiquette = el('p', 'visionneuse-echelle'); // échelle affichée sur la carte
     zone.append(indice, echelleEtiquette); // aides
+    // Mesure : barre d'outils en haut à gauche de la zone + étiquettes de distance posées sur la carte.
+    let mesurer = false; // mode mesure actif ?
+    let mesure: PointMesure[] = []; // points posés (largeurs de carte)
+    const barreMesure = el('div', 'mesure-barre'); // boutons
+    const btnMesurer = el('button', 'btn mesure-bouton', 'Mesurer'); // active / désactive
+    btnMesurer.type = 'button'; // pas d'envoi
+    const btnRetour = el('button', 'btn mesure-bouton', 'Annuler le dernier point'); // retire le dernier
+    btnRetour.type = 'button'; // pas d'envoi
+    const btnEffacer = el('button', 'btn mesure-bouton', 'Effacer la mesure'); // vide
+    btnEffacer.type = 'button'; // pas d'envoi
+    const totalMesure = el('span', 'mesure-total'); // « Total : 42 km »
+    barreMesure.append(btnMesurer, btnRetour, btnEffacer, totalMesure); // assemble
+    const etiquettes = el('div', 'mesure-etiquettes'); // étiquettes (HTML, taille fixe quel que soit le zoom)
+    zone.append(barreMesure, etiquettes); // dans la zone
 
     // Panneau de réglages.
     const panneau = el('div', 'visionneuse-panneau'); // réglages de la grille
@@ -149,7 +179,7 @@ export function ouvrirVisionneuse(o: OptionsVisionneuse): Promise<void> {
     let calage = false; // un doigt glisse la grille, deux doigts la redimensionnent
     const btnCalage = el('button', 'btn reglage-calage', 'Caler à la main : désactivé'); // bascule
     btnCalage.type = 'button'; // pas d'envoi
-    btnCalage.addEventListener('click', () => { calage = !calage; btnCalage.textContent = calage ? 'Caler à la main : activé' : 'Caler à la main : désactivé'; btnCalage.classList.toggle('actif', calage); zone.classList.toggle('calage', calage); indice.textContent = calage ? 'Calage : glisse pour déplacer la grille · pince pour la redimensionner' : 'Glisse pour déplacer · molette ou pincement pour zoomer'; }); // bascule
+    btnCalage.addEventListener('click', () => { calage = !calage; if (calage && mesurer) btnMesurer.click(); btnCalage.textContent = calage ? 'Caler à la main : activé' : 'Caler à la main : désactivé'; btnCalage.classList.toggle('actif', calage); zone.classList.toggle('calage', calage); indice.textContent = calage ? 'Calage : glisse pour déplacer la grille · pince pour la redimensionner' : 'Glisse pour déplacer · molette ou pincement pour zoomer'; }); // bascule
     const aideCalage = el('p', 'visionneuse-resume', 'Quand c\'est activé, un doigt déplace la grille et deux doigts changent sa taille (molette sur PC). Désactive pour redéplacer la carte.'); // aide
     const resume = el('p', 'visionneuse-resume'); // « Carte ≈ 100 km de large »
     const raz = el('button', 'btn', 'Remettre les réglages de départ'); // remise à zéro
@@ -166,7 +196,43 @@ export function ouvrirVisionneuse(o: OptionsVisionneuse): Promise<void> {
     document.body.append(d); // dans la page
 
     // Applique la vue à la carte.
-    const poserVue = (): void => { scene.style.transform = `translate(${vue.tx}px, ${vue.ty}px) scale(${vue.zoom})`; }; // transformation
+    const poserVue = (): void => { scene.style.transform = `translate(${vue.tx}px, ${vue.ty}px) scale(${vue.zoom})`; placerEtiquettes(); }; // transformation + étiquettes de mesure
+    // Redessine la mesure (ligne, points, étiquettes, boutons) d'après les points posés.
+    function dessinerMesure(): void {
+      const ok = echelleDefinie(grille); // échelle définie ?
+      if (!ok && mesurer) { mesurer = false; zone.classList.remove('mesure'); } // plus d'échelle : on sort du mode
+      btnMesurer.disabled = !ok; // inutilisable sans échelle
+      btnMesurer.title = ok ? 'Pose des points sur la carte pour mesurer (ligne droite ou brisée)' : "Affiche d'abord la grille et règle l'échelle de la carte"; // aide
+      btnMesurer.textContent = mesurer ? 'Mesurer : activé' : 'Mesurer'; // état
+      btnMesurer.classList.toggle('actif', mesurer); // surbrillance
+      btnRetour.hidden = mesure.length === 0; // rien à annuler
+      btnEffacer.hidden = mesure.length === 0; // rien à effacer
+      const visible = ok && mesure.length > 0; // on montre la mesure ?
+      svgMesure.style.display = visible ? 'block' : 'none'; // calque
+      ligneMesure.setAttribute('points', mesure.map((p) => `${p.x},${p.y}`).join(' ')); // ligne brisée
+      pointsMesure.setAttribute('d', mesure.map((p) => `M${p.x} ${p.y}L${p.x} ${p.y}`).join('')); // un point = segment nul
+      etiquettes.replaceChildren(); // vide
+      totalMesure.textContent = ''; // total effacé
+      if (!visible || !ok) { return; } // rien d'autre à montrer
+      const seg = longueursSegments(mesure); // longueurs
+      const cum = cumuls(mesure); // cumuls
+      seg.forEach((l, i) => { // une étiquette par segment (si plusieurs) au milieu
+        if (mesure.length > 2) { const e = el('span', 'mesure-etiquette', longueurEnTexte(l, grille)); e.dataset.x = String((mesure[i].x + mesure[i + 1].x) / 2); e.dataset.y = String((mesure[i].y + mesure[i + 1].y) / 2); etiquettes.append(e); } // étiquette du segment
+      });
+      if (mesure.length > 1) totalMesure.textContent = mesure.length > 2 ? `Total : ${longueurEnTexte(cum[cum.length - 1], grille)}` : `Distance : ${longueurEnTexte(cum[1], grille)}`; // total cumulé
+      if (mesure.length > 1) { const f = mesure[mesure.length - 1]; const e = el('span', 'mesure-etiquette mesure-etiquette-total', longueurEnTexte(cum[cum.length - 1], grille)); e.dataset.x = String(f.x); e.dataset.y = String(f.y); etiquettes.append(e); } // total au dernier point
+      placerEtiquettes(); // positions
+    }
+    // Place les étiquettes (coordonnées carte → zone) selon la vue.
+    function placerEtiquettes(): void {
+      for (const e of Array.from(etiquettes.children) as HTMLElement[]) { // chaque étiquette
+        e.style.left = `${vue.tx + Number(e.dataset.x) * LARGEUR_SCENE * vue.zoom}px`; // x dans la zone
+        e.style.top = `${vue.ty + Number(e.dataset.y) * LARGEUR_SCENE * vue.zoom}px`; // y dans la zone
+      }
+    }
+    btnMesurer.addEventListener('click', () => { if (!echelleDefinie(grille)) return; mesurer = !mesurer; if (mesurer && calage) btnCalage.click(); zone.classList.toggle('mesure', mesurer); indice.textContent = mesurer ? 'Mesure : touche la carte pour poser des points (ligne brisée) · glisse pour déplacer' : 'Glisse pour déplacer · molette ou pincement pour zoomer'; dessinerMesure(); }); // bascule
+    btnRetour.addEventListener('click', () => { mesure = retirerDernier(mesure); dessinerMesure(); }); // annule le dernier
+    btnEffacer.addEventListener('click', () => { mesure = []; dessinerMesure(); }); // efface
     // Redessine la grille d'après le réglage.
     const dessinerGrille = (): void => {
       svg.style.display = grille.actif ? 'block' : 'none'; // visible ou non
@@ -181,6 +247,7 @@ export function ouvrirVisionneuse(o: OptionsVisionneuse): Promise<void> {
     function rafraichir(): void {
       resume.textContent = grille.actif ? `La carte fait environ ${largeurCarte(grille)} de large.` : 'La grille est cachée.'; // résumé
       dessinerGrille(); // redessine
+      dessinerMesure(); // la mesure suit l'échelle
     }
     // Met tous les contrôles d'accord avec le réglage.
     function refleter(): void {
@@ -222,6 +289,7 @@ export function ouvrirVisionneuse(o: OptionsVisionneuse): Promise<void> {
     const pointeurs = new Map<number, Pt>(); // pointeurs actifs (position dans la zone)
     let debutPince: { a: Pt; b: Pt; v: Vue } | null = null; // départ d'un pincement
     let distPrec = 0; // écartement précédent (calage)
+    let toucher: { id: number; x: number; y: number; bouge: boolean } | null = null; // un toucher simple en cours (pour poser un point)
     const pos = (e: PointerEvent): Pt => { const r = zone.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }; // position dans la zone
     const deux = (): [Pt, Pt] | null => { const p = [...pointeurs.values()]; return p.length >= 2 ? [p[0], p[1]] : null; }; // les deux premiers
     const enLargeurs = (p: Pt): Pt => ({ x: (p.x - vue.tx) / vue.zoom / LARGEUR_SCENE, y: (p.y - vue.ty) / vue.zoom / LARGEUR_SCENE }); // point d'écran → largeurs de carte
@@ -229,6 +297,7 @@ export function ouvrirVisionneuse(o: OptionsVisionneuse): Promise<void> {
       if (e.target instanceof Element && e.target.closest('button')) return; // un bouton garde son clic
       zone.setPointerCapture(e.pointerId); // suit le pointeur hors de la zone
       pointeurs.set(e.pointerId, pos(e)); // mémorise
+      toucher = pointeurs.size === 1 ? { id: e.pointerId, x: e.clientX, y: e.clientY, bouge: false } : null; // un seul doigt : peut devenir un point
       const p = deux(); // deux doigts ?
       debutPince = p ? { a: p[0], b: p[1], v: vue } : null; // départ du pincement
       distPrec = p ? Math.hypot(p[1].x - p[0].x, p[1].y - p[0].y) : 0; // écartement
@@ -237,6 +306,7 @@ export function ouvrirVisionneuse(o: OptionsVisionneuse): Promise<void> {
       const avant = pointeurs.get(e.pointerId); // ancienne position
       if (!avant) return; // pointeur inconnu
       const maintenant = pos(e); // nouvelle position
+      if (toucher && Math.hypot(e.clientX - toucher.x, e.clientY - toucher.y) > 6) toucher.bouge = true; // ce n'est plus un simple toucher
       pointeurs.set(e.pointerId, maintenant); // mémorise
       const p = deux(); // deux doigts ?
       if (calage && grille.actif) { // calage : la grille bouge, la carte reste
@@ -251,7 +321,13 @@ export function ouvrirVisionneuse(o: OptionsVisionneuse): Promise<void> {
       else if (pointeurs.size === 1) vue = deplacer(vue, maintenant.x - avant.x, maintenant.y - avant.y); // déplacement
       poserVue(); // applique
     });
-    const lacher = (e: PointerEvent): void => { pointeurs.delete(e.pointerId); debutPince = null; const p = deux(); if (p) { debutPince = { a: p[0], b: p[1], v: vue }; distPrec = Math.hypot(p[1].x - p[0].x, p[1].y - p[0].y); } }; // fin d'un pointeur
+    const lacher = (e: PointerEvent): void => {
+      if (e.type === 'pointerup' && toucher && toucher.id === e.pointerId && !toucher.bouge && mesurer && !calage && echelleDefinie(grille) && pointeurs.size === 1) { // toucher simple en mode mesure
+        const q = enLargeurs(pos(e)); // point en largeurs de carte
+        if (q.x >= 0 && q.x <= 1 && q.y >= 0 && q.y <= 1 / ratio) { mesure = ajouterPoint(mesure, q); dessinerMesure(); } // seulement sur la carte
+      }
+      toucher = null; // terminé
+      pointeurs.delete(e.pointerId); debutPince = null; const p = deux(); if (p) { debutPince = { a: p[0], b: p[1], v: vue }; distPrec = Math.hypot(p[1].x - p[0].x, p[1].y - p[0].y); } }; // fin d'un pointeur
     zone.addEventListener('pointerup', lacher); // relâché
     zone.addEventListener('pointercancel', lacher); // interrompu
     zone.addEventListener('wheel', (e) => {

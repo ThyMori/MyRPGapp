@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.81.0 — 2026-12-17
+- Mesure de distances sur une carte (ligne droite ou brisée, total cumulé, si une échelle est définie)
+
 ## 0.80.0 — 2026-12-16
 - Jetons : sélection, déplacement direct, orientation par appui long, double toucher = menu radial
 
