@@ -7,6 +7,8 @@ import { byId } from '../ui/dom'; // recherche d'élément
 import { initVolet } from '../ui/volet'; // volet de gauche
 import { initObjets, type ObjetsTable } from './objetsTable'; // cartes posées
 import { initFiches, type FichesTable } from './fichesTable'; // fiches posées
+import { initVoyages, type VoyagesTable } from './voyagesTable'; // fiches Voyage posées
+import { saisirTexte } from '../ui/dialogue'; // demande du nom
 import { initJetons, type JetonsTable } from './jetonsTable'; // jetons de personnages
 import { enregistrerFiche, ficheDe } from '../state/pjAnneau'; // bibliothèque des personnages
 import { ouvrirFiche } from '../ui/ficheAnneau'; // fiche en grand
@@ -34,6 +36,7 @@ export function initTable(): void {
   let minuteur: number | undefined; // sauvegarde différée
   let objets: ObjetsTable | undefined; // cartes posées (créées plus bas)
   let fiches: FichesTable | undefined; // fiches posées (créées plus bas)
+  let voyages: VoyagesTable | undefined; // fiches Voyage posées (créées plus bas)
   let jetons: JetonsTable | undefined; // jetons de personnages (créés plus bas)
   let zoomeSur: string | null = null; // objet sur lequel un double-clic a zoomé
   let vueAvant: Vue | null = null; // vue avant ce zoom (pour y revenir)
@@ -53,6 +56,7 @@ export function initTable(): void {
     monde.style.transform = `translate(${tx}px, ${ty}px) scale(${zoom})`; // les objets suivent la vue
     objets?.redessiner(); // les poignées suivent aussi
     fiches?.redessiner(); // et celles des fiches
+    voyages?.redessiner(); // et des voyages
     jetons?.redessiner(); // et des jetons
     const fond = fondDe(etat.fond); // fond choisi
     if (fond.fichier) {
@@ -122,7 +126,7 @@ export function initTable(): void {
     sauver(); // mémorise
   });
   // « Voir tout » : une seule logique pour le bouton du volet et le glyphe de la table.
-  const voirTout = (): void => { const r = table.getBoundingClientRect(); regler(vueTout(etat.objets, r.width, r.height, 0.08, [...etat.fiches.map((o) => ({ x: o.x, y: o.y, w: o.w, h: hauteurFiche(o) })), ...etat.jetons.map((o) => ({ x: o.x, y: o.y, w: o.w, h: o.w })), ...etat.jets.map(rectJet)])); };
+  const voirTout = (): void => { const r = table.getBoundingClientRect(); regler(vueTout(etat.objets, r.width, r.height, 0.08, [...etat.fiches.map((o) => ({ x: o.x, y: o.y, w: o.w, h: hauteurFiche(o) })), ...etat.voyages.map((o) => ({ x: o.x, y: o.y, w: o.w, h: hauteurFiche(o) })), ...etat.jetons.map((o) => ({ x: o.x, y: o.y, w: o.w, h: o.w })), ...etat.jets.map(rectJet)])); };
   byId('btn-recentrer').addEventListener('click', voirTout);
   byId('btn-voir-tout').addEventListener('click', voirTout);
   marquer(); // état initial
@@ -138,6 +142,7 @@ export function initTable(): void {
   // Rectangles de tous les objets de la table, par identifiant (pour le double-clic).
   const rectDe = (id: string): Rect | null => {
     const c = etat.objets.find((o) => o.id === id); if (c) return { x: c.x, y: c.y, w: c.w, h: hauteurCarte(c) }; // une carte
+    const vo = etat.voyages.find((o) => o.id === id); if (vo) return { x: vo.x, y: vo.y, w: vo.w, h: hauteurFiche(vo) }; // un voyage
     const j = etat.jetons.find((o) => o.id === id); // un jeton : on cadre la fiche de son personnage
     const f = j ? etat.fiches.find((o) => o.persoId === j.persoId) : etat.fiches.find((o) => o.id === id); return f ? { x: f.x, y: f.y, w: f.w, h: hauteurFiche(f) } : null; // une fiche
   };
@@ -147,7 +152,7 @@ export function initTable(): void {
     const cache = etat.volet ? Math.max(0, Math.min(t.width * 0.7, volet.right - t.left)) : 0; // largeur cachée à gauche
     const v = vueCouvrir(r, t.width, t.height, cache); // cadrage : la surface de l'élément à l'écran couvre au moins celle de la table (les fiches deviennent utilisables)
     cadrage = true; regler({ ...v, tx: v.tx + cache }); cadrage = false; };
-  const zExtremes = (): { min: number; max: number } => { const zs = [...etat.objets.map((o) => o.z), ...etat.fiches.map((o) => o.z), ...etat.jetons.map((o) => o.z), ...etat.jets.map((o) => o.z), 0]; return { min: Math.min(...zs), max: Math.max(...zs) }; };
+  const zExtremes = (): { min: number; max: number } => { const zs = [...etat.objets.map((o) => o.z), ...etat.fiches.map((o) => o.z), ...etat.voyages.map((o) => o.z), ...etat.jetons.map((o) => o.z), ...etat.jets.map((o) => o.z), 0]; return { min: Math.min(...zs), max: Math.max(...zs) }; };
   // Montre la fiche d'un personnage : cadre celle qui est posée sur la table, sinon l'ouvre en grand.
   const voirFiche = (persoId: string): void => {
     const p = etat.fiches.find((o) => o.persoId === persoId);
@@ -155,6 +160,22 @@ export function initTable(): void {
     const fi = ficheDe(persoId); if (fi) void ouvrirFiche({ fiche: fi, enregistrer: (x) => { enregistrerFiche(x, 'dialogue'); } });
   };
   fiches = initFiches({ table, monde, etat, sauver: () => { sauver(); jetons?.rafraichir(); }, cadrer, zExtremes }); // fiches posées sur la table
+  // Centre de ce qu'on voit (le volet vient sur la table : on prend la partie libre) et largeur visible, en unités du canevas.
+  const centreVisible = (): { x: number; y: number; largeur: number } => {
+    const t = table.getBoundingClientRect(); const volet = byId('volet').getBoundingClientRect();
+    const cache = etat.volet ? Math.max(0, Math.min(t.width * 0.7, volet.right - t.left)) : 0;
+    const c = versCanevas(etat.vue, cache + (t.width - cache) / 2, t.height / 2);
+    return { x: c.x, y: c.y, largeur: (t.width - cache) / etat.vue.zoom };
+  };
+  voyages = initVoyages({ table, monde, etat, sauver, cadrer, zExtremes, centreVisible }); // fiches Voyage posées sur la table
+  // Outil « Nouveau voyage » (à côté de « Tout voir ») : demande le nom, crée la fiche et la pose sur la table.
+  byId('btn-nouveau-voyage').addEventListener('click', () => {
+    void (async () => {
+      const nom = await saisirTexte('Nom du voyage (ex. : Vers Bree, De Bree à Fondcombe, À la recherche de…)', '', 'Créer'); // le nom est demandé à la création
+      if (nom === null || nom.trim() === '') return; // annulé
+      voyages?.creer(nom); // crée, pose, cadre
+    })();
+  });
   jetons = initJetons({ table, monde, bande: byId('jetons-bande'), etat, sauver, zExtremes, voirFiche }); // jetons et médaillons
   // Dés : l'outil sous les jetons ; les jets restent posés sur la table.
   chat = initChat({ etat, sauver }); // chat : historique et menu « qui parle »
@@ -172,7 +193,7 @@ export function initTable(): void {
     const d = debutToucher; debutToucher = null; // toucher fini
     if (!d || !e.isPrimary || performance.now() - d.t > 350 || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 8) { dernier = null; return; } // trop long ou déplacé : pas un tap
     const cible = document.elementFromPoint(e.clientX, e.clientY); // où on a touché (la table capture le pointeur : e.target serait elle)
-    if (cible?.closest('input, textarea, button, select, [contenteditable], .fp-aide, .fp-menu, .fp-bulle, .fp-option, .tb-radial, .fiche-edition, .poignee')) { dernier = null; return; } // un champ : le double-clic garde l'édition
+    if (cible?.closest('input, textarea, button, select, [contenteditable], .fp-hex-carte, .fp-aide, .fp-menu, .fp-bulle, .fp-option, .tb-radial, .fiche-edition, .poignee')) { dernier = null; return; } // un champ : le double-clic garde l'édition
     if (cible?.closest('[data-objet-type="jeton"]')) { dernier = null; return; } // un jeton gère lui-même son double toucher (menu radial)
     const maintenant = performance.now();
     if (!dernier || maintenant - dernier.t > 350 || Math.hypot(e.clientX - dernier.x, e.clientY - dernier.y) > 24) { dernier = { t: maintenant, x: e.clientX, y: e.clientY }; return; } // premier tap
@@ -187,6 +208,7 @@ export function initTable(): void {
   table.addEventListener('pointerdown', (e) => {
     if (e.button !== 0) return; // clic droit : pas de déplacement (il ouvre le menu radial des objets)
     fiches?.deselectionner(); // idem pour les fiches
+    voyages?.deselectionner(); // et les voyages
     jetons?.deselectionner(); // et les jetons
     objets?.deselectionner(); // un clic dans le vide désélectionne (les cartes arrêtent l'événement avant)
     table.setPointerCapture(e.pointerId); // on suit le doigt même hors de la table

@@ -372,7 +372,7 @@ export function initObjets(f: Fournitures): ObjetsTable {
 
   // Carte lâchée depuis le menu : posée au point de dépôt.
   brancherDepot((c: Glissee, clientX: number, clientY: number) => {
-    if ('fiche' in c || 'jeton' in c) return; // une fiche : c'est le module des fiches qui s'en occupe
+    if ('fiche' in c || 'jeton' in c || 'voyage' in c) return; // une fiche : c'est le module des fiches qui s'en occupe
     const r = table.getBoundingClientRect(); // la table
     const v = vue(); // vue
     const centre = versCanevas(v, clientX - r.left, clientY - r.top); // point du canevas sous le doigt
