@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.89.0 — 2026-12-17
+- Téléphone : dés en colonne à gauche, boîte Modifier en bas, repli dans les deux dispositions
+
 ## 0.88.0 — 2026-12-17
 - Fenêtre du bas = total de tous les jets posés (détail par jet) ; l'infobulle garde le détail d'un jet
 
