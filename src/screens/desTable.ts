@@ -1,8 +1,8 @@
 // Dés sur la table : l'outil sous les jetons (toucher = choisir les dés, appui long = menu radial des réglages), les dés qui roulent et restent posés, l'infobulle du jet, l'effacement.
 // Les données (jets) sont dans l'état de la table (src/table/jets.ts) ; ce fichier ne fait que le dessin et les gestes.
-import { BARRE_DES, COULEURS, MATIERES, MULTIPLICATEURS, NOM_DE, TAILLES, choixMultiple, texteModif, desPhysiques, faceAuHasard, resumer, rngSur, tailleDe, typeLance, type Choix, type DePhysique, type DeTire, type ModeJet, type Forme, type TypeChoix } from '../table/des'; // dés
+import { BARRE_DES, COULEURS, MATIERES, MULTIPLICATEURS, NOM_DE, TAILLES, choixMultiple, texteModifDes, desPhysiques, faceAuHasard, resumer, rngSur, tailleDe, typeLance, type Choix, type DePhysique, type DeTire, type ModeJet, type Forme, type TypeChoix } from '../table/des'; // dés
 import { resumerTable } from '../table/totalTable'; // total de tous les jets
-import { ajusterModif, basculerMode, tirerAvecMode } from '../table/modif'; // modificateur, avantage
+import { ajusterModifDes, appliquerModifDes, basculerMode, tirerAvecMode } from '../table/modif'; // modificateur, avantage
 import { creerJet, poserJet, retirerJet, type ObjetJet } from '../table/jets'; // jets
 import type { EtatTable } from '../table/etat'; // état de la table
 import { jouerLancer } from '../audio/sonDes'; // sons
@@ -37,7 +37,7 @@ const MS_ROULE = [850, 1350]; // durée du roulement d'un dé (ms)
 // Ce que les dés rendent à la table.
 export interface DesTable {
   // Jette dans le bac du chat des dés choisis par `fabrique` (qui reçoit l'avantage et le modificateur en attente) ; `fin` est appelé quand les dés sont posés.
-  lancerDansBac: (fabrique: (mode: ModeJet, modif: number) => { des: DeTire[]; fin: () => void }) => Promise<void>;
+  lancerDansBac: (fabrique: (mode: ModeJet, modif: number, modifDes: number) => { des: DeTire[]; fin: () => void }) => Promise<void>;
 }
 
 export function initDes(f: FournituresDes): DesTable {
@@ -211,7 +211,7 @@ export function initDes(f: FournituresDes): DesTable {
     const cols = Math.max(1, Math.ceil(Math.sqrt(n * 1.3))), lignes = Math.ceil(n / cols);
     const taille = Math.max(14, Math.min(44, r.width / (cols * 1.3 + 0.4), r.height / (lignes * 1.3 + 0.4))); // les dés tiennent dans le bac
     const jet = creerJet(crypto.randomUUID(), { x: r.width / 2, y: r.height / 2 }, taille, reg.matiere, reg.couleur, des, 1, Date.now(), rng, modif, mode);
-    etat.des.modif = 0; etat.des.mode = 'normal'; majBoite(); // le modificateur et l'avantage ne servent qu'une fois
+    etat.des.modif = 0; etat.des.modifDes = 0; etat.des.mode = 'normal'; majBoite(); // le modificateur et l'avantage ne servent qu'une fois
     if (reduit) showToast('Avantage / désavantage : 10 dés demandés au plus (20 dés jetés).', 'ok');
     const { racine, anim } = construire(jet, true, bac, 1); racineBac = racine; bac.classList.remove('vide');
     const ms = rouler(jet, anim);
@@ -226,7 +226,7 @@ export function initDes(f: FournituresDes): DesTable {
     await assurer3D(); // (déjà prête, en général)
     const reg = etat.des.reglages;
     const mode = etat.des.mode, modif = etat.des.modif;
-    const { des, reduit } = tirerAvecMode(choix, reg, mode, rngSur);
+    const { des, reduit } = tirerAvecMode(appliquerModifDes(choix, etat.des.modifDes), reg, mode, rngSur); // les dés de la boîte « Modifier » s'ajoutent ici
     if (des.length === 0) return;
     if (versBac && f.bac) { lancerBac(des, reduit, reg, modif, mode); return; } // dés jetés dans la fenêtre de chat
     const c = f.centreVisible();
@@ -237,7 +237,7 @@ export function initDes(f: FournituresDes): DesTable {
     const jet = creerJet(crypto.randomUUID(), centre, tailleDe(reg.taille, c.largeur), reg.matiere, reg.couleur, des, f.zExtremes().max + 1, Date.now(), rng, modif, mode);
     etat.jets = poserJet(etat.jets, jet);
     if (etat.jets.length === avant) { showToast('Trop de jets sur la table : clique sur des dés pour en effacer.', 'error'); return; }
-    etat.des.modif = 0; etat.des.mode = 'normal'; majBoite(); // le modificateur et l'avantage ne servent qu'une fois
+    etat.des.modif = 0; etat.des.modifDes = 0; etat.des.mode = 'normal'; majBoite(); // le modificateur et l'avantage ne servent qu'une fois
     if (reduit) showToast('Avantage / désavantage : 10 dés demandés au plus (20 dés jetés).', 'ok');
     const { racine, anim } = construire(jet, true); dessins.set(jet.id, racine); brancher(racine, jet);
     const ms = rouler(jet, anim);
@@ -378,12 +378,12 @@ export function initDes(f: FournituresDes): DesTable {
   // Boîte « Modifier ».
   const nombre = f.barre.querySelector<HTMLElement>('#modif-nombre') as HTMLElement;
   const majBoite = (): void => {
-    nombre.textContent = texteModif(etat.des.modif);
+    nombre.textContent = texteModifDes(etat.des.modifDes);
     for (const b of f.barre.querySelectorAll<HTMLElement>('[data-mode]')) b.setAttribute('aria-pressed', String(etat.des.mode === b.dataset.mode));
   };
-  for (const b of f.barre.querySelectorAll<HTMLElement>('[data-pas]')) b.addEventListener('click', () => { etat.des.modif = ajusterModif(etat.des.modif, Number(b.dataset.pas)); majBoite(); f.sauver(); });
+  for (const b of f.barre.querySelectorAll<HTMLElement>('[data-pas]')) b.addEventListener('click', () => { etat.des.modifDes = ajusterModifDes(etat.des.modifDes, Number(b.dataset.pas)); majBoite(); f.sauver(); });
   for (const b of f.barre.querySelectorAll<HTMLElement>('[data-mode]')) b.addEventListener('click', () => { etat.des.mode = basculerMode(etat.des.mode, b.dataset.mode === 'dis' ? 'dis' : 'adv'); majBoite(); f.sauver(); });
-  (f.barre.querySelector('#modif-valeur') as HTMLElement).addEventListener('click', () => { etat.des.modif = 0; etat.des.mode = 'normal'; majBoite(); f.sauver(); }); // toucher la valeur : tout remettre à zéro
+  (f.barre.querySelector('#modif-valeur') as HTMLElement).addEventListener('click', () => { etat.des.modif = 0; etat.des.modifDes = 0; etat.des.mode = 'normal'; majBoite(); f.sauver(); }); // toucher la valeur : tout remettre à zéro
   majBoite();
   reglagesBtn.addEventListener('click', () => { const r = reglagesBtn.getBoundingClientRect(); ouvrirRadial(table, r.left + r.width / 2, r.top + r.height / 2, entrees()); });
   replier(etat.des.barreRepliee); dessinerBarre();
@@ -393,8 +393,8 @@ export function initDes(f: FournituresDes): DesTable {
   const lancerDansBac: DesTable['lancerDansBac'] = async (fabrique) => {
     if (!f.bac) return;
     await assurer3D(); // (déjà prête, en général)
-    const { des, fin } = fabrique(etat.des.mode, etat.des.modif);
-    etat.des.modif = 0; etat.des.mode = 'normal'; majBoite(); // le modificateur et l'avantage ne servent qu'une fois
+    const { des, fin } = fabrique(etat.des.mode, etat.des.modif, etat.des.modifDes);
+    etat.des.modif = 0; etat.des.modifDes = 0; etat.des.mode = 'normal'; majBoite(); // le modificateur et l'avantage ne servent qu'une fois
     lancerBac(des, false, etat.des.reglages, 0, 'normal', () => fin());
   };
 

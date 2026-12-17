@@ -226,9 +226,9 @@ export function initTable(): void {
   surLancerCompetence((fiche, id) => {
     const p = parametresJet(fiche, id); if (!p) return;
     chat?.ouvrir(); // le bac doit être visible pour que les dés y roulent
-    void des.lancerDansBac((mode, modif) => {
+    void des.lancerDansBac((mode, modif, modifDes) => {
       const auto = modeAutomatique(p.favorite, mode); // favorite : dé du Destin favorisé
-      const lances = desJetAnneau(p.rang, auto.mode, rngSur); const r = evaluerJetAnneau(lances, p, auto.mode, modif, auto.note);
+      const lances = desJetAnneau(p.rang + modifDes, auto.mode, rngSur); const r = evaluerJetAnneau(lances, p, auto.mode, modif, auto.note, modifDes);
       return { des: lances, fin: () => chat?.ecrireResultat({ type: 'perso', persoId: fiche.id, nom: fiche.nom.trim() || 'Sans nom' }, r.lignes, r.total, r.des, r.verdict) };
     });
     if (document.querySelector('dialog[open]')) showToast(`${p.nom} : dés lancés dans le chat de la table.`, 'ok'); // fiche ouverte en grand : le chat est derrière

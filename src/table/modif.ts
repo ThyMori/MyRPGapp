@@ -1,8 +1,27 @@
 // Boîte « Modifier » : le modificateur du prochain jet, l'avantage et le désavantage. Pur, testé.
-import { MAX_DES, MODIF_MAX, nombreDeDes, tirer, tirerUn, typeLance, TYPES_CHOIX, type Choix, type DeTire, type ModeJet, type ReglagesDes } from './des'; // dés
+import { MAX_DES, MODIF_DES_MAX, MODIF_MAX, modifDesSur, nombreDeDes, tirer, tirerUn, typeLance, TYPES_CHOIX, type Choix, type TypeChoix, type DeTire, type ModeJet, type ReglagesDes } from './des'; // dés
 
-// Les boutons de modificateur de la boîte.
-export const PAS_MODIF: readonly number[] = [2, 5, -2, -5];
+// Les boutons rapides de la boîte : ce sont des dés en plus ou en moins (+1D, +2D, −1D, −2D), pas des points.
+export const PAS_MODIF: readonly number[] = [1, 2, -1, -2];
+
+// Ajoute un pas de dés au modificateur de dés (borné).
+export function ajusterModifDes(m: number, pas: number): number {
+  return modifDesSur(Math.max(-MODIF_DES_MAX, Math.min(MODIF_DES_MAX, m + pas)));
+}
+
+// Applique un modificateur de dés à un choix : les dés en plus (ou en moins) sont du même type que ceux jetés ; s'il y en a de plusieurs types, du type le plus nombreux (à égalité, le premier de la liste).
+// Il reste toujours au moins un dé, et jamais plus de MAX_DES.
+export function appliquerModifDes(c: Choix, delta: number): Choix {
+  if (delta === 0 || nombreDeDes(c) === 0) return c;
+  let type = TYPES_CHOIX[0] as TypeChoix;
+  for (const t of TYPES_CHOIX) if ((c[t] ?? 0) > (c[type] ?? 0)) type = t;
+  const actuel = c[type] ?? 0;
+  const autres = nombreDeDes(c) - actuel; // dés des autres types
+  const voulu = Math.max(autres === 0 ? 1 : 0, Math.min(actuel + delta, MAX_DES - autres));
+  const suite: Choix = { ...c };
+  if (voulu <= 0) delete suite[type]; else suite[type] = voulu;
+  return suite;
+}
 
 // Ajoute un pas au modificateur (borné).
 export function ajusterModif(m: number, pas: number): number {
