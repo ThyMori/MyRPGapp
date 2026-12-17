@@ -1,13 +1,13 @@
 // Tests des jets de compétence de L'Anneau Unique.
 import { describe, expect, it } from 'vitest';
 import { ficheVierge } from './anneau';
-import { desJetAnneau, evaluerJetAnneau, parametresJet } from './jetAnneau';
+import { desJetAnneau, evaluerJetAnneau, modeAutomatique, parametresJet } from './jetAnneau';
 import type { DeTire } from '../table/des';
 
 const destin = (face: number, ecarte = false): DeTire => ({ type: 'd12a', face, valeur: face === 11 ? 0 : face, ...(ecarte ? { ecarte } : {}) });
 const maitrise = (face: number): DeTire => ({ type: 'd6s', face, valeur: face });
 const p = (o: Partial<ReturnType<typeof base>> = {}) => ({ ...base(), ...o });
-const base = () => ({ nom: 'Athlétisme', rang: 2, sr: 14, epuise: false, melancolique: false });
+const base = () => ({ nom: 'Athlétisme', favorite: false, rang: 2, sr: 14, epuise: false, melancolique: false });
 
 describe('jet de compétence', () => {
   it('lit le rang et le SR de la fiche', () => {
@@ -15,6 +15,19 @@ describe('jet de compétence', () => {
     expect(parametresJet(f, 'athletisme')).toMatchObject({ nom: 'Athlétisme', rang: 3, sr: 14, epuise: true });
     expect(parametresJet(f, 'epees')?.rang).toBe(2);
     expect(parametresJet(f, 'inconnue')).toBeNull();
+  });
+  it('une compétence favorite favorise le dé du Destin, DIS l’annule', () => {
+    const f = ficheVierge('a', 'Frodo', 0); f.competences.chasse.favorite = true;
+    expect(parametresJet(f, 'chasse')?.favorite).toBe(true);
+    expect(modeAutomatique(true, 'normal').mode).toBe('adv');
+    expect(modeAutomatique(true, 'dis').mode).toBe('normal');
+    expect(modeAutomatique(false, 'dis').mode).toBe('dis');
+  });
+  it('donne une pastille par dé et un verdict', () => {
+    const r = evaluerJetAnneau([destin(5, false), destin(2, true), maitrise(6), maitrise(2)], p({ epuise: true }), 'adv');
+    expect(r.des.map((d) => d.texte)).toEqual(['5', '2', '6ᚱ', '2']);
+    expect(r.des.map((d) => d.ecarte === true)).toEqual([false, true, false, true]);
+    expect(r.verdict).toEqual({ texte: 'Échec', ok: false }); // 5 + 6 = 11 < 14
   });
   it('lance un dé du Destin et un dé de Maîtrise par rang', () => {
     const d = desJetAnneau(3, 'normal', () => 0.5);

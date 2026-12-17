@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.93.1 — 2026-12-17
+- Jets de fiche automatisés : pastille par dé, Réussite/Échec en vert/rouge, favorite/Épuisé/Mélancolique, seulement fiche plein écran
+
 ## 0.93.0 — 2026-12-17
 - Compétence touchée sur une fiche = jet dans le bac du chat, dit par le personnage ; ascenseur du chat noir
 

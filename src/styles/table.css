@@ -357,7 +357,15 @@ body.glisse-carte { cursor: grabbing; user-select: none; -webkit-user-select: no
 /* Un jet de dés : une étiquette dans la conversation (détail à gauche, total en pastille). */
 .chat-jet { padding: 5px 10px 6px; border: 1px solid var(--line); border-left: 3px solid hsl(var(--teinte) 45% 55%); background: var(--bg-hover); border-radius: 0 8px 8px 0; }
 .chat-detail { color: var(--text-dim); font-size: 0.85rem; }
-.chat-total { margin-top: 3px; display: inline-block; padding: 1px 10px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-family: var(--font-title); font-size: 1.15rem; font-weight: 700; }
+.chat-des { margin: 4px 0 2px; display: flex; flex-wrap: wrap; gap: 5px; }
+.chat-de { min-width: 32px; height: 32px; padding: 0 6px; display: grid; place-items: center; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-family: var(--font-title); font-size: 1.1rem; font-weight: 700; }
+.chat-de.destin { background: var(--accent-strong); box-shadow: 0 0 0 2px var(--accent); }
+.chat-de.ecarte { opacity: 0.4; text-decoration: line-through; }
+.chat-total { margin-top: 2px; font-weight: 600; color: var(--text); }
+.chat-auto .chat-total { font-weight: 400; font-size: 0.8rem; color: var(--text-dim); }
+.chat-verdict { margin-top: 4px; font-family: var(--font-title); font-size: 1.3rem; font-weight: 700; }
+.chat-verdict.ok { color: var(--ok); }
+.chat-verdict.bad { color: var(--bad); }
 /* Bac à dés : les dés jetés dans le chat y roulent (toucher le bac retire les dés). */
 .chat-bac { position: relative; flex: none; height: clamp(120px, 24vh, 200px); margin: 0 6px; overflow: hidden; border-radius: var(--radius); border: 1px solid var(--line); background: radial-gradient(ellipse at center, var(--bg-hover), var(--bg) 85%); box-shadow: inset 0 3px 10px var(--shade); cursor: pointer; }
 .chat-bac-aide { position: absolute; inset: 0; display: none; place-items: center; padding: 12px; text-align: center; font-size: 0.85rem; color: var(--text-dim); pointer-events: none; }

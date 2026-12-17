@@ -1,5 +1,5 @@
 // Chat de la table : fenêtre repliable en bas à droite, historique (paroles et jets de dés) et menu « qui parle ». Seul fichier qui touche au DOM du chat ; les données sont dans src/table/chat.ts.
-import { ajouterMessage, choixLocuteurs, heureMessage, locuteurDe, messageJet, messageTexte, type Locuteur, type MessageChat, type PersoTable } from '../table/chat'; // données du chat
+import { pastillesDes, ajouterMessage, choixLocuteurs, heureMessage, locuteurDe, messageJet, messageTexte, type Locuteur, type MessageChat, type PastilleDe, type VerdictChat, type PersoTable } from '../table/chat'; // données du chat
 import { teinte } from '../table/jetons'; // teinte propre à un personnage
 import { resumer } from '../table/des'; // résumé d'un jet
 import type { ObjetJet } from '../table/jets'; // jets
@@ -15,7 +15,7 @@ export interface FournituresChat {
 
 // Ce que le chat rend à la table.
 export interface ChatTable {
-  ecrireResultat: (qui: Locuteur, lignes: readonly string[], total: number) => void; // écrit une étiquette de jet dite par ce locuteur (ex. une compétence de fiche)
+  ecrireResultat: (qui: Locuteur, lignes: readonly string[], total: number, des?: readonly PastilleDe[], verdict?: VerdictChat) => void; // écrit une étiquette de jet dite par ce locuteur (ex. une compétence de fiche)
   ouvrir: () => void; // déplie la fenêtre
   ecrireJet: (jet: ObjetJet) => void; // écrit un jet de dés dans l'historique, sous le locuteur choisi
   rafraichirQui: () => void; // remet à jour le menu « qui parle » (personnages posés ou retirés)
@@ -62,7 +62,14 @@ export function initChat(f: FournituresChat): ChatTable {
     const heure = document.createElement('span'); heure.className = 'chat-heure'; heure.textContent = heureMessage(m.t);
     tete.append(nom, heure); ligne.append(tete);
     if (m.jet) {
+      if (m.jet.verdict) ligne.classList.add('chat-auto');
       for (const l of m.jet.lignes) { const d = document.createElement('div'); d.className = 'chat-detail'; d.textContent = l; ligne.append(d); }
+      if (m.jet.des) { // une pastille par dé
+        const zone = document.createElement('div'); zone.className = 'chat-des';
+        for (const p of m.jet.des) { const b = document.createElement('span'); b.className = `chat-de${p.genre === 'destin' ? ' destin' : ''}${p.ecarte ? ' ecarte' : ''}`; b.textContent = p.texte; zone.append(b); }
+        ligne.append(zone);
+      }
+      if (m.jet.verdict) { const v = document.createElement('div'); v.className = `chat-verdict ${m.jet.verdict.ok ? 'ok' : 'bad'}`; v.textContent = m.jet.verdict.texte; ligne.append(v); }
       const t = document.createElement('div'); t.className = 'chat-total'; t.textContent = `Total : ${m.jet.total}`; ligne.append(t);
     } else {
       const c = document.createElement('div'); c.className = 'chat-corps'; c.textContent = m.texte; ligne.append(c);
@@ -115,9 +122,9 @@ export function initChat(f: FournituresChat): ChatTable {
   toutDessiner(); afficherEtat(); majBadge(); rafraichirQui();
 
   return {
-    ecrireResultat: (q, lignes, total) => poser(messageJet(crypto.randomUUID(), Date.now(), q, lignes, total)),
+    ecrireResultat: (q, lignes, total, des, verdict) => poser(messageJet(crypto.randomUUID(), Date.now(), q, lignes, total, des, verdict)),
     ouvrir: () => { if (!chat.ouvert) ouvrir(true); },
-    ecrireJet: (jet) => { const r = resumer(jet.des, jet.modif, jet.mode); poser(messageJet(crypto.randomUUID(), Date.now(), locuteurDe(chat.quiCle, persos()).locuteur, r.lignes, r.total)); },
+    ecrireJet: (jet) => { const r = resumer(jet.des, jet.modif, jet.mode); poser(messageJet(crypto.randomUUID(), Date.now(), locuteurDe(chat.quiCle, persos()).locuteur, r.lignes, r.total, pastillesDes(jet.des))); },
     rafraichirQui,
   };
 }

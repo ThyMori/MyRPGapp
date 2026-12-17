@@ -3,6 +3,7 @@
 import { COMBAT, COMPETENCES } from './anneauDonnees'; // listes de compétences
 import { srAttribut, type FicheAnneau } from './anneau'; // fiche et SR
 import { texteModif, tirerUn, type DeTire, type ModeJet } from '../table/des'; // dés
+import type { PastilleDe, VerdictChat } from '../table/chat'; // pastilles et verdict du chat
 
 export const SEUIL_EPUISE = 3; // Épuisé : un dé de Maîtrise de 1 à 3 compte pour 0
 export const FACE_RUNE = 6; // face du dé de Maîtrise qui porte la rune
@@ -12,6 +13,7 @@ export const MAITRISE_MAX = 6; // un rang de compétence va de 0 à 6
 export interface ParamsJet {
   nom: string; // nom de la compétence
   rang: number; // nombre de dés de Maîtrise
+  favorite: boolean; // compétence favorite (les compétences de combat ne le sont jamais)
   sr: number; // seuil de réussite (SR de l'attribut ; Corps pour le combat)
   epuise: boolean; // état Épuisé de la fiche
   melancolique: boolean; // état Mélancolique de la fiche
@@ -23,7 +25,14 @@ export function parametresJet(f: FicheAnneau, id: string): ParamsJet | null {
   const combat = COMBAT.find((c) => c.id === id);
   if (!commune && !combat) return null;
   const rang = commune ? f.competences[id]?.rang ?? 0 : f.combat[id] ?? 0;
-  return { nom: (commune ?? combat)?.nom ?? id, rang: Math.max(0, Math.min(MAITRISE_MAX, rang)), sr: srAttribut(f, commune ? commune.attr : 'corps'), epuise: f.epuise === true, melancolique: f.melancolique === true };
+  return { nom: (commune ?? combat)?.nom ?? id, favorite: commune ? f.competences[id]?.favorite === true : false, rang: Math.max(0, Math.min(MAITRISE_MAX, rang)), sr: srAttribut(f, commune ? commune.attr : 'corps'), epuise: f.epuise === true, melancolique: f.melancolique === true };
+}
+
+// Mode du dé du Destin : une compétence favorite est favorisée ; favorisé et défavorisé s'annulent (ADV / DIS de la barre de dés). `note` explique le cas à l'écran.
+export function modeAutomatique(favorite: boolean, modeBarre: ModeJet): { mode: ModeJet; note: string | null } {
+  if (!favorite) return { mode: modeBarre, note: null };
+  if (modeBarre === 'dis') return { mode: 'normal', note: 'Favorite et défavorisé s’annulent' };
+  return { mode: 'adv', note: 'Compétence favorite : dé du Destin favorisé' };
 }
 
 // Tire les dés : un dé du Destin (D12 Anneau ; deux si favorisé / défavorisé, un seul est retenu, l'autre est marqué écarté) puis un dé de Maîtrise (D6 runes) par rang.
@@ -42,12 +51,11 @@ export function desJetAnneau(rang: number, mode: ModeJet, rng: () => number): De
 }
 
 // Lecture d'un jet.
-export interface ResultatJet { lignes: string[]; total: number; reussi: boolean; niveau: 'echec' | 'reussite' | 'grande' | 'extraordinaire' }
+export interface ResultatJet { lignes: string[]; total: number; reussi: boolean; niveau: 'echec' | 'reussite' | 'grande' | 'extraordinaire'; des: PastilleDe[]; verdict: VerdictChat }
 
-const texteDestin = (d: DeTire): string => (d.face === 11 ? 'Œil (0)' : d.face === 12 ? 'Gandalf (12)' : String(d.face)); // face du dé du Destin
 
 // Lit les dés tirés par desJetAnneau : total, runes, réussite contre le SR.
-export function evaluerJetAnneau(des: readonly DeTire[], p: ParamsJet, mode: ModeJet = 'normal', modif = 0): ResultatJet {
+export function evaluerJetAnneau(des: readonly DeTire[], p: ParamsJet, _mode: ModeJet = 'normal', modif = 0, note: string | null = null): ResultatJet {
   const destins = des.filter((d) => d.type === 'd12a');
   const garde = destins.find((d) => !d.ecarte) ?? destins[0];
   const maitrise = des.filter((d) => d.type === 'd6s');
@@ -58,16 +66,15 @@ export function evaluerJetAnneau(des: readonly DeTire[], p: ParamsJet, mode: Mod
   const echecAuto = oeil && p.melancolique;
   const reussi = !echecAuto && (gandalf || total >= p.sr);
   const niveau = !reussi ? 'echec' : runes >= 2 ? 'extraordinaire' : runes === 1 ? 'grande' : 'reussite';
-  const lignes = [`${p.nom} · rang ${p.rang} · SR ${p.sr}`];
-  if (garde) {
-    const entete = mode === 'adv' ? 'Dé du Destin (favorisé)' : mode === 'dis' ? 'Dé du Destin (défavorisé)' : 'Dé du Destin';
-    lignes.push(destins.length > 1 ? `${entete} : ${destins.map(texteDestin).join(' et ')} → ${texteDestin(garde)}` : `${entete} : ${texteDestin(garde)}`);
-  }
-  if (maitrise.length > 0) lignes.push(`${maitrise.length} dé${maitrise.length > 1 ? 's' : ''} de Maîtrise : ${maitrise.map((d, i) => `${d.face === FACE_RUNE ? '6 ᚱ' : String(d.face)}${valeurs[i] !== d.face ? ' (0)' : ''}`).join(' + ')}`);
+  const lignes = [`${p.nom} · SR ${p.sr}`];
+  if (note) lignes.push(note);
   if (p.epuise && maitrise.some((d) => d.face <= SEUIL_EPUISE)) lignes.push('Épuisé : les 1 à 3 comptent pour 0');
   if (echecAuto) lignes.push('Mélancolique : l’Œil est un échec automatique');
   if (modif !== 0) lignes.push(`Modificateur : ${texteModif(modif)}`);
-  const mot = { echec: echecAuto ? 'Échec automatique' : 'Échec', reussite: 'Réussite', grande: 'Grande réussite (1 rune)', extraordinaire: `Réussite extraordinaire (${runes} runes)` }[niveau];
-  lignes.push(mot);
-  return { lignes, total, reussi, niveau };
+  const mot = { echec: echecAuto ? 'Échec automatique' : 'Échec', reussite: 'Réussite', grande: 'Grande réussite', extraordinaire: 'Réussite extraordinaire' }[niveau];
+  const pastilles: PastilleDe[] = [
+    ...destins.map((d) => ({ texte: d.face === 11 ? 'Œil' : d.face === 12 ? 'Gandalf' : String(d.face), genre: 'destin' as const, ...(d.ecarte ? { ecarte: true } : {}) })),
+    ...maitrise.map((d, i) => ({ texte: d.face === FACE_RUNE ? '6ᚱ' : String(d.face), ...(valeurs[i] !== d.face ? { ecarte: true } : {}) })),
+  ];
+  return { lignes, total, reussi, niveau, des: pastilles, verdict: { texte: mot, ok: reussi } };
 }

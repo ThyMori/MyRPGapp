@@ -1,5 +1,7 @@
 // Chat de la table : l'historique de ce qui se dit et se joue (paroles, jets de dés). Pur, sans DOM, sérialisable : séparé de l'affichage pour une future synchro multi-joueurs.
 
+import { texteValeur, type DeTire } from './des'; // dés
+
 export const CHAT_MAX = 500; // plafond de messages gardés (les plus anciens tombent)
 export const TEXTE_MAX = 2000; // longueur maximale d'un message
 export const NOM_LOC_MAX = 60; // longueur maximale d'un nom de locuteur
@@ -12,10 +14,21 @@ export interface Locuteur {
   nom: string; // nom affiché (copié dans le message : l'historique reste lisible si le personnage disparaît)
 }
 
+// Un dé du jet, montré en pastille dans l'étiquette.
+export interface PastilleDe {
+  texte: string; // ce que le dé montre (« 17 », « Œil », « 6ᚱ »)
+  genre?: 'destin'; // dé du Destin (L'Anneau Unique), couleur à part
+  ecarte?: boolean; // dé qui ne compte pas (écarté, ou compté pour 0) : pastille atténuée
+}
+// Verdict d'un jet automatisé : réussite ou échec, mis en emphase.
+export interface VerdictChat { texte: string; ok: boolean }
+
 // Le contenu d'un jet de dés écrit dans l'historique.
 export interface JetChat {
-  lignes: string[]; // détail (une ligne par type de dé, modificateur…)
+  lignes: string[]; // détail (une ligne par type de dé, modificateur, états…)
   total: number; // total du jet
+  des?: PastilleDe[]; // une pastille par dé
+  verdict?: VerdictChat; // réussite ou échec (jets de compétence)
 }
 
 // Un message de l'historique.
@@ -82,8 +95,21 @@ export function messageTexte(id: string, t: number, qui: Locuteur, texte: string
 }
 
 // Crée un message de jet de dés.
-export function messageJet(id: string, t: number, qui: Locuteur, lignes: readonly string[], total: number): MessageChat {
-  return { id, t, qui, texte: '', jet: { lignes: lignes.slice(0, 12).map((l) => l.slice(0, 200)), total } };
+export function messageJet(id: string, t: number, qui: Locuteur, lignes: readonly string[], total: number, des?: readonly PastilleDe[], verdict?: VerdictChat): MessageChat {
+  const jet: JetChat = { lignes: lignes.slice(0, 12).map((l) => l.slice(0, 200)), total };
+  if (des && des.length > 0) jet.des = des.slice(0, 40).map(pastilleSure);
+  if (verdict) jet.verdict = { texte: verdict.texte.slice(0, 80), ok: verdict.ok === true };
+  return { id, t, qui, texte: '', jet };
+}
+
+// Une pastille sûre (texte court).
+function pastilleSure(p: PastilleDe): PastilleDe {
+  return { texte: String(p.texte).slice(0, 12), ...(p.genre === 'destin' ? { genre: 'destin' as const } : {}), ...(p.ecarte === true ? { ecarte: true } : {}) };
+}
+
+// Les pastilles d'une liste de dés tirés (une par dé, dans l'ordre).
+export function pastillesDes(des: readonly DeTire[]): PastilleDe[] {
+  return des.map((d) => ({ texte: texteValeur(d).replace(' (rune)', 'ᚱ'), ...(d.type === 'd12a' ? { genre: 'destin' as const } : {}), ...(d.ecarte ? { ecarte: true } : {}) }));
 }
 
 // Un locuteur lu du stockage (sinon la méta).
@@ -112,7 +138,12 @@ export function nettoyerMessages(brut: unknown): MessageChat[] {
       const jj = j as Record<string, unknown>;
       const lignes = (Array.isArray(jj.lignes) ? jj.lignes : []).filter((l): l is string => typeof l === 'string').slice(0, 12).map((l) => l.slice(0, 200));
       const total = typeof jj.total === 'number' && Number.isFinite(jj.total) ? jj.total : 0;
-      vus.add(o.id); res.push({ id: o.id, t, qui, texte: '', jet: { lignes, total } });
+      const jet: JetChat = { lignes, total };
+      const ds = (Array.isArray(jj.des) ? jj.des : []).slice(0, 40).filter((x): x is Record<string, unknown> => typeof x === 'object' && x !== null && typeof (x as Record<string, unknown>).texte === 'string')
+        .map((x) => pastilleSure({ texte: String(x.texte), genre: x.genre === 'destin' ? 'destin' : undefined, ecarte: x.ecarte === true }));
+      if (ds.length > 0) jet.des = ds;
+      const v = jj.verdict; if (typeof v === 'object' && v !== null && typeof (v as Record<string, unknown>).texte === 'string') jet.verdict = { texte: String((v as Record<string, unknown>).texte).slice(0, 80), ok: (v as Record<string, unknown>).ok === true };
+      vus.add(o.id); res.push({ id: o.id, t, qui, texte: '', jet });
       continue;
     }
     const texte = typeof o.texte === 'string' ? o.texte.trim().slice(0, TEXTE_MAX) : '';

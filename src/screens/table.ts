@@ -17,7 +17,7 @@ import { radialOuvert } from '../ui/menuRadial'; // menu radial ouvert ?
 import { initDes } from './desTable'; // dés posés sur la table
 import { initChat, type ChatTable } from './chatTable'; // chat de la table
 import { surLancerCompetence } from '../ui/lancerFiche'; // jet d'une compétence depuis une fiche
-import { desJetAnneau, evaluerJetAnneau, parametresJet } from '../pj/jetAnneau'; // règles du jet
+import { desJetAnneau, evaluerJetAnneau, modeAutomatique, parametresJet } from '../pj/jetAnneau'; // règles du jet
 import { rngSur } from '../table/des'; // hasard sûr
 import { showToast } from '../ui/toast'; // messages
 import { rectJet } from '../table/jets'; // rectangle d'un jet de dés
@@ -227,8 +227,9 @@ export function initTable(): void {
     const p = parametresJet(fiche, id); if (!p) return;
     chat?.ouvrir(); // le bac doit être visible pour que les dés y roulent
     void des.lancerDansBac((mode, modif) => {
-      const lances = desJetAnneau(p.rang, mode, rngSur); const r = evaluerJetAnneau(lances, p, mode, modif);
-      return { des: lances, fin: () => chat?.ecrireResultat({ type: 'perso', persoId: fiche.id, nom: fiche.nom.trim() || 'Sans nom' }, r.lignes, r.total) };
+      const auto = modeAutomatique(p.favorite, mode); // favorite : dé du Destin favorisé
+      const lances = desJetAnneau(p.rang, auto.mode, rngSur); const r = evaluerJetAnneau(lances, p, auto.mode, modif, auto.note);
+      return { des: lances, fin: () => chat?.ecrireResultat({ type: 'perso', persoId: fiche.id, nom: fiche.nom.trim() || 'Sans nom' }, r.lignes, r.total, r.des, r.verdict) };
     });
     if (document.querySelector('dialog[open]')) showToast(`${p.nom} : dés lancés dans le chat de la table.`, 'ok'); // fiche ouverte en grand : le chat est derrière
   });
