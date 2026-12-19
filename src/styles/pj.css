@@ -120,3 +120,10 @@
 .fp-evt-poignee:hover, .fp-evt-poignee:focus-visible { background: var(--papier-bord); }
 .fp-evt-fantome { position: fixed; z-index: 400; pointer-events: none; transform: translate(-50%, -120%); padding: 3px 10px; font-family: var(--font-title); font-size: 15px; color: var(--feuille-rouge); background: var(--papier); border: 1.5px solid var(--feuille-rouge); border-radius: 12px; box-shadow: 0 3px 10px rgb(0 0 0 / 0.35); }
 .fp-hex.cible path:first-child { fill: var(--papier-bord); stroke: var(--feuille-rouge); stroke-opacity: 1; stroke-width: 2.4; }
+
+/* Ascenseur discret de la fiche : fine barre rouge, sans flèches (zones de texte, menus, événements). */
+.fp-zone, .fp-menu, .fp-evenements { scrollbar-width: thin; scrollbar-color: var(--feuille-rouge) transparent; } /* Firefox */
+.fp-zone::-webkit-scrollbar, .fp-menu::-webkit-scrollbar, .fp-evenements::-webkit-scrollbar { width: 5px; } /* barre fine */
+.fp-zone::-webkit-scrollbar-button, .fp-menu::-webkit-scrollbar-button, .fp-evenements::-webkit-scrollbar-button { display: none; } /* pas de flèches */
+.fp-zone::-webkit-scrollbar-track, .fp-menu::-webkit-scrollbar-track, .fp-evenements::-webkit-scrollbar-track { background: transparent; } /* piste invisible */
+.fp-zone::-webkit-scrollbar-thumb, .fp-menu::-webkit-scrollbar-thumb, .fp-evenements::-webkit-scrollbar-thumb { background: var(--feuille-rouge); opacity: 0.6; border-radius: 3px; } /* curseur rouge arrondi */

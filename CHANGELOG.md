@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.102.3 — 2026-12-19
+- Ascenseur des zones de texte de la fiche : barre fine rouge, sans flèches
+
 ## 0.102.2 — 2026-12-19
 - Voyage : noms des voyageurs choisis parmi les PJ posés sur la table
 
