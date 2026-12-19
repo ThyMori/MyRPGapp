@@ -9,6 +9,7 @@ describe('choix de la fiche', () => {
   });
   it('donne un rappel pour Intrépide et Longue défaite', () => {
     expect(aideDe(choixDe('avantage'), 'Longue défaite', false)).toContain("1 point d'Ombre");
+    expect(aideDe(choixDe('avantage'), 'Allégeance des Dúnedain', false)).toContain('moitié');
     expect(aideDe(choixDe('avantage'), 'Intrépide', false)).toContain('VAILLANCE');
   });
   it('bascule une particularité et garde la saisie libre', () => {
