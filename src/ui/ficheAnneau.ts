@@ -165,10 +165,10 @@ export function creerFeuille(o: OptionsFeuille): FeuilleAnneau {
     nom.addEventListener('blur', () => { nom.value = f.nom; }); // jamais vide
     // Genre du personnage : bouton ♂ / ♀ dans le cadre du nom ; il accorde les textes déjà écrits (culture, vocation, particularités, défauts).
     const genreBtn = poser(el('button', 'fp-genre'), 698, 22, 34, 22); genreBtn.type = 'button';
-    const majGenre = (): void => { const fem = f.genre === 'f'; genreBtn.textContent = fem ? '♀' : '♂'; genreBtn.title = fem ? 'Personnage féminin : touche pour passer au masculin' : 'Personnage masculin : touche pour passer au féminin'; genreBtn.setAttribute('aria-label', 'Genre du personnage'); };
+    const majGenre = (): void => { const g0 = f.genre ?? 'm'; genreBtn.textContent = { m: '♂', f: '♀', n: '⚥' }[g0]; genreBtn.title = { m: 'Masculin : touche pour passer au féminin', f: 'Féminin : touche pour passer au non genré (Érudit·e)', n: 'Non genré : touche pour passer au masculin' }[g0]; genreBtn.setAttribute('aria-label', 'Genre du personnage'); };
     majGenre();
     genreBtn.addEventListener('click', () => {
-      const g: Genre = f.genre === 'f' ? 'm' : 'f'; f.genre = g; majGenre(); // bascule
+      const g: Genre = { m: 'f', f: 'n', n: 'm' }[f.genre ?? 'm'] as Genre; f.genre = g; majGenre(); // bascule m → f → n → m
       f.culture = accorderTexte(f.culture, g); f.vocation = accorderTexte(f.vocation, g); f.particularites = accorderTexte(f.particularites, g); f.defauts = accorderTexte(f.defauts, g); // textes accordés (saisies libres intactes)
       for (const [lib, val] of [['Culture héroïque', f.culture], ['Vocation', f.vocation], ['Particularités', f.particularites], ['Défauts', f.defauts]] as const) { // champs de la feuille remis à jour
         const i = feuille.querySelector<HTMLInputElement | HTMLTextAreaElement>(`[aria-label="${lib}"]`); if (i) { i.value = val; i.dispatchEvent(new Event('input')); }

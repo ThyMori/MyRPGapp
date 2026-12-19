@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.105.1 — 2026-12-19
+- Genre non genré sur la fiche : troisième état du bouton, écriture à point médian (Érudit·e)
+
 ## 0.105.0 — 2026-12-19
 - Genre du personnage sur la fiche : bouton ♂/♀ qui accorde vocation, culture, particularités et défauts (listes et textes déjà écrits)
 

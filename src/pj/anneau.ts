@@ -70,7 +70,7 @@ export function nettoyerFiche(brut: unknown): FicheAnneau | null {
   if (id === '') return null; // sans identifiant : refusée
   const f = ficheVierge(id, txt(o.nom, NOM_MAX, 'Sans nom').trim() || 'Sans nom', ent(o.cree, 0, 8.64e15, 0)); // base saine
   f.modifie = ent(o.modifie, 0, 8.64e15, f.cree); // dernière modification
-  f.genre = o.genre === 'f' ? 'f' : 'm'; // genre (masculin par défaut, anciennes fiches comprises)
+  f.genre = o.genre === 'f' || o.genre === 'n' ? o.genre : 'm'; // genre (masculin par défaut, anciennes fiches comprises)
   f.teinte = typeof o.teinte === 'number' && Number.isFinite(o.teinte) ? ((Math.round(o.teinte) % 360) + 360) % 360 : null; // couleur
   f.dossier = typeof o.dossier === 'string' && o.dossier !== '' ? o.dossier : null; // dossier (vérifié à la lecture de la liste)
   for (const k of ['culture', 'avantage', 'vocation', 'age', 'niveauVie', 'garant', 'voieOmbre'] as const) f[k] = txt(o[k], 80); // textes courts
