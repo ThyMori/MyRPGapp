@@ -192,8 +192,8 @@ export function initTable(): void {
       voyages?.creer(nom); // crée, pose, cadre
     })();
   });
-  feuilles = initFeuilles({ table, monde, etat, sauver, cadrer, zExtremes, centreVisible }); // feuilles de brouillon
-  byId('btn-nouvelle-feuille').addEventListener('click', () => feuilles?.creer()); // outil « Feuille de brouillon »
+  feuilles = initFeuilles({ table, monde, etat, sauver, cadrer, zExtremes, centreVisible, hauteurVisible: () => table.getBoundingClientRect().height / etat.vue.zoom }); // feuilles de brouillon
+  feuilles.brancherOutil(byId('btn-nouvelle-feuille')); // outil « Feuille de brouillon » : toucher ou glisser sur la table
   traces = initTraces({ table, monde, etat, voir: (id) => voyages?.voir(id), editer: (id, objet) => trajet.editer(id, objet) }); // les tracés restent sur les cartes
   trajetRef = trajet; // la vue qui bouge redessine le tracé
   jetons = initJetons({ table, monde, bande: byId('jetons-bande'), etat, sauver, zExtremes, voirFiche }); // jetons et médaillons

@@ -1,6 +1,6 @@
 // Tests des feuilles de brouillon.
 import { describe, expect, it } from 'vitest';
-import { FEUILLE_H, FEUILLE_L, ajouterPoint, cheminTrait, dimensions, gommer, longueur, nettoyerFeuilles, pageDepuisCanevas, poserFeuille, tourner, traitTouche, versPage, type Trait } from './feuilles';
+import { contourDechire, echelleDepart, echeller, FEUILLE_H, FEUILLE_L, ajouterPoint, cheminTrait, dimensions, gommer, longueur, nettoyerFeuilles, pageDepuisCanevas, poserFeuille, tourner, traitTouche, versPage, type Trait } from './feuilles';
 import { nettoyerEtat } from './etat';
 
 const trait = (id: string, pts: number[]): Trait => ({ id, encre: 0, largeur: 2, pts });
@@ -48,5 +48,15 @@ describe('feuilles de brouillon', () => {
   it("l'état de la table garde les feuilles et accepte un ancien état sans feuilles", () => {
     expect(nettoyerEtat({}).feuilles).toEqual([]);
     expect(nettoyerEtat({ feuilles: [{ id: 'a', type: 'feuille' }] }).feuilles).toHaveLength(1);
+  });
+  it("l'échelle de départ garde la feuille petite et l'échelle change la taille autour du centre", () => {
+    const e = echelleDepart(1000, 700); expect(e * FEUILLE_L).toBeLessThanOrEqual(400.01); expect(e * FEUILLE_H).toBeLessThanOrEqual(455.01);
+    const f = poserFeuille([], 'f', { x: 0, y: 0 }, 0, e)[0]!; expect(f.echelle).toBe(e); expect(f.x + (FEUILLE_L * e) / 2).toBeCloseTo(0);
+    const g = echeller(f, 2); expect(g.echelle).toBeCloseTo(e * 2); expect(g.x + (FEUILLE_L * g.echelle) / 2).toBeCloseTo(0); expect(echeller(f, 1e9).echelle).toBe(4);
+    expect(dimensions(0, 0.5)).toEqual({ w: FEUILLE_L / 2, h: FEUILLE_H / 2 });
+    expect(pageDepuisCanevas({ x: 100, y: 50, rot: 0, echelle: 0.5 }, 130, 90)).toEqual({ x: 60, y: 80 });
+  });
+  it('le contour déchiré est un chemin valide', () => {
+    const c = contourDechire(); expect(c.startsWith('M0 0')).toBe(true); expect(c.endsWith('Z')).toBe(true); expect(c).not.toContain('NaN'); expect(contourDechire()).toBe(c);
   });
 });

@@ -14,6 +14,11 @@ export const TEXTE_MAX = 2000; // longueur maximale d'un texte
 export const TAILLES_TEXTE: readonly number[] = [28, 40]; // tailles de texte proposées
 export const PAS_POINT = 0.8; // un point plus près que cela du précédent est ignoré
 export const RAYON_GOMME = 10; // rayon de la gomme (unités de la page)
+export const ECHELLE_MIN = 0.15; // plus petite taille affichée
+export const ECHELLE_MAX = 4; // plus grande taille affichée
+export const CARREAU = 30.5; // côté d'un grand carreau Seyès (unités de la page, 8 mm)
+export const MARGE_X = 90; // position de la marge rouge
+export const TROUS_Y: readonly number[] = [108, 413, 717, 1022]; // hauteur des quatre perforations du classeur
 
 // Un tracé vectoriel : suite de points aplatie [x0, y0, x1, y1, …] en unités de la page.
 export interface Trait {
@@ -40,27 +45,31 @@ export interface ObjetFeuille {
   x: number; // position horizontale (canevas)
   y: number; // position verticale (canevas)
   rot: number; // 0 à 3 quarts de tour
+  echelle: number; // taille affichée : unités du canevas par unité de la page (1 = taille de base)
   z: number; // ordre d'empilement
   traits: Trait[]; // tracés vectoriels
   textes: TexteFeuille[]; // textes
 }
 
 // Dimensions de la feuille vue sur la table : portrait ou paysage selon la rotation.
-export function dimensions(rot: number): { w: number; h: number } {
-  return rot % 2 === 0 ? { w: FEUILLE_L, h: FEUILLE_H } : { w: FEUILLE_H, h: FEUILLE_L }; // les quarts de tour impairs échangent largeur et hauteur
+export function dimensions(rot: number, echelle = 1): { w: number; h: number } {
+  const e = borne(fini(echelle, 1), ECHELLE_MIN, ECHELLE_MAX); // échelle sûre
+  return rot % 2 === 0 ? { w: FEUILLE_L * e, h: FEUILLE_H * e } : { w: FEUILLE_H * e, h: FEUILLE_L * e }; // les quarts de tour impairs échangent largeur et hauteur
 }
 
 // Transformation CSS (origine en haut gauche) qui place la page de base (portrait) dans son cadre tourné.
-export function transformation(rot: number): string {
+export function transformation(rot: number, echelle = 1): string {
   const r = ((Math.round(rot) % 4) + 4) % 4; // 0 à 3
-  if (r === 1) return `translate(${FEUILLE_H}px, 0) rotate(90deg)`; // paysage, tournée vers la droite
-  if (r === 2) return `translate(${FEUILLE_L}px, ${FEUILLE_H}px) rotate(180deg)`; // à l'envers
-  if (r === 3) return `translate(0, ${FEUILLE_L}px) rotate(270deg)`; // paysage, tournée vers la gauche
-  return ''; // portrait : rien à faire
+  const e = borne(fini(echelle, 1), ECHELLE_MIN, ECHELLE_MAX); const sc = ` scale(${e})`; // mise à l'échelle (appliquée d'abord)
+  if (r === 1) return `translate(${FEUILLE_H * e}px, 0) rotate(90deg)${sc}`; // paysage, tournée vers la droite
+  if (r === 2) return `translate(${FEUILLE_L * e}px, ${FEUILLE_H * e}px) rotate(180deg)${sc}`; // à l'envers
+  if (r === 3) return `translate(0, ${FEUILLE_L * e}px) rotate(270deg)${sc}`; // paysage, tournée vers la gauche
+  return `scale(${e})`; // portrait
 }
 
 // Point vu dans le cadre de la feuille (u, v, depuis son coin haut gauche, en unités du canevas) → point de la page de base.
-export function versPage(rot: number, u: number, v: number): { x: number; y: number } {
+export function versPage(rot: number, u0: number, v0: number, echelle = 1): { x: number; y: number } {
+  const e = borne(fini(echelle, 1), ECHELLE_MIN, ECHELLE_MAX); const u = u0 / e, v = v0 / e; // ramené à la taille de base
   const r = ((Math.round(rot) % 4) + 4) % 4; // 0 à 3
   if (r === 1) return { x: v, y: FEUILLE_H - u }; // inverse du quart de tour à droite
   if (r === 2) return { x: FEUILLE_L - u, y: FEUILLE_H - v }; // inverse du demi-tour
@@ -69,21 +78,51 @@ export function versPage(rot: number, u: number, v: number): { x: number; y: num
 }
 
 // Point du canevas (cx, cy) → point de la page de base d'une feuille posée.
-export function pageDepuisCanevas(o: { x: number; y: number; rot: number }, cx: number, cy: number): { x: number; y: number } {
-  return versPage(o.rot, cx - o.x, cy - o.y); // dans le cadre, puis dans la page
+export function pageDepuisCanevas(o: { x: number; y: number; rot: number; echelle?: number }, cx: number, cy: number): { x: number; y: number } {
+  return versPage(o.rot, cx - o.x, cy - o.y, o.echelle ?? 1); // dans le cadre, puis dans la page
+}
+
+// Échelle de départ : la feuille occupe au plus 40 % de la largeur et 65 % de la hauteur de ce qu'on voit (unités du canevas).
+export function echelleDepart(largeurVue: number, hauteurVue: number): number {
+  const l = Number.isFinite(largeurVue) && largeurVue > 0 ? largeurVue : 1000; const h = Number.isFinite(hauteurVue) && hauteurVue > 0 ? hauteurVue : 700; // vue sûre
+  return borne(Math.min((0.4 * l) / FEUILLE_L, (0.65 * h) / FEUILLE_H), ECHELLE_MIN, ECHELLE_MAX);
 }
 
 // Pose une feuille vierge, en portrait, centrée sur le point donné, devant les autres (zMax : plus haut z de la table).
-export function poserFeuille(feuilles: readonly ObjetFeuille[], id: string, centre: { x: number; y: number }, zMax: number): ObjetFeuille[] {
+export function poserFeuille(feuilles: readonly ObjetFeuille[], id: string, centre: { x: number; y: number }, zMax: number, echelle = 1): ObjetFeuille[] {
   if (feuilles.length >= OBJETS_MAX) return [...feuilles]; // plafond
-  const o: ObjetFeuille = { id, type: 'feuille', x: borne(centre.x - FEUILLE_L / 2, -COORD_MAX, COORD_MAX), y: borne(centre.y - FEUILLE_H / 2, -COORD_MAX, COORD_MAX), rot: 0, z: zMax + 1, traits: [], textes: [] }; // la feuille
+  const e = borne(fini(echelle, 1), ECHELLE_MIN, ECHELLE_MAX); const d = dimensions(0, e); // taille affichée
+  const o: ObjetFeuille = { id, type: 'feuille', x: borne(centre.x - d.w / 2, -COORD_MAX, COORD_MAX), y: borne(centre.y - d.h / 2, -COORD_MAX, COORD_MAX), rot: 0, echelle: e, z: zMax + 1, traits: [], textes: [] }; // la feuille
   return [...feuilles, o]; // ajoutée
 }
 
 // Tourne la feuille d'un quart de tour autour de son centre (sens : 1 = vers la droite, -1 = vers la gauche).
 export function tourner(o: ObjetFeuille, sens: 1 | -1): ObjetFeuille {
-  const a = dimensions(o.rot); const rot = (((o.rot + sens) % 4) + 4) % 4; const b = dimensions(rot); // avant et après
+  const a = dimensions(o.rot, o.echelle); const rot = (((o.rot + sens) % 4) + 4) % 4; const b = dimensions(rot, o.echelle); // avant et après
   return { ...o, rot, x: borne(o.x + (a.w - b.w) / 2, -COORD_MAX, COORD_MAX), y: borne(o.y + (a.h - b.h) / 2, -COORD_MAX, COORD_MAX) }; // le centre ne bouge pas
+}
+
+// Agrandit ou réduit la feuille d'un facteur, autour de son centre.
+export function echeller(o: ObjetFeuille, facteur: number): ObjetFeuille {
+  const e = borne(o.echelle * (Number.isFinite(facteur) && facteur > 0 ? facteur : 1), ECHELLE_MIN, ECHELLE_MAX); // nouvelle échelle
+  const a = dimensions(o.rot, o.echelle), b = dimensions(o.rot, e); // avant et après
+  return { ...o, echelle: e, x: borne(o.x + (a.w - b.w) / 2, -COORD_MAX, COORD_MAX), y: borne(o.y + (a.h - b.h) / 2, -COORD_MAX, COORD_MAX) }; // le centre ne bouge pas
+}
+
+// Contour de la page « arrachée d'un classeur » (chemin SVG en unités de la page) : bord gauche déchiqueté, avec une déchirure autour de chaque perforation. Toujours le même.
+export function contourDechire(): string {
+  let a = 12345; const alea = (): number => { a = (a * 1664525 + 1013904223) % 4294967296; return a / 4294967296; }; // petit hasard répétable
+  const pts: string[] = [`M0 0`, `L${FEUILLE_L} 0`, `L${FEUILLE_L} ${FEUILLE_H}`, `L0 ${FEUILLE_H}`]; // haut, droite, bas
+  const f = (n: number): string => String(Math.round(n * 10) / 10);
+  for (let y = FEUILLE_H; y > 0;) { // on remonte le long du bord gauche
+    const trou = TROUS_Y.find((t) => y <= t + 26 && y > t - 26); // dans une perforation ?
+    if (trou !== undefined) { // déchirure : une encoche arrondie et irrégulière
+      for (let k = 0; k <= 10; k++) { const ang = Math.PI * (1 - k / 10); const yy = trou + 26 * Math.cos(ang) * -1; const r = 26 + (alea() - 0.5) * 8; pts.push(`L${f(Math.max(0, Math.sin(ang) * r * 1.1 - 8 + alea() * 4))} ${f(Math.min(FEUILLE_H, Math.max(0, yy)))}`); }
+      y = trou - 26 - 1; continue;
+    }
+    pts.push(`L${f(2 + alea() * 9)} ${f(y)}`); y -= 6 + alea() * 8; // petites dents
+  }
+  pts.push('L0 0', 'Z'); return pts.join('');
 }
 
 // Ajoute un point à un tracé en cours (ignoré s'il est trop près du précédent ou si le plafond est atteint).
@@ -152,8 +191,8 @@ export function ordreFeuille(feuilles: readonly ObjetFeuille[], id: string, z: n
 }
 
 // Rectangle d'une feuille sur le canevas.
-export function rectFeuille(o: { x: number; y: number; rot: number }): { x: number; y: number; w: number; h: number } {
-  const d = dimensions(o.rot); return { x: o.x, y: o.y, w: d.w, h: d.h };
+export function rectFeuille(o: { x: number; y: number; rot: number; echelle?: number }): { x: number; y: number; w: number; h: number } {
+  const d = dimensions(o.rot, o.echelle ?? 1); return { x: o.x, y: o.y, w: d.w, h: d.h };
 }
 
 // Nettoie un tracé lu du stockage (null s'il est inutilisable).
@@ -190,7 +229,7 @@ export function nettoyerFeuilles(brut: unknown): ObjetFeuille[] {
     const vt = new Set<string>(); const vx = new Set<string>(); // identifiants pris dans la feuille
     const traits = (Array.isArray(o.traits) ? o.traits : []).slice(0, TRAITS_MAX).map((t) => nettoyerTrait(t, vt)).filter((t): t is Trait => t !== null);
     const textes = (Array.isArray(o.textes) ? o.textes : []).slice(0, TEXTES_MAX).map((t) => nettoyerTexte(t, vx)).filter((t): t is TexteFeuille => t !== null);
-    res.push({ id: o.id, type: 'feuille', x: borne(fini(o.x, 0), -COORD_MAX, COORD_MAX), y: borne(fini(o.y, 0), -COORD_MAX, COORD_MAX), rot: ((Math.round(fini(o.rot, 0)) % 4) + 4) % 4, z: borne(fini(o.z, 0), -1_000_000, 1_000_000), traits, textes });
+    res.push({ id: o.id, type: 'feuille', x: borne(fini(o.x, 0), -COORD_MAX, COORD_MAX), y: borne(fini(o.y, 0), -COORD_MAX, COORD_MAX), rot: ((Math.round(fini(o.rot, 0)) % 4) + 4) % 4, echelle: borne(fini(o.echelle, 1), ECHELLE_MIN, ECHELLE_MAX), z: borne(fini(o.z, 0), -1_000_000, 1_000_000), traits, textes });
   }
   return res;
 }

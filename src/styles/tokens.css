@@ -39,3 +39,10 @@
   --encre-2: hsl(2 62% 46%); /* rouge */
   --encre-3: hsl(142 45% 30%); /* vert */
 }
+
+/* Feuille de brouillon : papier d'écolier (grands carreaux Seyès, marge rouge). */
+:root {
+  --seyes: hsl(230 45% 78%); /* lignes principales */
+  --seyes-fin: hsl(230 45% 90%); /* lignes fines */
+  --seyes-marge: hsl(350 60% 62%); /* marge rouge */
+}

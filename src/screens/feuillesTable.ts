@@ -1,7 +1,7 @@
 // Les feuilles de brouillon posées sur la table : une page où l'on écrit (double-clic = case de texte en écriture manuscrite) et dessine (stylet = tracé vectoriel).
 // Doigt (tactile) : déplace et zoome la table, comme partout. Stylet : dessine. Souris : dessine quand la feuille est choisie (un clic la choisit), sinon déplace la table.
 // Les données (src/table/feuilles.ts) sont séparées du dessin : un tracé est une suite de points, dessinée en SVG (vectoriel, net à tous les zooms).
-import { EPAISSEURS, FEUILLE_H, FEUILLE_L, NB_ENCRES, RAYON_GOMME, TAILLES_TEXTE, TEXTES_MAX, TEXTE_MAX, TRAITS_MAX, ajouterPoint, cheminTrait, dimensions, gommer, longueur, majFeuille, ordreFeuille, pageDepuisCanevas, poserFeuille, rectFeuille, tourner, transformation, vider, type ObjetFeuille, type TexteFeuille, type Trait } from '../table/feuilles'; // données et géométrie
+import { CARREAU, EPAISSEURS, contourDechire, echelleDepart, echeller, FEUILLE_H, FEUILLE_L, NB_ENCRES, RAYON_GOMME, TAILLES_TEXTE, TEXTES_MAX, TEXTE_MAX, TRAITS_MAX, ajouterPoint, cheminTrait, dimensions, gommer, longueur, majFeuille, ordreFeuille, pageDepuisCanevas, poserFeuille, rectFeuille, tourner, transformation, vider, type ObjetFeuille, type TexteFeuille, type Trait } from '../table/feuilles'; // données et géométrie
 import { deplacerFiche, retirerFiche } from '../table/fiches'; // déplacement et retrait communs aux objets
 import type { EtatTable } from '../table/etat'; // état de la table
 import type { Rect } from '../table/vueSur'; // rectangle du canevas
@@ -18,12 +18,14 @@ export interface FournituresFeuilles {
   sauver: () => void; // sauvegarde différée
   zExtremes: () => { min: number; max: number }; // plus petit et plus grand z de tous les objets
   centreVisible: () => { x: number; y: number; largeur: number }; // centre de ce qu'on voit (canevas)
+  hauteurVisible: () => number; // hauteur de ce qu'on voit (canevas)
   cadrer: (r: Rect) => void; // zoome la vue sur un rectangle
 }
 
 // Ce que rend le module.
 export interface FeuillesTable {
-  creer: () => void; // pose une feuille vierge au centre de la vue et la cadre
+  creer: (centre?: { x: number; y: number }) => void; // pose une feuille vierge (au point donné du canevas, sinon au centre de la vue)
+  brancherOutil: (bouton: HTMLElement) => void; // l'outil de la table : toucher = poser au centre, glisser = choisir la place
   redessiner: () => void; // la vue a changé
   deselectionner: () => void; // clic dans le vide
 }
@@ -38,6 +40,7 @@ interface Dessin {
   svg: SVGSVGElement; // les tracés
   refTraits: Trait[] | null; // tracés actuellement dessinés (pour savoir s'il faut refaire)
   refTextes: TexteFeuille[] | null; // textes actuellement dessinés
+  poignee: HTMLElement; // poignée pour déplacer la feuille
 }
 
 const SVG = 'http://www.w3.org/2000/svg'; // espace de noms SVG
@@ -58,7 +61,7 @@ export function initFeuilles(f: FournituresFeuilles): FeuillesTable {
   const remplacer = (n: ObjetFeuille): void => { etat.feuilles = majFeuille(etat.feuilles, n); }; // met à jour un objet
   const zoom = (): number => etat.vue.zoom; // zoom courant
   const canevas = (cx: number, cy: number): { x: number; y: number } => { const r = table.getBoundingClientRect(); return versCanevas(etat.vue, cx - r.left, cy - r.top); }; // écran → canevas
-  const page = (o: ObjetFeuille, cx: number, cy: number): { x: number; y: number } => { const c = canevas(cx, cy); return pageDepuisCanevas(o, c.x, c.y); }; // écran → page
+  const page = (o: ObjetFeuille, cx: number, cy: number): { x: number; y: number } => { const c = canevas(cx, cy); return pageDepuisCanevas(o, c.x, c.y); }; // (tient compte de l'échelle) // écran → page
 
   // ---- Barre d'outils (en haut de la table, visible quand une feuille est choisie) ----
   const barre = document.createElement('div'); barre.className = 'barre-feuille'; barre.hidden = true; barre.setAttribute('role', 'toolbar'); barre.setAttribute('aria-label', 'Feuille de brouillon');
@@ -79,6 +82,8 @@ export function initFeuilles(f: FournituresFeuilles): FeuillesTable {
   const boutonsEpaisseur = EPAISSEURS.map((_, i) => bouton(i === 0 ? '·' : '●', i === 0 ? 'Fin (texte plus petit)' : 'Épais (texte plus grand)', () => { epaisseur = i; majBarre(); }));
   sep();
   bouton('↶', 'Annuler', () => annuler());
+  bouton('−', 'Réduire la feuille', () => { const o = trouver(choisi); if (o) { remplacer(echeller(o, 0.8)); modifie(); } });
+  bouton('+', 'Agrandir la feuille', () => { const o = trouver(choisi); if (o) { remplacer(echeller(o, 1.25)); modifie(); } });
   bouton('⟲', 'Tourner à gauche', () => tournerChoisie(-1));
   bouton('⟳', 'Tourner à droite (portrait ↔ paysage)', () => tournerChoisie(1));
   bouton('✓', 'Terminer', () => choisir(null), 'bf-fin');
@@ -100,9 +105,10 @@ export function initFeuilles(f: FournituresFeuilles): FeuillesTable {
 
   // ---- Dessin d'une feuille ----
   const placer = (o: ObjetFeuille, d: Dessin): void => {
-    const dim = dimensions(o.rot); const z = zoom(); // taille de la feuille vue
+    const dim = dimensions(o.rot, o.echelle); const z = zoom(); // taille de la feuille vue
     d.el.style.cssText = `left:${o.x}px;top:${o.y}px;width:${dim.w}px;height:${dim.h}px;z-index:${o.z}`; // place (le repère du monde est déjà zoomé)
-    d.page.style.transform = transformation(o.rot); // portrait ou paysage
+    d.page.style.transform = transformation(o.rot, o.echelle); // portrait ou paysage, à sa taille
+    d.poignee.style.cssText = `width:${40 / z}px;height:${40 / z}px;font-size:${22 / z}px;border-width:${1.5 / z}px;top:${-46 / z}px`; // la poignée garde la même taille à l'écran
     d.el.classList.toggle('choisie', o.id === choisi); // marque
     d.el.style.outline = o.id === choisi ? `${2 / z}px solid var(--accent)` : ''; // cadre de sélection
     d.el.style.outlineOffset = `${2 / z}px`;
@@ -113,7 +119,7 @@ export function initFeuilles(f: FournituresFeuilles): FeuillesTable {
   const refaireTraits = (o: ObjetFeuille, d: Dessin): void => { d.svg.replaceChildren(...o.traits.map(chemin)); d.refTraits = o.traits; }; // tous les tracés
   const champTexte = (o: ObjetFeuille, t: TexteFeuille): HTMLTextAreaElement => {
     const a = document.createElement('textarea'); a.className = 'bf-texte'; a.value = t.texte; a.rows = 1; a.spellcheck = false; a.maxLength = TEXTE_MAX; a.dataset.id = t.id;
-    a.style.cssText = `left:${t.x}px;top:${t.y}px;width:${Math.max(120, FEUILLE_L - t.x - 12)}px;font-size:${t.taille}px;--c:var(--encre-${t.encre})`;
+    a.style.cssText = `left:${t.x}px;top:${t.y}px;width:${Math.max(120, FEUILLE_L - t.x - 12)}px;font-size:${t.taille}px;line-height:${t.taille > 30 ? 2 * CARREAU : CARREAU}px;--c:var(--encre-${t.encre})`; // les lignes du texte suivent les lignes de la feuille
     const ajuster = (): void => { a.style.height = 'auto'; a.style.height = `${a.scrollHeight}px`; }; // la case grandit avec le texte
     a.addEventListener('input', () => { // le texte change : mémorisé tout de suite
       ajuster(); const cur = trouver(o.id); if (!cur) return;
@@ -158,7 +164,7 @@ export function initFeuilles(f: FournituresFeuilles): FeuillesTable {
   const ajouterTexte = (o: ObjetFeuille, p: { x: number; y: number }): void => {
     if (o.textes.length >= TEXTES_MAX) { showToast('Trop de textes sur cette feuille.', 'error'); return; }
     retenir(o); const taille = TAILLES_TEXTE[epaisseur] ?? 28; // état gardé pour « Annuler »
-    const t: TexteFeuille = { id: crypto.randomUUID(), x: Math.min(Math.max(8, p.x), FEUILLE_L - 140), y: Math.min(Math.max(8, p.y - taille / 2), FEUILLE_H - taille * 2), texte: '', taille, encre };
+    const t: TexteFeuille = { id: crypto.randomUUID(), x: Math.min(Math.max(8, p.x), FEUILLE_L - 140), y: Math.min(Math.max(0, Math.floor(p.y / CARREAU) * CARREAU), FEUILLE_H - CARREAU * 2), texte: '', taille, encre };
     remplacer({ ...o, textes: [...o.textes, t] }); synchroniser(); f.sauver();
     dessins.get(o.id)?.page.querySelector<HTMLTextAreaElement>(`.bf-texte[data-id="${t.id}"]`)?.focus(); // prêt à taper
   };
@@ -190,7 +196,9 @@ export function initFeuilles(f: FournituresFeuilles): FeuillesTable {
     const pg = document.createElement('div'); pg.className = 'bf-page'; pg.style.width = `${FEUILLE_L}px`; pg.style.height = `${FEUILLE_H}px`;
     const svg = document.createElementNS(SVG, 'svg'); svg.setAttribute('class', 'bf-traits'); svg.setAttribute('viewBox', `0 0 ${FEUILLE_L} ${FEUILLE_H}`); svg.setAttribute('width', String(FEUILLE_L)); svg.setAttribute('height', String(FEUILLE_H));
     pg.append(svg); el.append(pg); monde.append(el);
-    const d: Dessin = { el, page: pg, svg, refTraits: null, refTextes: null };
+    const poignee = document.createElement('div'); poignee.className = 'bf-poignee'; poignee.textContent = '✥'; poignee.title = 'Glisser pour déplacer la feuille'; poignee.setAttribute('aria-label', 'Déplacer la feuille'); el.append(poignee); // languette au-dessus de la feuille
+    pg.style.clipPath = `path('${contourDechire()}')`; // bord gauche déchiré
+    const d: Dessin = { el, page: pg, svg, refTraits: null, refTextes: null, poignee };
     let geste: { pid: number; mode: 'trait' | 'gomme' | 'deplacer'; trait?: Trait; chemin?: SVGPathElement; depart: { o: ObjetFeuille; x: number; y: number }; x0: number; y0: number; t0: number; deplace: boolean; efface: boolean } | null = null; // geste en cours
     let candidat: { pid: number; x: number; y: number; t: number } | null = null; // toucher possible (doigt ou souris qui laisse la table se déplacer)
     const point = (e: PointerEvent): { x: number; y: number } => { const cur = trouver(o.id) ?? o; return page(cur, e.clientX, e.clientY); }; // point de la page
@@ -261,17 +269,60 @@ export function initFeuilles(f: FournituresFeuilles): FeuillesTable {
       if (e.target instanceof Element && e.target.closest('.bf-texte')) return; // menu du navigateur dans un texte (copier/coller)
       e.preventDefault(); if (!radialOuvert()) ouvrirRadial(table, e.clientX, e.clientY, entrees(o.id));
     });
+    // Poignée : un doigt, le stylet ou la souris déplace la feuille ; un simple toucher la choisit.
+    let glisse: { pid: number; x: number; y: number; ox: number; oy: number; bouge: boolean } | null = null;
+    poignee.addEventListener('pointerdown', (e) => {
+      const cur = trouver(o.id); if (!cur || e.button !== 0) return;
+      e.stopPropagation(); e.preventDefault(); poignee.setPointerCapture(e.pointerId); glisse = { pid: e.pointerId, x: e.clientX, y: e.clientY, ox: cur.x, oy: cur.y, bouge: false };
+    });
+    poignee.addEventListener('pointermove', (e) => {
+      if (!glisse || e.pointerId !== glisse.pid) return;
+      if (Math.hypot(e.clientX - glisse.x, e.clientY - glisse.y) > 4) glisse.bouge = true;
+      const cur = trouver(o.id); if (!cur) return;
+      const n = deplacerFiche({ x: glisse.ox, y: glisse.oy }, (e.clientX - glisse.x) / zoom(), (e.clientY - glisse.y) / zoom());
+      remplacer({ ...cur, x: n.x, y: n.y }); placer(trouver(o.id) ?? cur, d); f.sauver();
+    });
+    const finPoignee = (e: PointerEvent): void => { if (!glisse || e.pointerId !== glisse.pid) return; const g = glisse; glisse = null; if (!g.bouge) choisir(o.id); };
+    poignee.addEventListener('pointerup', finPoignee); poignee.addEventListener('pointercancel', () => { glisse = null; });
     return d;
   };
 
-  // Crée une feuille au centre de ce qu'on voit, la choisit et la cadre : prête à écrire.
-  const creer = (): void => {
+  // Pose une feuille vierge à sa taille de départ (au point donné, sinon au centre de ce qu'on voit) et la choisit.
+  const creer = (centre?: { x: number; y: number }): void => {
     const avant = etat.feuilles.length; const c = f.centreVisible(); const id = crypto.randomUUID();
-    etat.feuilles = poserFeuille(etat.feuilles, id, { x: c.x, y: c.y }, f.zExtremes().max);
+    etat.feuilles = poserFeuille(etat.feuilles, id, centre ?? { x: c.x, y: c.y }, f.zExtremes().max, echelleDepart(c.largeur, f.hauteurVisible()));
     if (etat.feuilles.length === avant) { showToast('Trop de feuilles sur la table.', 'error'); return; } // plafond
     choisi = id; outil = 'stylo'; modifie(); // dessinée, choisie, sauvée
-    const o = trouver(id); if (o) f.cadrer(rectFeuille(o)); // cadrée
   };
+
+  // L'outil de la table : toucher = feuille au centre ; glisser = la feuille (fantôme) suit le doigt et se pose là où on lâche.
+  const brancherOutil = (b: HTMLElement): void => {
+    b.style.touchAction = 'none'; // le doigt glisse sans faire défiler
+    b.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      const x0 = e.clientX, y0 = e.clientY; let fantome: HTMLElement | null = null; const id = e.pointerId;
+      const bouge = (ev: PointerEvent): void => {
+        if (ev.pointerId !== id) return;
+        if (!fantome && Math.hypot(ev.clientX - x0, ev.clientY - y0) > 8) { // commence à glisser : le fantôme montre la place de la feuille
+          const c = f.centreVisible(); const d = dimensions(0, echelleDepart(c.largeur, f.hauteurVisible())); fantome = document.createElement('div'); fantome.className = 'bf-fantome';
+          fantome.style.width = `${d.w * zoom()}px`; fantome.style.height = `${d.h * zoom()}px`; document.body.append(fantome);
+        }
+        if (fantome) { fantome.style.left = `${ev.clientX}px`; fantome.style.top = `${ev.clientY}px`; }
+      };
+      const fin = (ev: PointerEvent): void => {
+        if (ev.pointerId !== id) return;
+        window.removeEventListener('pointermove', bouge); window.removeEventListener('pointerup', fin); window.removeEventListener('pointercancel', annule);
+        if (!fantome) return; // simple toucher : le clic fait le travail
+        fantome.remove(); fantome = null; suppression = true; window.setTimeout(() => { suppression = false; }, 0); // le clic qui suit le lâcher ne pose pas une 2e feuille
+        const r = table.getBoundingClientRect(); if (ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom) return; // lâchée hors de la table
+        creer(canevas(ev.clientX, ev.clientY));
+      };
+      const annule = (ev: PointerEvent): void => { if (ev.pointerId === id) { fantome?.remove(); fantome = null; window.removeEventListener('pointermove', bouge); window.removeEventListener('pointerup', fin); window.removeEventListener('pointercancel', annule); } };
+      window.addEventListener('pointermove', bouge); window.addEventListener('pointerup', fin); window.addEventListener('pointercancel', annule);
+    });
+    b.addEventListener('click', () => { if (!suppression) creer(); }); // toucher : au centre de la vue
+  };
+  let suppression = false; // vrai juste après un glisser-déposer
 
   // Clavier : Échap termine (sauf pendant une saisie).
   document.addEventListener('keydown', (e) => {
@@ -283,5 +334,5 @@ export function initFeuilles(f: FournituresFeuilles): FeuillesTable {
   });
 
   synchroniser(); // premier dessin
-  return { creer, redessiner: () => { for (const o of etat.feuilles) { const d = dessins.get(o.id); if (d) placer(o, d); } }, deselectionner: () => choisir(null) };
+  return { creer, brancherOutil, redessiner: () => { for (const o of etat.feuilles) { const d = dessins.get(o.id); if (d) placer(o, d); } }, deselectionner: () => choisir(null) };
 }
