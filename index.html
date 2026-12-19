@@ -98,23 +98,48 @@
               <input type="file" id="cartes-fichier" accept="image/*,application/pdf,.pdf" multiple hidden />
             </div>
           </details>
-          <!-- Section « PJ » : les fiches de personnages, rangées par jeu (sous-menus) -->
+          <!-- Section « Personnages » : PJ (fiches des joueurs) et PNJ (adversaires), chacun rangé par jeu -->
           <details class="section">
-            <summary>PJ</summary>
+            <summary>Personnages</summary>
             <div class="section-corps">
               <details class="sous-section">
-                <summary>L'Anneau Unique</summary>
+                <summary>PJ</summary>
                 <div class="section-corps">
-                  <div class="cartes-tete">
-                    <p class="section-titre cartes-lieu-ligne"><span id="pj-lieu">Dans : Racine</span> <button class="lien" type="button" id="btn-pj-racine" title="Revenir à la racine">(racine)</button></p>
-                    <button class="icon-btn" type="button" id="btn-pj-anneau-dossier" title="Nouveau dossier" aria-label="Nouveau dossier">
-                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM12 10v6M9 13h6" /></svg>
-                    </button>
-                    <button class="icon-btn" type="button" id="btn-pj-anneau-nouveau" title="Nouveau personnage" aria-label="Nouveau personnage">
-                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
-                    </button>
-                  </div>
-                  <div class="cartes-arbre" id="pj-anneau-liste"></div>
+                  <details class="sous-section">
+                    <summary>L'Anneau Unique</summary>
+                    <div class="section-corps">
+                      <div class="cartes-tete">
+                        <p class="section-titre cartes-lieu-ligne"><span id="pj-lieu">Dans : Racine</span> <button class="lien" type="button" id="btn-pj-racine" title="Revenir à la racine">(racine)</button></p>
+                        <button class="icon-btn" type="button" id="btn-pj-anneau-dossier" title="Nouveau dossier" aria-label="Nouveau dossier">
+                          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM12 10v6M9 13h6" /></svg>
+                        </button>
+                        <button class="icon-btn" type="button" id="btn-pj-anneau-nouveau" title="Nouveau personnage" aria-label="Nouveau personnage">
+                          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+                        </button>
+                      </div>
+                      <div class="cartes-arbre" id="pj-anneau-liste"></div>
+                    </div>
+                  </details>
+                </div>
+              </details>
+              <details class="sous-section">
+                <summary>PNJ</summary>
+                <div class="section-corps">
+                  <details class="sous-section">
+                    <summary>L'Anneau Unique</summary>
+                    <div class="section-corps">
+                      <div class="cartes-tete">
+                        <p class="section-titre cartes-lieu-ligne"><span id="pnj-lieu">Dans : Racine</span> <button class="lien" type="button" id="btn-pnj-racine" title="Revenir à la racine">(racine)</button></p>
+                        <button class="icon-btn" type="button" id="btn-pnj-dossier" title="Nouveau dossier" aria-label="Nouveau dossier">
+                          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM12 10v6M9 13h6" /></svg>
+                        </button>
+                        <button class="icon-btn" type="button" id="btn-pnj-nouveau" title="Nouveau PNJ" aria-label="Nouveau PNJ">
+                          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+                        </button>
+                      </div>
+                      <div class="cartes-arbre" id="pnj-liste"></div>
+                    </div>
+                  </details>
                 </div>
               </details>
             </div>

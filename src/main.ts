@@ -12,7 +12,8 @@ import { initTable } from './screens/table'; // la table
 import { byId } from './ui/dom'; // recherche d'élément
 import { initToast } from './ui/toast'; // messages
 import { initVoletCartes } from './ui/voletCartes'; // section Cartes du volet
-import { initVoletPj } from './ui/voletPj'; // section PJ du volet
+import { initVoletPj } from './ui/voletPj'; // section Personnages › PJ du volet
+import { initVoletPnj } from './ui/voletPnj'; // section Personnages › PNJ du volet
 import { initVoletVoyage } from './ui/voletVoyage'; // menu Voyage
 import { VERSION } from './version'; // numéro de version
 
@@ -31,6 +32,7 @@ try {
   initTable(); // table, volet, textures
   initVoletCartes(); // cartes : dossiers, images, PDF
   initVoletPj(); // personnages : fiches de PJ
+  initVoletPnj(); // personnages : adversaires et PNJ
   initVoletVoyage(); // voyages : fiches de voyage
   byId('btn-maj').addEventListener('click', () => void updateAndReload()); // « Chercher une mise à jour »
   document.addEventListener('gesturestart', (e) => e.preventDefault()); // iPhone : pas de zoom par pincement
