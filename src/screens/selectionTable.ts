@@ -5,6 +5,8 @@ import { ecrireBoites, lireBoites, type Boite } from '../table/boitesTable'; // 
 import { caler, colonnesDefaut, englobante, espaceDefaut, grille, repartir, uniformiser, type Cote, type Dimension, type Reference } from '../table/alignement'; // alignement et rangement
 import { ajouter, basculer, choisies, dansRect, deplacerGroupe, echellerGroupe, garderExistants, rectEntre } from '../table/selection'; // sélection
 import { versCanevas, type Pt } from '../table/vue'; // géométrie de la vue
+import { borneBarre, nettoyerPosBarre, type PosBarre } from '../table/positionBarre'; // position de la barre
+import { loadJson, saveJson } from '../state/storage'; // stockage local
 import { radialOuvert } from '../ui/menuRadial'; // menu radial ouvert ?
 import { showToast } from '../ui/toast'; // messages
 
@@ -49,7 +51,27 @@ export function initSelection(f: FournituresSelection): SelectionTable {
   monde.append(groupe); // dans le repère zoomé
   const barre = document.createElement('div'); barre.className = 'sel-barre'; barre.hidden = true; barre.setAttribute('role', 'toolbar'); barre.setAttribute('aria-label', 'Alignement des objets choisis'); f.hote.append(barre); // la barre d'outils
 
-  // --- Barre d'alignement ---
+  // --- Barre d'alignement (déplaçable par sa poignée : on peut la pousser pour voir ce qu'elle cachait) ---
+  const CLE_POS = 'table-selection-barre'; // clé de stockage de sa position
+  let posBarre: PosBarre | null = nettoyerPosBarre(loadJson(CLE_POS)); // dernière place choisie (null = place d'origine)
+  const poser = (): void => { // applique la position, bornée à la zone visible
+    if (!posBarre || barre.hidden) return;
+    const h = f.hote.getBoundingClientRect(); const p = borneBarre(posBarre, { w: barre.offsetWidth, h: barre.offsetHeight }, { w: h.width, h: h.height });
+    barre.style.left = `${p.x}px`; barre.style.top = `${p.y}px`; barre.style.right = 'auto'; barre.style.marginInline = '0'; // place libre
+  };
+  const prise = document.createElement('div'); prise.className = 'sel-prise'; prise.textContent = '⠿ Alignement · glisse pour déplacer'; prise.title = 'Glisse pour déplacer cette fenêtre'; barre.append(prise); // poignée en haut
+  let tire: { id: number; x0: number; y0: number; depart: PosBarre } | null = null; // glissement en cours
+  prise.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return; e.preventDefault(); prise.setPointerCapture(e.pointerId);
+    const b = barre.getBoundingClientRect(), h = f.hote.getBoundingClientRect(); tire = { id: e.pointerId, x0: e.clientX, y0: e.clientY, depart: { x: b.left - h.left, y: b.top - h.top } }; // place actuelle
+  });
+  prise.addEventListener('pointermove', (e) => {
+    if (!tire || e.pointerId !== tire.id) return;
+    posBarre = { x: tire.depart.x + e.clientX - tire.x0, y: tire.depart.y + e.clientY - tire.y0 }; poser(); // suit le doigt
+  });
+  const lacher = (e: PointerEvent): void => { if (!tire || e.pointerId !== tire.id) return; tire = null; if (posBarre) { const b = barre.getBoundingClientRect(), h = f.hote.getBoundingClientRect(); posBarre = { x: b.left - h.left, y: b.top - h.top }; void saveJson(CLE_POS, posBarre); } }; // mémorise la place bornée
+  prise.addEventListener('pointerup', lacher); prise.addEventListener('pointercancel', lacher);
+  window.addEventListener('resize', poser); // l'écran change de taille : la barre reste visible
   const mini = new Map<HTMLButtonElement, number>(); // bouton → nombre d'objets nécessaires
   const compte = document.createElement('span'); compte.className = 'sel-compte';
   const bouton = (texte: string, titre: string, min: number, action: () => void): HTMLButtonElement => {
@@ -89,6 +111,7 @@ export function initSelection(f: FournituresSelection): SelectionTable {
     boutonsRef.forEach((b, i) => b.setAttribute('aria-pressed', String(refs[i][0] === reference))); // référence choisie
     nbCols.textContent = `${Math.min(colonnes ?? colonnesDefaut(n), Math.max(1, n))} col.`; // colonnes de la grille
     f.bouton.setAttribute('aria-pressed', String(actif())); // le bouton de la table est enfoncé
+    poser(); // à sa place choisie
   };
 
   // Replace les contours, le cadre du groupe et la barre (appelé à chaque changement de vue ou d'objets).

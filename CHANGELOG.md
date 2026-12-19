@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.106.1 — 2026-12-19
+- Sélection multiple : barre d'alignement déplaçable
+
 ## 0.106.0 — 2026-12-19
 - Sélection multiple, alignement, tailles standard à la pose
 
