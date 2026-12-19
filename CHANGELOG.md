@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.105.2 — 2026-12-19
+- Allégeance des Dúnedain : trait des Rôdeurs du Nord, proposé et rempli avec la culture
+
 ## 0.105.1 — 2026-12-19
 - Genre non genré sur la fiche : troisième état du bouton, écriture à point médian (Érudit·e)
 

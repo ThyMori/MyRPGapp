@@ -71,7 +71,7 @@ export const CULTURES: Culture[] = [
     particularites: ['Circonspect', 'Entêté', 'Fier', 'Impétueux', 'Majestueux', 'Malin', 'Secret', 'Sévère'],
   },
   {
-    id: 'rodeur', nom: 'Rôdeurs du Nord', avantage: 'Rois des Hommes', resume: "Ajoute 1 point à un Attribut de ton choix. Mais en Phase de Communauté (hors Yule), tu ne récupères que la moitié de ton Cœur en Espoir (arrondi au supérieur).", niveauVie: 'Modeste', age: 'vers 20 ans',
+    id: 'rodeur', nom: 'Rôdeurs du Nord', avantage: 'Rois des Hommes', resume: "Ajoute 1 point à un Attribut de ton choix.", trait: { nom: 'Allégeance des Dúnedain', resume: "Phase de Communauté (hors Yule) : tu ne peux récupérer qu'un nombre de points d'Espoir égal à la moitié de ton Cœur, arrondi au supérieur." }, niveauVie: 'Modeste', age: 'vers 20 ans',
     attributs: [[7, 5, 2], [7, 4, 3], [6, 5, 3], [6, 4, 4], [5, 5, 4], [6, 6, 2]], base: { endurance: 20, espoir: 6, parade: 14 },
     rangs: { presence: 1, inspiration: 0, persuasion: 0, athletisme: 2, voyage: 2, discretion: 2, vigilance: 2, intuition: 0, inspection: 1, chasse: 2, soins: 2, exploration: 2, chant: 0, courtoisie: 0, enigmes: 0, artisanat: 0, art_guerre: 2, connaissances: 2 },
     favorites: ['chasse', 'connaissances'], combat: { choix: ['lances', 'epees'], rang: 2 },
