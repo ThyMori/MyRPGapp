@@ -167,3 +167,7 @@
 .oeil-sauron { width: 1.7em; height: 1.15em; vertical-align: -0.1em; margin-right: 0.35em; flex: none; }
 .oeil-flamme { fill: none; stroke: var(--feuille-rouge); stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; } /* contour d'amande + petites flammes */
 .oeil-pupille { fill: var(--feuille-rouge); } /* fente verticale pleine */
+
+/* PNJ posé sur la table : papier de 1100 × 851 (comme une fiche de PJ) qui contient la feuille d'adversaire agrandie. */
+.fa-pose { position: absolute; left: 0; top: 0; width: 1100px; height: 851px; overflow: hidden; background: var(--feuille-fond, var(--surface)); border-radius: 6px; box-sizing: border-box; padding: 24px 60px; }
+.fa-pose .fa-feuille { max-width: none; width: 100%; margin: 0; box-shadow: none; transform-origin: 0 0; }

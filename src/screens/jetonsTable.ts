@@ -1,6 +1,7 @@
 // Jetons de personnages : la bande discrète de médaillons (un par fiche posée sur la table) et les jetons ronds posés sur la table.
 // Glisser un médaillon vers la table pose un jeton. Un jeton est verrouillé par défaut ; appui long ou clic droit : menu radial.
-import { bibliotheque, ficheDe, remplacerBibliotheque, surChangement, teinteDePerso } from '../state/pjAnneau'; // bibliothèque partagée
+import { bibliotheque, ficheDe, remplacerBibliotheque, surChangement, teinteDePerso as teinteDeFiche } from '../state/pjAnneau'; // bibliothèque partagée
+import { adversaireDe, bibliothequePnj, surChangementPnj } from '../state/pnjAnneau'; // copies de PNJ posées
 import { jetonDeplacable, associerJetons, dissocierJeton, jetonSous, persosDe, angleVers, largeurJeton, orienterJeton, abrege, deplacerJeton, garderJetons, ordreJeton, pincerJeton, poserJeton, redimensionnerJeton, retirerJeton, type ObjetJeton } from '../table/jetons'; // données des jetons
 import type { EtatTable } from '../table/etat'; // état de la table
 import { versCanevas } from '../table/vue'; // géométrie de la vue
@@ -32,7 +33,9 @@ export interface JetonsTable {
 interface Dessin { el: HTMLElement; edition: HTMLElement | null; fin: HTMLElement | null; grip: HTMLElement | null } // un jeton dessiné
 
 // Le nom du personnage (ou « ? »).
-const nomDe = (persoId: string): string => ficheDe(persoId)?.nom ?? '?';
+const nomDe = (persoId: string): string => ficheDe(persoId)?.nom ?? adversaireDe(persoId)?.nom ?? '?'; // PJ ou copie de PNJ
+const teinteDePerso = (id: string): number => ficheDe(id) ? teinteDeFiche(id) : (adversaireDe(id)?.teinte ?? teinteDeFiche(id)); // couleur du PJ ou du PNJ
+const existe = (id: string): boolean => !!ficheDe(id) || !!adversaireDe(id); // personnage connu
 
 export function initJetons(f: FournituresJetons): JetonsTable {
   const { table, monde, bande, etat } = f; // raccourcis
@@ -217,12 +220,14 @@ export function initJetons(f: FournituresJetons): JetonsTable {
   // Bande de médaillons : un par personnage dont la fiche est posée sur la table.
   let signature = ''; // personnages et noms déjà montrés (pour ne pas tout refaire inutilement)
   const medaillons = (): void => {
-    const sig = etat.fiches.map((x) => `${x.persoId}:${nomDe(x.persoId)}:${teinteDePerso(x.persoId)}`).join('|'); // ce qui compte
+    const posees = [...etat.fiches.map((x) => x.persoId), ...etat.adversaires.map((x) => x.copieId)]; // PJ et PNJ posés
+    const sig = posees.map((id) => `${id}:${nomDe(id)}:${teinteDePerso(id)}`).join('|'); // ce qui compte
     if (sig === signature) return; signature = sig;
     bande.replaceChildren();
     const vus = new Set<string>();
-    for (const fi of etat.fiches) {
-      if (vus.has(fi.persoId) || !ficheDe(fi.persoId)) continue; vus.add(fi.persoId); // un seul par personnage
+    for (const pid of posees) {
+      const fi = { persoId: pid };
+      if (vus.has(fi.persoId) || !existe(fi.persoId)) continue; vus.add(fi.persoId); // un seul par personnage
       const b = document.createElement('button'); b.type = 'button'; b.className = 'jeton-medaillon'; peindre(b, fi.persoId);
       b.setAttribute('aria-label', `Jeton de ${nomDe(fi.persoId)} : glisser vers la table`);
       const aGlisse = armerGlisser(b, () => ({ jeton: { persoId: fi.persoId }, nom: nomDe(fi.persoId) }), () => undefined); // glisser = poser un jeton
@@ -244,8 +249,9 @@ export function initJetons(f: FournituresJetons): JetonsTable {
   });
 
   // Un personnage a changé (nom) ou disparu : on met les jetons et médaillons à jour.
+  surChangementPnj(() => { synchroniser(); medaillons(); }); // un PNJ renommé ou recoloré
   surChangement(() => {
-    const restants = garderJetons(etat.jetons, new Set(bibliotheque().fiches.map((x) => x.id)));
+    const restants = garderJetons(etat.jetons, new Set([...bibliotheque().fiches.map((x) => x.id), ...bibliothequePnj().fiches.map((x) => x.id)]));
     if (restants.length !== etat.jetons.length) { etat.jetons = restants; f.sauver(); }
     synchroniser(); medaillons();
   });
@@ -254,7 +260,7 @@ export function initJetons(f: FournituresJetons): JetonsTable {
   });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && choisi && !document.querySelector('dialog[open]')) { const t = e.target as HTMLElement | null; if (!t || (t.tagName !== 'INPUT' && t.tagName !== 'TEXTAREA')) choisir(null); } });
 
-  etat.jetons = garderJetons(etat.jetons, new Set(bibliotheque().fiches.map((x) => x.id))); // au démarrage
+  etat.jetons = garderJetons(etat.jetons, new Set([...bibliotheque().fiches.map((x) => x.id), ...bibliothequePnj().fiches.map((x) => x.id)])); // au démarrage
   synchroniser(); medaillons();
   return {
     redessiner: () => { for (const o of etat.jetons) { const d = dessins.get(o.id); if (d) placer(o, d); } },

@@ -25,6 +25,7 @@ export interface FicheAdversaire {
   attaques: Attaque[]; // compétences de combat
   capacites: string; // capacités redoutables
   notes: string; // notes libres du Gardien
+  copieDe?: string | null; numero?: number; // photocopie posée sur la table : fiche d'origine et numéro (« Orque #2 ») ; absent = fiche du menu
   cree: number; modifie: number; // dates
 }
 
@@ -36,7 +37,7 @@ const attaqueVide = (): Attaque => ({ arme: '', niveau: 0, degats: '', blessure:
 export function ficheAdvVierge(id: string, nom: string, maintenant: number): FicheAdversaire {
   return {
     id, nom, dossier: null, teinte: null, famille: '', niveau: 2, traits: '', endurance: 10, enduranceActuelle: 10, puissance: 1,
-    moral: 'determination', moralMax: 2, moralActuel: 2, parade: '', armure: '', attaques: Array.from({ length: LIGNES_ATTAQUES }, attaqueVide), capacites: '', notes: '', cree: maintenant, modifie: maintenant,
+    moral: 'determination', moralMax: 2, moralActuel: 2, parade: '', armure: '', attaques: Array.from({ length: LIGNES_ATTAQUES }, attaqueVide), capacites: '', notes: '', copieDe: null, numero: 0, cree: maintenant, modifie: maintenant,
   };
 }
 
@@ -61,6 +62,7 @@ export function nettoyerAdv(brut: unknown): FicheAdversaire | null {
     return { arme: txt(a.arme, 40), niveau: ent(a.niveau, 0, 99, 0), degats: txt(a.degats, 6), blessure: txt(a.blessure, 8), note: txt(a.note, 40) };
   });
   f.capacites = txt(o.capacites, 1200); f.notes = txt(o.notes, 2000);
+  f.copieDe = typeof o.copieDe === 'string' && o.copieDe !== '' ? o.copieDe : null; f.numero = ent(o.numero, 0, 9999, 0); // photocopie ?
   return f;
 }
 
@@ -92,3 +94,21 @@ export function dupliquerAdv(b: BibliothequeAdv, id: string, nouvelId: string, m
   const fiches = [...b.fiches]; fiches.splice(i + 1, 0, copie);
   return { ...b, fiches: fiches.slice(0, MAX_ADVERSAIRES) };
 }
+
+// Les fiches du menu (sans les photocopies posées sur la table).
+export const fichesDuMenu = (b: BibliothequeAdv): BibliothequeAdv => ({ ...b, fiches: b.fiches.filter((f) => !f.copieDe) });
+
+// Photocopie une fiche du menu pour la poser sur la table : « Nom #n » (n = plus grand numéro déjà pris + 1), couleur propre, pas de dossier.
+// Rend la bibliothèque avec la copie, et la copie (null si la fiche n'existe pas ou si la bibliothèque est pleine).
+export function photocopierAdv(b: BibliothequeAdv, sourceId: string, nouvelId: string, maintenant: number): { bib: BibliothequeAdv; copie: FicheAdversaire | null } {
+  const src = b.fiches.find((x) => x.id === sourceId && !x.copieDe); if (!src || b.fiches.length >= MAX_ADVERSAIRES) return { bib: b, copie: null };
+  const numero = Math.max(0, ...b.fiches.filter((x) => x.copieDe === sourceId).map((x) => x.numero ?? 0)) + 1; // numéro suivant
+  const copie = nettoyerAdv({ ...structuredClone(src), id: nouvelId, nom: `${src.nom} #${numero}`.slice(0, NOM_MAX), dossier: null, copieDe: sourceId, numero, cree: maintenant, modifie: maintenant, teinte: teinteSuivante(b.fiches.map((x) => x.teinte)) });
+  if (!copie) return { bib: b, copie: null };
+  return { bib: { ...b, fiches: [...b.fiches, copie] }, copie };
+}
+
+// Retire les photocopies qui ne sont plus posées sur la table (ids des copies posées).
+export const garderCopiesPosees = (b: BibliothequeAdv, posees: ReadonlySet<string>): BibliothequeAdv => {
+  const fiches = b.fiches.filter((f) => !f.copieDe || posees.has(f.id)); return fiches.length === b.fiches.length ? b : { ...b, fiches };
+};

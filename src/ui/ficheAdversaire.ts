@@ -4,17 +4,15 @@ import { LIGNES_ATTAQUES, type FicheAdversaire } from '../pj/adversaire'; // don
 import { el } from './dom'; // éléments
 
 export interface OptionsAdversaire { fiche: FicheAdversaire; enregistrer: (f: FicheAdversaire) => void }
+const LIBRES = ['Endurance actuelle', 'Moral actuelle']; // seuls champs modifiables sur une fiche posée sur la table (avec les boutons − et +)
 
-// Ouvre la fiche en grand. Rend une promesse résolue à la fermeture.
-export function ouvrirAdversaire(o: OptionsAdversaire): Promise<void> {
-  return new Promise((fini) => {
-    const f = structuredClone(o.fiche); // copie de travail
-    const sauver = (): void => { f.modifie = Date.now(); o.enregistrer(f); }; // enregistre à chaque changement
-    const d = el('dialog', 'visionneuse fiche-pdf'); // plein écran, comme la fiche de PJ
-    const tete = el('div', 'visionneuse-tete');
-    const fermer = el('button', 'btn btn-primary', 'Fermer'); fermer.type = 'button'; fermer.autofocus = true; fermer.addEventListener('click', () => d.close());
-    tete.append(el('strong', 'fiche-barre-titre', 'Adversaire — L’Anneau Unique'), fermer);
-    const defile = el('div', 'fiche-defile'); const feuille = el('div', 'fa-feuille'); defile.append(feuille); d.append(tete, defile);
+// La feuille d'adversaire (DOM), partagée par la fiche en grand et la fiche posée sur la table. `verrou` : tout est verrouillé sauf Endurance et moral actuels.
+export interface FeuilleAdversaire { feuille: HTMLElement; fermer: () => void }
+export function creerFeuilleAdversaire(o: OptionsAdversaire & { verrou?: boolean }): FeuilleAdversaire {
+  const f = structuredClone(o.fiche); // copie de travail
+  const sauver = (): void => { f.modifie = Date.now(); o.enregistrer(f); }; // enregistre à chaque changement
+  const feuille = el('div', 'fa-feuille');
+
 
     // — Petits outils de saisie —
     const libelle = (t: string, classe = 'fp-lib'): HTMLElement => el('span', classe, t); // intitulé imprimé
@@ -70,9 +68,21 @@ export function ouvrirAdversaire(o: OptionsAdversaire): Promise<void> {
     const cap = el('div', 'fa-bloc'); cap.append(libelle('CAPACITÉS REDOUTABLES', 'fp-lib-rouge'), zone(f.capacites, 'Capacités redoutables', (s) => { f.capacites = s; }, 5));
     const notes = el('div', 'fa-bloc'); notes.append(libelle('NOTES DU GARDIEN', 'fp-lib-rouge'), zone(f.notes, 'Notes', (s) => { f.notes = s; }, 4));
     feuille.append(cadre, entete, stats, combat, cap, notes);
+  if (o.verrou) for (const e of feuille.querySelectorAll<HTMLElement>('input, textarea, button')) if (!e.classList.contains('fp-pas') && !LIBRES.includes(e.getAttribute('aria-label') ?? '')) e.inert = true; // fiche posée : on ne touche qu'aux points de vie et au moral
+  return { feuille, fermer: () => undefined };
+}
 
+// Ouvre la fiche en grand. Rend une promesse résolue à la fermeture.
+export function ouvrirAdversaire(o: OptionsAdversaire): Promise<void> {
+  return new Promise((fini) => {
+    const m = creerFeuilleAdversaire(o); // la feuille, modifiable
+    const d = el('dialog', 'visionneuse fiche-pdf'); // plein écran, comme la fiche de PJ
+    const tete = el('div', 'visionneuse-tete');
+    const fermer = el('button', 'btn btn-primary', 'Fermer'); fermer.type = 'button'; fermer.autofocus = true; fermer.addEventListener('click', () => d.close());
+    tete.append(el('strong', 'fiche-barre-titre', 'Adversaire — L’Anneau Unique'), fermer);
+    const defile = el('div', 'fiche-defile'); defile.append(m.feuille); d.append(tete, defile);
     document.body.append(d);
-    d.addEventListener('close', () => { sauver(); d.remove(); fini(); }); // enregistre à la fermeture
+    d.addEventListener('close', () => { m.fermer(); d.remove(); fini(); });
     d.showModal();
   });
 }
