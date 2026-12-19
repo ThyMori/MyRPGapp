@@ -20,8 +20,18 @@ describe('genre', () => {
     expect(accorderTexte('Beau, Courageux, Vue perçante, Au choix', 'f')).toBe('Belle, Courageuse, Vue perçante, Au choix');
     expect(accorderTexte('Belle, Fière', 'm')).toBe('Beau, Fier');
   });
+  it('écrit au non genré', () => {
+    expect(accorder('Érudit', 'n')).toBe('Érudit·e');
+    expect(accorder('Chasseur de Trésors', 'n')).toBe('Chasseur·se de Trésors');
+    expect(accorder('Courageuse', 'n')).toBe('Courageux·se');
+    expect(accorder('Beau', 'n')).toBe('Beau·belle');
+    expect(accorder('Capitaine', 'n')).toBe('Capitaine');
+    expect(accorder('Fier·ère', 'm')).toBe('Fier');
+    expect(accorderTexte('Brutale, Messagère', 'n')).toBe('Brutal·e, Messager·ère');
+  });
   it('compare au masculin', () => {
     expect(masculinNormalise('Messagère')).toBe('messager');
     expect(masculinNormalise('Messager')).toBe('messager');
+    expect(masculinNormalise('Messager·ère')).toBe('messager');
   });
 });
