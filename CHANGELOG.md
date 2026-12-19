@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.108.0 — 2026-12-19
+- Catalogue des adversaires du livre dans Personnages › PNJ (28 fiches prêtes, rangées en dossiers), bouton pour les remettre
+
 ## 0.107.1 — 2026-12-19
 - Œil de Sauron avant le nom des PNJ à Haine dans la liste du menu
 

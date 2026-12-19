@@ -4,6 +4,7 @@ import { adversaireDe, bibliothequePnj, enregistrerAdversaire, remplacerBiblioth
 import { armerGlisser, brancherRangeur } from './pontCartes'; // glisser dans un dossier
 import { ajouterDossierPj, cheminPj, deplacerDossierPj, deplacerFichePj, dossiersDePj, fichesDePj, renommerDossierPj, supprimerDossierPj } from '../pj/dossiersPj'; // dossiers (communs aux PJ)
 import { teinteSuivante, COULEURS_PERSO } from '../pj/couleurs'; // couleurs
+import { ajouterCatalogue } from '../pj/catalogueAdversaires'; // adversaires du livre
 import { ajouterAdv, colorerAdv, dupliquerAdv, ficheAdvVierge, renommerAdv, supprimerAdv, type BibliothequeAdv, type FicheAdversaire } from '../pj/adversaire'; // fiches
 import { choisirAction, choisirDossier, confirmer, saisirTexte } from './dialogue'; // boîtes
 import { byId, el } from './dom'; // éléments
@@ -84,6 +85,10 @@ export function initVoletPnj(): void {
     const f = { ...ficheAdvVierge(nouvelId(), 'Nouveau PNJ', Date.now()), dossier: courant, teinte: teinteSuivante(bibliothequePnj().fiches.map((x) => x.teinte)) };
     if (courant !== null) ouverts.add(courant);
     appliquer(ajouterAdv(bibliothequePnj(), f)); void ouvrir(f.id);
+  });
+  byId('btn-pnj-catalogue').addEventListener('click', () => { // remet les adversaires du livre qui manquent (sans toucher aux autres)
+    const avant = bibliothequePnj(); const apres = ajouterCatalogue(avant, Date.now()); const n = apres.fiches.length - avant.fiches.length;
+    appliquer(apres); showToast(n > 0 ? `${n} adversaire${n > 1 ? 's' : ''} du livre ajouté${n > 1 ? 's' : ''}.` : 'Tous les adversaires du livre sont déjà là.', 'ok');
   });
   byId('btn-pnj-dossier').addEventListener('click', () => { void (async () => { const n = await saisirTexte('Nouveau dossier', ''); if (n === null) return; if (courant !== null) ouverts.add(courant); appliquer(ajouterDossierPj(bibliothequePnj(), nouvelId(), n, courant)); })(); });
   const racine = byId('btn-pnj-racine'); racine.dataset.zone = 'pnj'; racine.dataset.dossier = ''; racine.parentElement?.setAttribute('data-zone', 'pnj');
