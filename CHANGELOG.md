@@ -1,7 +1,7 @@
 # Journal des versions
 
-## 0.105.3 — 2026-12-19
-- Avantage culturel sur deux lignes (tout le texte se lit) ; Vocation et Voie de l'Ombre un peu plus bas
+## 0.106.0 — 2026-12-19
+- Sélection multiple, alignement, tailles standard à la pose
 
 ## 0.105.2 — 2026-12-19
 - Allégeance des Dúnedain : trait des Rôdeurs du Nord, proposé et rempli avec la culture

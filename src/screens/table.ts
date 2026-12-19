@@ -28,6 +28,7 @@ import { surLancerCompetence } from '../ui/lancerFiche'; // jet d'une compétenc
 import { desJetAnneau, evaluerJetAnneau, modeAutomatique, parametresJet } from '../pj/jetAnneau'; // règles du jet
 import { rngSur } from '../table/des'; // hasard sûr
 import { showToast } from '../ui/toast'; // messages
+import { initSelection, type SelectionTable } from './selectionTable'; // sélection multiple et alignement
 import { initGestesPanneaux } from '../ui/gestesPanneaux'; // balayages des panneaux
 import { rectJet } from '../table/jets'; // rectangle d'un jet de dés
 import { versCanevas } from '../table/vue'; // point de l'écran → canevas
@@ -50,6 +51,7 @@ export function initTable(): void {
   let zoomeSur: string | null = null; // objet sur lequel un double-clic a zoomé
   let vueAvant: Vue | null = null; // vue avant ce zoom (pour y revenir)
   let chat: ChatTable | undefined; // chat (créé plus bas)
+  let selection: SelectionTable | undefined; // sélection multiple (créée plus bas)
   let cadrage = false; // vrai pendant qu'on cadre : ce n'est pas un réglage manuel
 
   // Sauvegarde un peu plus tard (évite d'écrire à chaque mouvement).
@@ -71,6 +73,7 @@ export function initTable(): void {
     feuilles?.redessiner(); // et des feuilles de brouillon
     trajetRef?.redessiner(); // et le tracé d'un voyage en cours de dessin
     jetons?.redessiner(); // et des jetons
+    selection?.redessiner(); // et les contours de la sélection
     const fond = fondDe(etat.fond); // fond choisi
     if (fond.fichier) {
       const t = tailleFond(zoom); // taille d'une tuile à l'écran
@@ -143,6 +146,8 @@ export function initTable(): void {
   byId('btn-recentrer').addEventListener('click', voirTout);
   byId('btn-voir-tout').addEventListener('click', voirTout);
   marquer(); // état initial
+  // Sélection multiple : créée AVANT les gestes de la table, pour que ses écouteurs (en capture) passent les premiers.
+  selection = initSelection({ table, monde, hote: table.parentElement ?? table, bouton: byId('btn-selection'), etat, appliquer: () => { afficher(); sauver(); }, position: (e) => position(e), reprendre: (id, p) => reprendre(id, p) });
 
   // Gestes : un doigt ou la souris déplace, deux doigts pincent, la molette zoome.
   const pointeurs = new Map<number, Pt>(); // pointeurs enfoncés (position à l'écran)

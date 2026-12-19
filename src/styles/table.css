@@ -468,3 +468,21 @@ body.glisse-carte { cursor: grabbing; user-select: none; -webkit-user-select: no
 .bf-encre::before { content: ''; position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px; background: var(--c); border: 2px solid var(--papier); border-radius: 50%; }
 .bf-encre[aria-pressed='true'] { background: var(--accent); }
 .bf-sep { width: 1px; height: 28px; background: var(--line); margin: 0 2px; }
+
+/* Sélection multiple : rectangle de sélection, cadres des objets choisis, cadre du groupe et barre d'alignement. */
+.btn-nouveau-voyage[aria-pressed='true'] { opacity: 1; border-color: var(--accent); background: var(--bg-hover); }
+.sel-rect { position: absolute; z-index: 5; pointer-events: none; border: 1.5px dashed var(--accent); background: hsl(210 28% 62% / 0.14); }
+.sel-objet { position: absolute; pointer-events: none; box-sizing: border-box; border-style: solid; border-color: var(--accent); }
+.sel-groupe { position: absolute; box-sizing: border-box; border-style: dashed; border-color: var(--accent-strong); background: hsl(210 28% 62% / 0.06); cursor: move; touch-action: none; }
+.sel-poignee { position: absolute; display: grid; place-items: center; color: var(--accent-ink); background: var(--accent); border-radius: 6px; cursor: nwse-resize; touch-action: none; line-height: 1; }
+.sel-barre { position: absolute; z-index: 7; top: 62px; left: 70px; right: 12px; max-width: 640px; margin-inline: auto; max-height: 55vh; overflow: auto; display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border-radius: var(--radius); border: 1px solid var(--line); background: var(--bg-raised); box-shadow: 0 4px 18px var(--shade); }
+.sel-barre[hidden] { display: none; }
+.sel-ligne { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.sel-titre { min-width: 4.6rem; font-size: 0.8rem; color: var(--text-dim); }
+.sel-compte { min-width: 4.6rem; font-size: 0.85rem; color: var(--accent-strong); }
+.sel-cols { min-width: 3.2rem; text-align: center; font-size: 0.85rem; color: var(--text); }
+.sel-btn { min-height: 44px; min-width: 44px; padding: 0 10px; font: inherit; font-size: 0.85rem; color: var(--text); background: var(--bg-hover); border: 1px solid var(--line); border-radius: 8px; cursor: pointer; }
+.sel-btn:hover:not(:disabled) { border-color: var(--accent); }
+.sel-btn:disabled { opacity: 0.4; cursor: default; }
+.sel-btn[aria-pressed='true'] { color: var(--accent-ink); background: var(--accent); border-color: var(--accent); }
+.sel-quitter { margin-left: auto; }

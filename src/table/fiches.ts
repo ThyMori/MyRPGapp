@@ -28,10 +28,11 @@ export function hauteurFiche(o: { w: number }): number {
   return (o.w * FICHE_H) / FICHE_L; // largeur × rapport
 }
 
-// Largeur de départ à la pose : environ 60 % de ce que l'écran montre (largeurVue en unités du canevas).
-export function largeurFicheDepart(largeurVue: number): number {
-  const vue = Number.isFinite(largeurVue) && largeurVue > 0 ? largeurVue : 1000; // vue sûre
-  return borne(0.6 * vue, FICHE_W_MIN, FICHE_W_MAX); // taille raisonnable
+export const FICHE_W_DEPART = 900; // largeur standard à la pose (unités du canevas) : toutes les fiches et tous les voyages arrivent à la même taille
+
+// Largeur de départ à la pose : toujours la même, quel que soit le zoom de la table (le paramètre est ignoré, gardé pour ne pas changer les appels).
+export function largeurFicheDepart(_largeurVue?: number): number {
+  return FICHE_W_DEPART; // taille standard
 }
 
 // Pose une fiche centrée sur le point donné (canevas), devant les autres (zMax : plus haut z de tous les objets de la table).

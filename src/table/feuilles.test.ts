@@ -50,7 +50,7 @@ describe('feuilles de brouillon', () => {
     expect(nettoyerEtat({ feuilles: [{ id: 'a', type: 'feuille' }] }).feuilles).toHaveLength(1);
   });
   it("l'échelle de départ garde la feuille petite et l'échelle change la taille autour du centre", () => {
-    const e = echelleDepart(1000, 700); expect(e * FEUILLE_L).toBeLessThanOrEqual(400.01); expect(e * FEUILLE_H).toBeLessThanOrEqual(455.01);
+    expect(echelleDepart(1000, 700)).toBe(echelleDepart(50, 30000)); expect(echelleDepart(1000, 700) * FEUILLE_L).toBeCloseTo(600); const e = echelleDepart(1000, 700); // ne dépend pas du zoom
     const f = poserFeuille([], 'f', { x: 0, y: 0 }, 0, e)[0]!; expect(f.echelle).toBe(e); expect(f.x + (FEUILLE_L * e) / 2).toBeCloseTo(0);
     const g = echeller(f, 2); expect(g.echelle).toBeCloseTo(e * 2); expect(g.x + (FEUILLE_L * g.echelle) / 2).toBeCloseTo(0); expect(echeller(f, 1e9).echelle).toBe(4);
     expect(dimensions(0, 0.5)).toEqual({ w: FEUILLE_L / 2, h: FEUILLE_H / 2 });

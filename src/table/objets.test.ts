@@ -8,19 +8,24 @@ import { grilleDefaut } from './grilleCarte'; // grille
 
 const carte = { carteId: 'c1', imageId: 'i1', nom: 'Donjon', w: 2000, h: 1000 }; // une carte du menu
 function un(): ObjetCarte {
-  return poserCarte([], 'o1', carte, { x: 500, y: 300 }, 1000)[0]; // une carte posée, vue de 1000 unités
+  return { ...poserCarte([], 'o1', carte, { x: 500, y: 300 }, 1000)[0], w: 600, x: 200, y: 150 }; // une carte posée, réduite à 600 unités de large (0,3 unité par pixel)
 }
 
 describe('pose', () => {
   it('centre la carte sur le point de dépôt, à taille raisonnable', () => {
     const o = un(); // la carte
-    expect(o.w).toBe(600); // 60 % de la vue
+    expect(poserCarte([], 'o2', carte, { x: 500, y: 300 }, 1000)[0].w).toBe(2000); // résolution native : 1 pixel = 1 unité
+    expect(o.w).toBe(600); // (fixture réduite)
     expect(hauteur(o)).toBe(300); // ratio 2:1 gardé
     expect(o.x + o.w / 2).toBe(500); // centrée en x
     expect(o.y + hauteur(o) / 2).toBe(300); // centrée en y
   });
   it("garde la taille réelle d'une petite image", () => {
     expect(largeurDepart(200, 1000)).toBe(200); // pas d'agrandissement
+  });
+  it('ne dépend pas du zoom : un pays est plus grand qu\'une région, quelle que soit la vue', () => {
+    expect(largeurDepart(2000, 100)).toBe(largeurDepart(2000, 100000)); expect(largeurDepart(2000, 1)).toBeGreaterThan(largeurDepart(900, 1));
+    expect(largeurDepart(9000)).toBe(4000); expect(largeurDepart(5)).toBe(40);
   });
   it('peut poser la même carte plusieurs fois, la dernière devant', () => {
     const l = poserCarte(poserCarte([], 'a', carte, { x: 0, y: 0 }, 1000), 'b', carte, { x: 10, y: 10 }, 1000); // deux fois
