@@ -129,13 +129,21 @@ export function creerFeuille(o: OptionsFeuille): FeuilleAnneau {
       const b = el('input', 'fp-case'); b.type = 'checkbox'; b.checked = lire(); b.setAttribute('aria-label', nom);
       b.addEventListener('change', () => { ecrire(b.checked); changer(); }); poser(b, x, y, 18, 18);
     };
+    // Croix tracée au stylo : deux traits légèrement tremblés, différents selon le rang (n) pour ne pas être identiques.
+    const croixManuscrite = (n: number): SVGSVGElement => {
+      const s2 = document.createElementNS(NS, 'svg'); s2.setAttribute('class', 'fp-croix'); s2.setAttribute('viewBox', '0 0 20 20'); s2.setAttribute('aria-hidden', 'true'); // dessin décoratif
+      const t = [[1, -1, 2, 1], [-1, 1, -2, 2], [2, 1, -1, -1], [-1, -2, 1, 1], [1, 2, -2, -1], [-2, 0, 1, 2]][(n - 1) % 6] as number[]; // petits décalages propres à chaque croix
+      const a = document.createElementNS(NS, 'path'); a.setAttribute('d', `M${3 + t[0]!} ${3 + t[1]!} Q10 ${9 + t[2]!} ${17 + t[3]!} ${17 + t[0]!}`); // premier trait, légèrement courbe
+      const b2 = document.createElementNS(NS, 'path'); b2.setAttribute('d', `M${17 + t[1]!} ${2 + t[2]!} Q${11 + t[3]!} 11 ${3 + t[0]!} ${18 + t[1]!}`); // second trait, croisé
+      s2.append(a, b2); return s2; // la croix est dans le bouton, visible seulement quand le rang est atteint
+    };
     // Six losanges de rang : toucher le n-ième met le rang à n ; retoucher le rang actuel l'abaisse d'un cran.
     const rangs = (x: number, y: number, lire: () => number, ecrire: (v: number) => void, nom: string): void => {
       const r = poser(el('div', 'fp-rangs'), x, y, 6 * 21, 21); r.setAttribute('role', 'group'); r.setAttribute('aria-label', `Rang de ${nom}`);
       const bs: HTMLButtonElement[] = [];
       const dessiner = (): void => bs.forEach((b, i) => { const plein = i < lire(); b.classList.toggle('plein', plein); b.setAttribute('aria-pressed', String(plein)); });
       for (let n = 1; n <= 6; n++) {
-        const b = el('button', 'fp-rang'); b.type = 'button'; b.setAttribute('aria-label', `${nom} rang ${n}`); b.append(el('i', ''));
+        const b = el('button', 'fp-rang'); b.type = 'button'; b.setAttribute('aria-label', `${nom} rang ${n}`); b.append(el('i', ''), croixManuscrite(n));
         b.addEventListener('click', () => { ecrire(lire() === n ? n - 1 : n); dessiner(); changer(); }); bs.push(b); r.append(b);
       }
       dessiner();

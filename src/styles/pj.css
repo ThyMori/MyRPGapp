@@ -45,7 +45,9 @@
 .fp-rangs { display: flex; }
 .fp-rang { width: 21px; height: 21px; padding: 0; display: grid; place-items: center; background: transparent; border: 0; cursor: pointer; }
 .fp-rang i { width: 12px; height: 12px; display: block; transform: rotate(45deg); border: 1.5px solid var(--feuille-rouge); background: transparent; }
-.fp-rang.plein i { background: var(--stylo); border-color: var(--stylo); }
+.fp-croix { position: absolute; width: 20px; height: 20px; display: none; fill: none; stroke: var(--stylo); stroke-width: 2.2; stroke-linecap: round; pointer-events: none; } /* croix au stylo bleu, cachée par défaut */
+.fp-rang { position: relative; }
+.fp-rang.plein .fp-croix { display: block; } /* rang atteint : la croix apparaît dans le losange vide */
 
 /* Volet compact : une ligne avec le texte à gauche et de petites icônes à droite. */
 .cartes-tete { display: flex; align-items: center; gap: 2px; }
