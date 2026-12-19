@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.102.2 — 2026-12-19
+- Voyage : noms des voyageurs choisis parmi les PJ posés sur la table
+
 ## 0.102.1 — 2026-12-19
 - Fiches : déplacer et pincer la table depuis un champ ou un hexagone
 

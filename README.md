@@ -162,3 +162,6 @@ Dans la colonne des événements, **l'intitulé « Événement X » se glisse** 
 ### Voyage : déplacer et pincer la table depuis un champ ou un hexagone
 Sur une fiche posée, un doigt (ou la souris sur un hexagone ou un bouton) qui **glisse de plus de 10 px** depuis un champ, un hexagone ou un bouton **déplace la table** ; un **deuxième doigt** (pincement) zoome et déplace la table même si le premier est sur un champ. Un simple toucher agit toujours sur le champ. Exceptions : l'intitulé d'événement (glisser sur un hexagone), les − / + et les menus gardent leur geste. À la souris, glisser dans un champ de texte sélectionne toujours le texte. Concerne aussi les fiches de PJ. Essayé à la souris, pas au tactile.
 
+### Voyage : noms des voyageurs choisis parmi les PJ de la table
+Dans « La Compagnie », le champ **Nom** a un chevron qui ouvre la liste des **PJ dont la fiche est posée sur la table** (`src/state/pjSurTable.ts`) ; la saisie libre reste possible (PNJ, compagnons). Sans PJ posé, le menu le dit. Dans la fiche ouverte « en grand » depuis le menu de gauche, la liste est celle de la table au moment de l'ouverture. Essayé sans PJ posé seulement (liste vide), pas avec des PJ ni au tactile.
+

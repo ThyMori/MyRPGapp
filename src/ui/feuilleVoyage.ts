@@ -1,6 +1,7 @@
 // Fiche « Voyage » : un journal de voyage redessiné en HTML/CSS/SVG (aucune image du modèle n'est copiée), sur une feuille de 1100 × 851 unités.
 // Même approche que la fiche de personnage : zones à remplir en écriture manuscrite, taille de l'écriture qui s'adapte, enregistrement à chaque changement.
 // Tout texte passe par textContent ou .value.
+import { nomsPjSurTable } from '../state/pjSurTable'; // PJ posés sur la table
 import { FATIGUE_MAX, HEX_COLONNES, HEX_TOTAL, MAX_EVENEMENTS, ajouterEvenement, evenementsDe, basculerHexagone, centreHexagone, fatigueApresToucher, retirerEvenement, NB_EVENEMENTS, type FicheVoyage } from '../pj/voyage'; // données
 import { ROLES } from '../pj/voyageRoles'; // rôles de voyage (base et Arpenteur)
 import { aideDe } from '../pj/anneauChoix'; // rappel d'un choix
@@ -59,15 +60,17 @@ export function creerFeuilleVoyage(o: OptionsVoyage): FeuilleVoyage {
   const fermerMenu = (): void => { menuOuvert?.remove(); menuOuvert = null; };
   const ac = new AbortController(); // retire les écouteurs du document à la fermeture
   document.addEventListener('pointerdown', (e) => { if (menuOuvert && e.target instanceof Node && !menuOuvert.contains(e.target) && !(e.target instanceof HTMLElement && e.target.classList.contains('fp-fleche'))) fermerMenu(); }, { capture: true, signal: ac.signal });
-  function ligneRole(x: number, y: number, w: number, lire: () => string, ecrire: (v: string) => void, nom: string): void {
-    const c = champ(x, y, w, lire, ecrire, nom, 30, ' fp-petit'); c.style.paddingRight = '16px';
-    const infobulle = (): void => { c.title = aideDe(ROLES, lire(), false); }; infobulle(); c.addEventListener('input', infobulle);
+  function ligneRole(x: number, y: number, w: number, lire: () => string, ecrire: (v: string) => void, nom: string, choix: () => { nom: string; aide: string }[] = () => ROLES, aideFixe = false, larg = 350): void {
+    const c = champ(x, y, w, lire, ecrire, nom, aideFixe ? 40 : 30, ' fp-petit'); c.style.paddingRight = '16px';
+    const infobulle = (): void => { if (!aideFixe) c.title = aideDe(ROLES, lire(), false); }; infobulle(); c.addEventListener('input', infobulle);
     const b = poser(el('button', 'fp-fleche'), x + w - 16, y, 16, 24); b.type = 'button'; b.setAttribute('aria-label', `Choisir : ${nom}`);
     const sv = document.createElementNS(NS, 'svg'); sv.setAttribute('viewBox', '0 0 12 12'); sv.setAttribute('width', '10'); sv.setAttribute('height', '10'); const tr = document.createElementNS(NS, 'path'); tr.setAttribute('d', 'M1.5 3.5 6 8l4.5-4.5'); sv.append(tr); b.append(sv);
     b.addEventListener('click', () => {
       if (menuOuvert) { fermerMenu(); return; }
-      const m = poser(el('div', 'fp-menu'), Math.min(x, VOYAGE_L - 360 / ech()), y + 27, 350); m.style.transformOrigin = '0 0'; m.style.transform = `scale(${1 / ech()})`; m.setAttribute('role', 'listbox'); menuOuvert = m;
-      for (const ch of ROLES) {
+      const m = poser(el('div', 'fp-menu'), Math.min(x, VOYAGE_L - (larg + 10) / ech()), y + 27, larg); m.style.transformOrigin = '0 0'; m.style.transform = `scale(${1 / ech()})`; m.setAttribute('role', 'listbox'); menuOuvert = m;
+      const liste = choix(); // propositions du moment
+      if (liste.length === 0) { m.append(el('span', 'fp-option', 'Aucun PJ sur la table : écris le nom à la main.')); }
+      for (const ch of liste) {
         const op = el('button', 'fp-option'); op.type = 'button'; op.title = ch.aide; op.setAttribute('role', 'option'); op.classList.toggle('actif', lire().trim().toLowerCase() === ch.nom.toLowerCase());
         op.append(el('strong', '', ch.nom), el('span', '', ch.aide));
         op.addEventListener('click', () => { c.value = ch.nom; ecrire(ch.nom); changer(); c.dispatchEvent(new Event('input')); fermerMenu(); }); m.append(op);
@@ -91,7 +94,7 @@ export function creerFeuilleVoyage(o: OptionsVoyage): FeuilleVoyage {
   texte('Nom', 210, 98, 'fp-lib fp-lib-gras'); texte('Rôle de Voyage', 326, 98, 'fp-lib fp-lib-gras'); texte('Fatigue du Voyage', 408, 98, 'fp-lib fp-lib-gras');
   f.compagnie.forEach((m, i) => {
     const y = 116 + i * 29;
-    champ(210, y, 110, () => m.nom, (v) => { m.nom = v; }, `Compagnie ${i + 1} : nom`, 40, ' fp-petit');
+    ligneRole(210, y, 110, () => m.nom, (v) => { m.nom = v; }, `Compagnie ${i + 1} : nom (PJ de la table ou saisie libre)`, () => nomsPjSurTable().map((n) => ({ nom: n, aide: 'PJ sur la table' })), true, 200); // liste des PJ posés + saisie libre
     ligneRole(324, y, 78, () => m.role, (v) => { m.role = v; }, `Compagnie ${i + 1} : rôle de voyage`);
     const cases: HTMLButtonElement[] = []; // dix cases de fatigue
     for (let n = 1; n <= FATIGUE_MAX; n++) {

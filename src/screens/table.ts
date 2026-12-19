@@ -1,4 +1,5 @@
 // La table : un canevas infini (déplacer, zoomer) avec un fond au choix. Seul fichier qui touche au DOM de la table ; l'état est dans src/table/etat.ts.
+import { definirPjSurTable } from '../state/pjSurTable'; // PJ posés, proposés aux fiches de voyage
 import { vueTout } from '../table/vueTout'; // vue « voir tout »
 import { loadJson, saveJson } from '../state/storage'; // stockage local
 import { FONDS, couleurSure, fondDe, nettoyerEtat, tailleFond, decalageFond, type EtatTable } from '../table/etat'; // état et fonds
@@ -219,6 +220,7 @@ export function initTable(): void {
     const avant = etat.vue; cadrer(r); vueAvant = zoomeSur === null ? avant : vueAvant; zoomeSur = id; // cadre (on garde la toute première vue)
   }, true);
   // Un doigt (ou la souris) posé sur un champ ou un hexagone d'une fiche : on le laisse agir, mais s'il glisse ou qu'un 2e doigt arrive, la table reprend la main (déplacement, pincement).
+  definirPjSurTable(() => etat.fiches.map((o) => o.persoId)); // les fiches de voyage proposent ces PJ
   const SUR_CHAMP = 'input, textarea, select, button, .fp-hex-carte, .fp-menu, .fp-aide'; // ce qui reçoit d'abord le doigt
   const SAUF_REPRISE = '.fp-evt-poignee, .fp-pas, .fp-fleche, .fp-menu, .fp-option'; // gestes propres : la table ne les reprend pas
   let candidat: { id: number; x: number; y: number; x0: number; y0: number; tactile: boolean } | null = null; // doigt posé sur un champ
