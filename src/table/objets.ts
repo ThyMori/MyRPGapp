@@ -70,10 +70,11 @@ export function echelle(o: ObjetCarte): number {
   return o.w / (o.rogne.w * o.iw); // largeur affichée / largeur du cadre en pixels
 }
 
-// Largeur de départ à la pose : l'image à taille réelle, mais pas plus de 60 % de ce que l'écran montre (largeur de la vue en unités du canevas).
-export function largeurDepart(iw: number, largeurVue: number): number {
-  const vue = Number.isFinite(largeurVue) && largeurVue > 0 ? largeurVue : 1000; // vue sûre
-  return borne(Math.min(Math.max(1, iw), 0.6 * vue), LARGEUR_MIN, LARGEUR_MAX); // taille raisonnable
+export const CARTE_DEPART_MAX = 4000; // largeur de départ maximale d'une carte (unités du canevas)
+
+// Largeur de départ à la pose : l'image à sa résolution native (1 pixel = 1 unité), donc une grande carte (un pays) arrive plus grande qu'une petite (une région). Elle ne dépend PAS du zoom de la table (le 2e paramètre est ignoré, gardé pour ne pas changer les appels).
+export function largeurDepart(iw: number, _largeurVue?: number): number {
+  return borne(Math.max(1, Number.isFinite(iw) ? iw : 1), LARGEUR_MIN, CARTE_DEPART_MAX); // taille native, bornée
 }
 
 // Pose une carte, centrée sur le point donné (canevas), devant les autres.

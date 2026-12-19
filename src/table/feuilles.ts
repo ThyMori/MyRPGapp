@@ -82,10 +82,11 @@ export function pageDepuisCanevas(o: { x: number; y: number; rot: number; echell
   return versPage(o.rot, cx - o.x, cy - o.y, o.echelle ?? 1); // dans le cadre, puis dans la page
 }
 
-// Échelle de départ : la feuille occupe au plus 40 % de la largeur et 65 % de la hauteur de ce qu'on voit (unités du canevas).
-export function echelleDepart(largeurVue: number, hauteurVue: number): number {
-  const l = Number.isFinite(largeurVue) && largeurVue > 0 ? largeurVue : 1000; const h = Number.isFinite(hauteurVue) && hauteurVue > 0 ? hauteurVue : 700; // vue sûre
-  return borne(Math.min((0.4 * l) / FEUILLE_L, (0.65 * h) / FEUILLE_H), ECHELLE_MIN, ECHELLE_MAX);
+export const ECHELLE_DEPART = 0.75; // échelle standard à la pose : une page de 600 × 848 unités, de la taille d'une fiche de personnage
+
+// Échelle de départ : toujours la même, quel que soit le zoom de la table (les paramètres sont ignorés, gardés pour ne pas changer les appels).
+export function echelleDepart(_largeurVue?: number, _hauteurVue?: number): number {
+  return ECHELLE_DEPART; // taille standard
 }
 
 // Pose une feuille vierge, en portrait, centrée sur le point donné, devant les autres (zMax : plus haut z de la table).
