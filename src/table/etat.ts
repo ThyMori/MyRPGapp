@@ -3,6 +3,7 @@ import { borner, vueDepart, type Vue } from './vue'; // la vue (déplacement, zo
 import { nettoyerObjets, type ObjetCarte } from './objets'; // cartes posées
 import { nettoyerFiches, type ObjetFiche } from './fiches'; // fiches posées
 import { nettoyerVoyagesPoses, type ObjetVoyage } from './voyages'; // voyages posés
+import { nettoyerFeuilles, type ObjetFeuille } from './feuilles'; // feuilles de brouillon
 import { nettoyerJetons, type ObjetJeton } from './jetons'; // jetons de personnages
 import { etatDesDepart, nettoyerEtatDes, type EtatDes } from './des'; // réglages des dés
 import { nettoyerJets, type ObjetJet } from './jets'; // jets de dés posés
@@ -41,6 +42,7 @@ export interface EtatTable {
   objets: ObjetCarte[]; // cartes posées sur la table
   fiches: ObjetFiche[]; // fiches de personnages posées sur la table
   voyages: ObjetVoyage[]; // fiches Voyage posées sur la table
+  feuilles: ObjetFeuille[]; // feuilles de brouillon posées sur la table
   jetons: ObjetJeton[]; // jetons de personnages posés sur la table
   jets: ObjetJet[]; // jets de dés restés sur la table
   des: EtatDes; // réglages et dernier choix de dés
@@ -49,7 +51,7 @@ export interface EtatTable {
 
 // L'état d'une table neuve.
 export function etatDepart(): EtatTable {
-  return { version: VERSION_ETAT, fond: 'uni', couleur: COULEUR_DEPART, vue: vueDepart(), volet: true, objets: [], fiches: [], voyages: [], jetons: [], jets: [], des: etatDesDepart(), chat: etatChatDepart() }; // départ
+  return { version: VERSION_ETAT, fond: 'uni', couleur: COULEUR_DEPART, vue: vueDepart(), volet: true, objets: [], fiches: [], voyages: [], feuilles: [], jetons: [], jets: [], des: etatDesDepart(), chat: etatChatDepart() }; // départ
 }
 
 // Un identifiant de fond sûr (inconnu : « uni »).
@@ -93,6 +95,7 @@ export function nettoyerEtat(brut: unknown): EtatTable {
     objets: nettoyerObjets(o.objets), // cartes posées, nettoyées
     fiches: nettoyerFiches(o.fiches), // fiches posées, nettoyées
     voyages: nettoyerVoyagesPoses(o.voyages), // voyages posés, nettoyés
+    feuilles: nettoyerFeuilles(o.feuilles), // feuilles de brouillon, nettoyées
     jetons: nettoyerJetons(o.jetons), // jetons posés, nettoyés
     jets: nettoyerJets(o.jets), // jets de dés, nettoyés
     des: nettoyerEtatDes(o.des), // réglages des dés

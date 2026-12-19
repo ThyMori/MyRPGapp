@@ -31,3 +31,11 @@
   --stylo: hsl(226 72% 34%); /* écriture au stylo bille bleu classique */
   --font-main: 'Caveat', 'Segoe Script', 'Bradley Hand', cursive; /* écriture manuscrite */
 }
+
+/* Feuille de brouillon : encres (stylo noir, bleu, rouge, vert). */
+:root {
+  --encre-0: hsl(230 25% 16%); /* encre noire bleutée */
+  --encre-1: hsl(226 72% 34%); /* bleu stylo bille */
+  --encre-2: hsl(2 62% 46%); /* rouge */
+  --encre-3: hsl(142 45% 30%); /* vert */
+}

@@ -11,6 +11,8 @@ import { initFiches, type FichesTable } from './fichesTable'; // fiches posées
 import { initVoyages, type VoyagesTable } from './voyagesTable'; // fiches Voyage posées
 import { saisirTexte } from '../ui/dialogue'; // demande du nom
 import { voyageDe, enregistrerVoyage } from '../state/voyages'; // voyages
+import { initFeuilles, type FeuillesTable } from './feuillesTable'; // feuilles de brouillon
+import { rectFeuille } from '../table/feuilles'; // rectangle d'une feuille
 import { initTraces, type TracesCartes } from './traceCartes'; // tracés de voyage restés sur les cartes
 import { initTrajet } from './trajetTable'; // dessin d'un voyage sur une carte
 import { initJetons, type JetonsTable } from './jetonsTable'; // jetons de personnages
@@ -43,6 +45,7 @@ export function initTable(): void {
   let traces: TracesCartes | undefined; // tracés au crayon sur les cartes (créés plus bas)
   let trajetRef: { redessiner: () => void } | undefined; // dessin d'un voyage sur une carte (créé plus bas)
   let voyages: VoyagesTable | undefined; // fiches Voyage posées (créées plus bas)
+  let feuilles: FeuillesTable | undefined; // feuilles de brouillon (créées plus bas)
   let jetons: JetonsTable | undefined; // jetons de personnages (créés plus bas)
   let zoomeSur: string | null = null; // objet sur lequel un double-clic a zoomé
   let vueAvant: Vue | null = null; // vue avant ce zoom (pour y revenir)
@@ -65,6 +68,7 @@ export function initTable(): void {
     objets?.redessiner(); // les poignées suivent aussi
     fiches?.redessiner(); // et celles des fiches
     voyages?.redessiner(); // et des voyages
+    feuilles?.redessiner(); // et des feuilles de brouillon
     trajetRef?.redessiner(); // et le tracé d'un voyage en cours de dessin
     jetons?.redessiner(); // et des jetons
     const fond = fondDe(etat.fond); // fond choisi
@@ -135,7 +139,7 @@ export function initTable(): void {
     sauver(); // mémorise
   });
   // « Voir tout » : une seule logique pour le bouton du volet et le glyphe de la table.
-  const voirTout = (): void => { const r = table.getBoundingClientRect(); regler(vueTout(etat.objets, r.width, r.height, 0.08, [...etat.fiches.map((o) => ({ x: o.x, y: o.y, w: o.w, h: hauteurFiche(o) })), ...etat.voyages.map((o) => ({ x: o.x, y: o.y, w: o.w, h: hauteurFiche(o) })), ...etat.jetons.map((o) => ({ x: o.x, y: o.y, w: o.w, h: o.w })), ...etat.jets.map(rectJet)])); };
+  const voirTout = (): void => { const r = table.getBoundingClientRect(); regler(vueTout(etat.objets, r.width, r.height, 0.08, [...etat.fiches.map((o) => ({ x: o.x, y: o.y, w: o.w, h: hauteurFiche(o) })), ...etat.voyages.map((o) => ({ x: o.x, y: o.y, w: o.w, h: hauteurFiche(o) })), ...etat.feuilles.map(rectFeuille), ...etat.jetons.map((o) => ({ x: o.x, y: o.y, w: o.w, h: o.w })), ...etat.jets.map(rectJet)])); };
   byId('btn-recentrer').addEventListener('click', voirTout);
   byId('btn-voir-tout').addEventListener('click', voirTout);
   marquer(); // état initial
@@ -160,8 +164,8 @@ export function initTable(): void {
     const volet = byId('volet').getBoundingClientRect(); // le volet vient sur la table : on cadre dans la partie libre
     const cache = etat.volet ? Math.max(0, Math.min(t.width * 0.7, volet.right - t.left)) : 0; // largeur cachée à gauche
     const v = vueCadrage(r, t.width, t.height, cache); // paysage : l'élément remplit l'écran sans déborder ; portrait (téléphone) : il couvre la table, quitte à déborder
-    cadrage = true; regler({ ...v, tx: v.tx + cache }); cadrage = false; };
-  const zExtremes = (): { min: number; max: number } => { const zs = [...etat.objets.map((o) => o.z), ...etat.fiches.map((o) => o.z), ...etat.voyages.map((o) => o.z), ...etat.jetons.map((o) => o.z), ...etat.jets.map((o) => o.z), 0]; return { min: Math.min(...zs), max: Math.max(...zs) }; };
+    cadrage = true; regler(v); cadrage = false; }; // (vueCadrage tient déjà compte de la partie cachée par le volet)
+  const zExtremes = (): { min: number; max: number } => { const zs = [...etat.objets.map((o) => o.z), ...etat.fiches.map((o) => o.z), ...etat.voyages.map((o) => o.z), ...etat.feuilles.map((o) => o.z), ...etat.jetons.map((o) => o.z), ...etat.jets.map((o) => o.z), 0]; return { min: Math.min(...zs), max: Math.max(...zs) }; };
   // Montre la fiche d'un personnage : cadre celle qui est posée sur la table, sinon l'ouvre en grand.
   const voirFiche = (persoId: string): void => {
     const p = etat.fiches.find((o) => o.persoId === persoId);
@@ -188,6 +192,8 @@ export function initTable(): void {
       voyages?.creer(nom); // crée, pose, cadre
     })();
   });
+  feuilles = initFeuilles({ table, monde, etat, sauver, cadrer, zExtremes, centreVisible }); // feuilles de brouillon
+  byId('btn-nouvelle-feuille').addEventListener('click', () => feuilles?.creer()); // outil « Feuille de brouillon »
   traces = initTraces({ table, monde, etat, voir: (id) => voyages?.voir(id), editer: (id, objet) => trajet.editer(id, objet) }); // les tracés restent sur les cartes
   trajetRef = trajet; // la vue qui bouge redessine le tracé
   jetons = initJetons({ table, monde, bande: byId('jetons-bande'), etat, sauver, zExtremes, voirFiche }); // jetons et médaillons
@@ -249,6 +255,7 @@ export function initTable(): void {
     if (e.button !== 0) return; // clic droit : pas de déplacement (il ouvre le menu radial des objets)
     fiches?.deselectionner(); // idem pour les fiches
     voyages?.deselectionner(); // et les voyages
+    if (!(e.target instanceof Element && e.target.closest('.objet-feuille'))) feuilles?.deselectionner(); // et les feuilles (sauf toucher sur une feuille : elle gère son choix)
     jetons?.deselectionner(); // et les jetons
     objets?.deselectionner(); // un clic dans le vide désélectionne (les cartes arrêtent l'événement avant)
     table.setPointerCapture(e.pointerId); // on suit le doigt même hors de la table

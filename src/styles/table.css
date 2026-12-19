@@ -445,3 +445,23 @@ body.glisse-carte { cursor: grabbing; user-select: none; -webkit-user-select: no
 .trace-evt-num { fill: var(--text); font-size: calc(9px * var(--zi, 1)); font-weight: 700; pointer-events: none; }
 
 .objet-jeton.jeton-petit { cursor: zoom-in; } /* jeton trop petit à l'écran : protégé, double-clic pour zoomer */
+
+/* Feuille de brouillon posée sur la table : page de papier, tracés vectoriels (SVG) et textes manuscrits. */
+.objet-feuille { position: absolute; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
+.objet-feuille.choisie { cursor: crosshair; }
+.objet-feuille.choisie[data-outil='deplacer'] { cursor: move; }
+.bf-page { position: absolute; left: 0; top: 0; transform-origin: 0 0; overflow: hidden; background: var(--papier); box-shadow: 0 6px 24px var(--shade); border: 0; }
+.bf-traits { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.bf-traits path { fill: none; stroke: var(--c); stroke-linecap: round; stroke-linejoin: round; }
+.bf-texte { position: absolute; margin: 0; padding: 0 2px; border: 0; outline: 0; resize: none; overflow: hidden; background: transparent; color: var(--c); font-family: var(--font-main); line-height: 1.15; touch-action: none; user-select: text; -webkit-user-select: text; }
+.bf-texte:focus { background: hsl(210 60% 60% / 0.12); }
+.barre-feuille { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 3000; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; justify-content: center; max-width: calc(100% - 24px); padding: 4px 6px; background: var(--bg-raised); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 2px 10px var(--shade); }
+.barre-feuille[hidden] { display: none; }
+.bf-btn { min-width: 44px; min-height: 44px; padding: 0 8px; font-size: 1.15rem; color: var(--text); background: transparent; border: 1px solid transparent; border-radius: 8px; cursor: pointer; }
+.bf-btn:hover, .bf-btn:focus-visible { background: var(--bg-hover); }
+.bf-btn[aria-pressed='true'] { color: var(--accent-ink); background: var(--accent); }
+.bf-fin { color: var(--accent-ink); background: var(--accent); }
+.bf-encre { position: relative; }
+.bf-encre::before { content: ''; position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px; background: var(--c); border: 2px solid var(--papier); border-radius: 50%; }
+.bf-encre[aria-pressed='true'] { background: var(--accent); }
+.bf-sep { width: 1px; height: 28px; background: var(--line); margin: 0 2px; }

@@ -43,6 +43,7 @@ Le 2026-12-16, Thierry a voulu tout enlever pour jouer une petite partie de JDR 
 - `src/pj/couleurs.ts` (couleur des personnages, pur, testé).
 - `src/pj/dossiersPj.ts` (dossiers du menu PJ, pur, testé).
 - `src/table/jetons.ts` (pur, testé), `src/screens/jetonsTable.ts` : jetons et médaillons.
+- `src/table/feuilles.ts` (pur, testé : feuille, tracés en points, texte, rotation, gomme), `src/screens/feuillesTable.ts` : feuilles de brouillon.
 - `src/screens/table.ts` : seul fichier qui touche au DOM de la table. `src/ui/volet.ts` : le volet.
 - Les futurs objets de la table iront dans `#table-monde` (repère du canevas, déplacé et zoomé par la vue).
 
@@ -165,3 +166,8 @@ Sur une fiche posée, un doigt (ou la souris sur un hexagone ou un bouton) qui *
 ### Voyage : noms des voyageurs choisis parmi les PJ de la table
 Dans « La Compagnie », le champ **Nom** a un chevron qui ouvre la liste des **PJ dont la fiche est posée sur la table** (`src/state/pjSurTable.ts`) ; la saisie libre reste possible (PNJ, compagnons). Sans PJ posé, le menu le dit. Dans la fiche ouverte « en grand » depuis le menu de gauche, la liste est celle de la table au moment de l'ouverture. Essayé sans PJ posé seulement (liste vide), pas avec des PJ ni au tactile.
 
+
+
+### Feuille de brouillon (0.103.0)
+Nouvel outil dans le coin haut droit (glyphe « feuille », libellé au survol) : il pose une **feuille de papier** (portrait, format A4) au centre de la vue et la cadre. **Stylet : dessine** (tracés vectoriels : une suite de points gardée dans l'état et dessinée en SVG, nette à tous les zooms). **Double-clic (ou double toucher) n'importe où dessus : une case de texte en police manuscrite** s'ouvre à cet endroit ; une case laissée vide disparaît. **Doigt : déplace et zoome la table**, comme partout. **Souris : dessine quand la feuille est choisie** (un clic la choisit), sinon déplace la table.
+Barre d'outils en haut de la table quand une feuille est choisie : stylo, gomme (efface les tracés touchés), déplacer la feuille, 4 encres, fin / épais (taille du trait et du texte), annuler (aussi Ctrl+Z), **tourner** à gauche ou à droite (portrait ↔ paysage, recadrée), terminer. Menu radial (appui long ou clic droit) : tourner, plein écran, devant, derrière, vider, retirer. Zoomer / dézoomer = le zoom de la table (pincement, molette). L'annulation n'est gardée qu'en mémoire (pas après un rechargement). Corrigé au passage : le cadrage d'un double-clic comptait deux fois la place du volet. Essayé à la souris et avec un stylet simulé (Playwright), pas sur un vrai stylet ni au tactile ; la pression du stylet n'est pas utilisée.
