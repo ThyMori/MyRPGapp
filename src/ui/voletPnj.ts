@@ -8,6 +8,7 @@ import { ajouterAdv, colorerAdv, dupliquerAdv, ficheAdvVierge, renommerAdv, supp
 import { choisirAction, choisirDossier, confirmer, saisirTexte } from './dialogue'; // boîtes
 import { byId, el } from './dom'; // éléments
 import { ouvrirAdversaire } from './ficheAdversaire'; // fiche en grand
+import { oeilSauron } from './oeilSauron'; // icône des PNJ à Haine
 import { teinte as teinteRepli } from '../table/jetons'; // teinte de repli
 import { showToast } from './toast'; // messages
 
@@ -66,7 +67,8 @@ export function initVoletPnj(): void {
         const l = el('div', 'cartes-ligne'); l.style.paddingLeft = `${4 + niveau * 14}px`;
         const nom = el('button', 'cartes-nom pj-nom'); nom.type = 'button';
         const pastille = el('span', 'pj-pastille'); pastille.style.setProperty('--jeton-teinte', String(typeof f.teinte === 'number' ? f.teinte : teinteRepli(f.id)));
-        nom.append(pastille, el('span', 'pj-titre', f.nom), el('span', 'pj-detail', [f.famille, `niveau ${f.niveau}`].filter((x) => x).join(' · ')));
+        const titre = el('span', 'pj-titre'); if (f.moral === 'haine') titre.append(oeilSauron()); titre.append(document.createTextNode(f.nom)); // l'œil juste avant le nom si Haine
+        nom.append(pastille, titre, el('span', 'pj-detail', [f.famille, `niveau ${f.niveau}`].filter((x) => x).join(' · ')));
         const aGlisse = armerGlisser(l, () => null, () => undefined, () => ({ zone: 'pnj', kind: 'perso', id: f.id, nom: f.nom })); // glisser : ranger dans un dossier (la pose sur la table viendra ensuite)
         nom.addEventListener('click', () => { if (!aGlisse()) void ouvrir(f.id); });
         const crayon = el('button', 'icon-btn cartes-plus', '✎'); crayon.type = 'button'; crayon.title = 'Renommer'; crayon.setAttribute('aria-label', `Renommer ${f.nom}`);

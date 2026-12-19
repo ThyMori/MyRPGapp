@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.107.1 — 2026-12-19
+- Œil de Sauron avant le nom des PNJ à Haine dans la liste du menu
+
 ## 0.107.0 — 2026-12-19
 - Menu Personnages (PJ + PNJ) et fiche d'adversaire / PNJ de base (profil simplifié du Gardien), avec dossiers
 
