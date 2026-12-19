@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.103.1 — 2026-12-19
+- Ascenseur des zones de texte de la fiche : barre fine rouge, sans flèches
+
 ## 0.103.0 — 2026-12-19
 - Feuille de brouillon : feuille posée sur la table, texte manuscrit (double-clic), tracés vectoriels au stylet, rotation portrait/paysage
 
