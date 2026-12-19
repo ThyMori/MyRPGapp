@@ -43,10 +43,11 @@ export function abrege(nom: string): string {
   return mots.slice(0, 3).map((m) => [...m][0].toUpperCase()).join(''); // initiales
 }
 
-// Diamètre de départ sans carte : environ 1/50 de ce que l'écran montre (largeurVue en unités du canevas), plus petit que le médaillon.
-export function largeurJetonDepart(largeurVue: number): number {
-  const vue = Number.isFinite(largeurVue) && largeurVue > 0 ? largeurVue : 1000; // vue sûre
-  return borne(vue / 50, JETON_W_MIN, JETON_W_MAX); // taille raisonnable
+export const JETON_W_DEPART = 28; // diamètre standard d'un jeton sans carte à grille (unités du canevas)
+
+// Diamètre de départ sans carte : toujours le même, quel que soit le zoom (le paramètre est ignoré, gardé pour ne pas changer les appels), plus petit que le médaillon.
+export function largeurJetonDepart(_largeurVue?: number): number {
+  return JETON_W_DEPART; // taille standard
 }
 
 // Diamètre à la pose : si le point tombe sur une carte dont la grille d'hexagones est active (la plus en avant), le jeton tient dans un hexagone (60 % de leur écart) ; sinon taille de départ.
