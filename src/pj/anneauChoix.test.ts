@@ -7,7 +7,8 @@ describe('choix de la fiche', () => {
     expect(trouverChoix(choixDe('niveauVie'), 'prosperE')?.nom).toBe('Prospère');
     expect(trouverChoix(choixDe('niveauVie'), 'Inconnu')).toBeUndefined();
   });
-  it('donne un rappel pour Intrépide', () => {
+  it('donne un rappel pour Intrépide et Longue défaite', () => {
+    expect(aideDe(choixDe('avantage'), 'Longue défaite', false)).toContain("1 point d'Ombre");
     expect(aideDe(choixDe('avantage'), 'Intrépide', false)).toContain('VAILLANCE');
   });
   it('bascule une particularité et garde la saisie libre', () => {

@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.103.3 — 2026-12-19
+- Longue défaite des Elfes : trait de culture proposé dans Avantage culturel (champ à choix multiples), écrit avec Précision elfique
+
 ## 0.103.2 — 2026-12-19
 - Rangs de compétences : croix manuscrites au stylo à la place des losanges noirs
 

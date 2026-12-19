@@ -215,13 +215,13 @@ export function creerFeuille(o: OptionsFeuille): FeuilleAnneau {
     };
     const remplir = (nom: string): void => { // choisir une culture propose son avantage et son niveau de vie si ces cases sont vides
       const cu = CULTURES.find((k) => k.nom === nom); if (!cu) return;
-      for (const [vide, champ_, val, ecrire] of [[f.avantage, 'avantage', cu.avantage, (v: string) => { f.avantage = v; }], [f.niveauVie, 'niveauVie', cu.niveauVie as string, (v: string) => { f.niveauVie = v; }]] as const) {
+      for (const [vide, champ_, val, ecrire] of [[f.avantage, 'avantage', cu.trait ? `${cu.avantage}, ${cu.trait.nom}` : cu.avantage, (v: string) => { f.avantage = v; }], [f.niveauVie, 'niveauVie', cu.niveauVie as string, (v: string) => { f.niveauVie = v; }]] as const) {
         if (vide.trim() !== '') continue; ecrire(val); const i = feuille.querySelector<HTMLInputElement>(`input[aria-label="${champ_ === 'avantage' ? 'Avantage culturel' : 'Niveau de vie'}"]`); if (i) { i.value = val; i.dispatchEvent(new Event('input')); }
       }
       changer();
     };
     ligneChoix('Culture héroïque', 40, 90, 240, 'culture', () => f.culture, (v) => { f.culture = v; }, false, remplir);
-    ligneChoix('Avantage culturel', 40, 116, 240, 'avantage', () => f.avantage, (v) => { f.avantage = v; });
+    ligneChoix('Avantage culturel', 40, 116, 240, 'avantage', () => f.avantage, (v) => { f.avantage = v; }, true); // plusieurs possibles : avantage + trait de la culture
     ligneChoix('Vocation', 40, 142, 240, 'vocation', () => f.vocation, (v) => { f.vocation = v; });
     ligneChamp('Âge', 295, 90, 54, () => f.age, (v) => { f.age = v; });
     ligneChoix('Niveau de vie', 355, 90, 142, 'niveauVie', () => f.niveauVie, (v) => { f.niveauVie = v; });

@@ -23,6 +23,7 @@ export const NIVEAUX_VIE: Record<NiveauVie, { tresor: number; objets: number }> 
 export interface Culture {
   id: string; nom: string; // identifiant et nom
   avantage: string; resume: string; // avantage culturel : nom + résumé d'une ligne
+  trait?: { nom: string; resume: string }; // défaut propre à la culture (ex. Longue défaite des Elfes), écrit avec l'avantage
   niveauVie: NiveauVie; // niveau de vie de départ
   attributs: [number, number, number][]; // les six sets [corps, cœur, esprit] (dé de Maîtrise 1 à 6)
   base: { endurance: number; espoir: number; parade: number }; // Endurance = Corps + x, Espoir = Cœur + x, Parade = Esprit + x
@@ -42,7 +43,7 @@ export const CULTURES: Culture[] = [
     particularites: ['Beau', 'Courageux', 'Entêté', 'Fier', 'Généreux', 'Grand', 'Impétueux', 'Passionné'],
   },
   {
-    id: 'elfe', nom: 'Elfes du Lindon', avantage: 'Précision elfique', resume: "Tant que tu n'es pas Mélancolique, 1 point d'Espoir donne une Réussite magique sur une compétence où tu as au moins un rang. Mais tu ne perds qu'1 point d'Ombre par Phase de Communauté.", niveauVie: 'Modeste', age: 'adulte vers 100 ans',
+    id: 'elfe', nom: 'Elfes du Lindon', avantage: 'Précision elfique', resume: "Tant que tu n'es pas Mélancolique, 1 point d'Espoir donne une Réussite magique sur une compétence où tu as au moins un rang.", trait: { nom: 'Longue défaite', resume: "Phase de Communauté, étape de réduction de l'Ombre : tu ne peux perdre que 1 point d'Ombre (voir Rémission spirituelle)." }, niveauVie: 'Modeste', age: 'adulte vers 100 ans',
     attributs: [[5, 2, 7], [4, 3, 7], [5, 3, 6], [4, 4, 6], [5, 4, 5], [6, 2, 6]], base: { endurance: 20, espoir: 8, parade: 12 },
     rangs: { presence: 2, inspiration: 1, persuasion: 0, athletisme: 2, voyage: 0, discretion: 3, vigilance: 2, intuition: 0, inspection: 0, chasse: 0, soins: 1, exploration: 0, chant: 2, courtoisie: 0, enigmes: 0, artisanat: 2, art_guerre: 0, connaissances: 3 },
     favorites: ['chant', 'connaissances'], combat: { choix: ['arcs', 'lances'], rang: 2 },
