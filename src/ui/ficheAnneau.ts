@@ -234,14 +234,14 @@ export function creerFeuille(o: OptionsFeuille): FeuilleAnneau {
       changer();
     };
     ligneChoix('Culture héroïque', 40, 90, 240, 'culture', () => f.culture, (v) => { f.culture = v; }, false, remplir);
-    ligneChoix('Avantage culturel', 40, 116, 240, 'avantage', () => f.avantage, (v) => { f.avantage = v; }, true); // plusieurs possibles : avantage + trait de la culture
-    ligneChoix('Vocation', 40, 142, 240, 'vocation', () => f.vocation, (v) => { f.vocation = v; });
+    ligneChoix('Avantage culturel', 40, 112, 240, 'avantage', () => f.avantage, (v) => { f.avantage = v; }, true, undefined, 38); // plusieurs possibles : avantage + trait de la culture
+    ligneChoix('Vocation', 40, 150, 240, 'vocation', () => f.vocation, (v) => { f.vocation = v; });
     ligneChamp('Âge', 295, 90, 54, () => f.age, (v) => { f.age = v; });
     ligneChoix('Niveau de vie', 355, 90, 142, 'niveauVie', () => f.niveauVie, (v) => { f.niveauVie = v; });
     texteImprime('Trésor', 507, 88); poser(el('div', 'fp-carre'), 505, 104, 36, 36);
     nombre(505, 108, 36, 28, () => f.tresor, (v) => { f.tresor = Math.max(0, v); }, 'Trésor', 99999);
     ligneChoix('Garant', 295, 116, 202, 'garant', () => f.garant, (v) => { f.garant = v; });
-    ligneChoix('Voie de l’Ombre', 295, 142, 246, 'voieOmbre', () => f.voieOmbre, (v) => { f.voieOmbre = v; });
+    ligneChoix('Voie de l’Ombre', 295, 150, 246, 'voieOmbre', () => f.voieOmbre, (v) => { f.voieOmbre = v; });
     ligneChoix('Particularités', 557, 86, 250, 'particularites', () => f.particularites, (v) => { f.particularites = v; }, true, undefined, 40); // deux lignes, la police se réduit s'il y en a plus
     ligneChoix('Défauts', 557, 128, 250, 'defauts', () => f.defauts, (v) => { f.defauts = v; }, true, undefined, 38);
     poser(el('div', 'fp-boite'), 828, 92, 232, 170); // zone du portrait : notes libres

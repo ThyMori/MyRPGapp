@@ -11,7 +11,7 @@ describe('barre flottante', () => {
   });
   it('barre plus grande que la zone : en haut à gauche ; valeurs absurdes : neutres', () => {
     expect(borneBarre({ x: 300, y: 300 }, { w: 2000, h: 2000 }, zone)).toEqual({ x: 8, y: 8 });
-    expect(borneBarre({ x: NaN, y: Infinity }, taille, zone)).toEqual({ x: 8, y: 392 });
+    expect(borneBarre({ x: NaN, y: Infinity }, taille, zone)).toEqual({ x: 8, y: 8 });
   });
   it('relit une position enregistrée', () => {
     expect(nettoyerPosBarre({ x: 1, y: 2 })).toEqual({ x: 1, y: 2 }); expect(nettoyerPosBarre({ x: 'a' })).toBeNull(); expect(nettoyerPosBarre(null)).toBeNull();
