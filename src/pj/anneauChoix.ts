@@ -1,11 +1,13 @@
 // Listes à choix de l'en-tête de la fiche de L'Anneau Unique : nom + petit rappel de règle (reformulé, court).
 import { CULTURES, ENNEMIS, GARANTS, VOCATIONS, nomCompetence } from './anneauDonnees'; // données de règles
+import { accorder, masculinNormalise, type Genre } from './genre'; // accord au féminin
 
 export interface Choix { nom: string; aide: string } // un choix proposé : nom écrit sur la fiche + rappel de règle
 export type ChampChoix = 'culture' | 'avantage' | 'vocation' | 'niveauVie' | 'voieOmbre' | 'particularites' | 'defauts' | 'garant'; // champs à choix
 
 // Normalise un texte pour comparer (minuscules, sans accents ni apostrophes typographiques).
-export const normaliser = (t: string): string => t.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[’`]/g, "'").trim().toLowerCase();
+// Un nom au féminin (Érudite) est ramené au masculin (érudit) : on compare toujours les deux genres de la même façon.
+export const normaliser = (t: string): string => masculinNormalise(t);
 
 // Nom sans précision entre parenthèses : « Connaissance des ennemis (Orques) » → « Connaissance des ennemis ».
 export const racine = (t: string): string => t.replace(/\s*\([^)]*\)\s*$/, '');
@@ -105,7 +107,12 @@ const ARPENTEUR: Choix = { nom: 'Arpenteur', aide: 'Mode Arpenteur (Héros solit
 export const PARTICULARITES: Choix[] = [...PART_CULTURE, ...PART_VOCATION, ARPENTEUR].sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
 
 // Liste des choix d'un champ ; le champ Défauts dépend de la voie de l'Ombre écrite (sinon tous les Défauts).
-export function choixDe(champ: ChampChoix, voieOmbre = ''): Choix[] {
+// Les noms sont accordés au genre du personnage (genre 'f' : Érudite, Fière…) ; les rappels de règle ne changent pas.
+export function choixDe(champ: ChampChoix, voieOmbre = '', genre: Genre = 'm'): Choix[] {
+  const liste = choixMasculins(champ, voieOmbre); // listes de règles, au masculin
+  return genre === 'm' ? liste : liste.map((c) => ({ ...c, nom: accorder(c.nom, genre) })); // noms accordés
+}
+function choixMasculins(champ: ChampChoix, voieOmbre: string): Choix[] {
   switch (champ) {
     case 'culture': return CULTURES.map((c) => ({ nom: c.nom, aide: `${c.avantage} : ${c.resume} Niveau de vie ${c.niveauVie}. Compétences favorites au choix : ${c.favorites.map(nomCompetence).join(' ou ')}.` }));
     case 'avantage': return CULTURES.flatMap((c) => [{ nom: c.avantage, aide: `${c.resume} (${c.nom})` }, ...(c.trait ? [{ nom: c.trait.nom, aide: `${c.trait.resume} (${c.nom})` }] : [])]); // avantages puis traits propres à une culture

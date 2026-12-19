@@ -1,5 +1,6 @@
 // Fiche de personnage de L'Anneau Unique : données sérialisables (sans DOM), nettoyage à la lecture et liste des fiches.
 import { teinteSuivante } from './couleurs'; // couleur des personnages
+import type { Genre } from './genre'; // genre du personnage
 import { COMBAT, COMPETENCES, culturePar, type Attr } from './anneauDonnees'; // listes de compétences
 
 export const NOM_MAX = 60; // longueur max d'un nom
@@ -10,6 +11,7 @@ export interface Competence { rang: number; favorite: boolean } // rang 0 à 6
 
 export interface FicheAnneau {
   id: string; nom: string; // identité
+  genre?: Genre; // genre du personnage : accorde vocation, culture, particularités et défauts (absent = masculin)
   teinte?: number | null; // couleur propre au personnage (0 à 359), choisie à la création
   dossier?: string | null; // dossier du menu PJ qui la contient (absent ou null = racine)
   culture: string; avantage: string; vocation: string; // en-tête gauche
@@ -51,7 +53,7 @@ export function ficheVierge(id: string, nom: string, maintenant: number): FicheA
   const combat: Record<string, number> = {}; // combat à zéro
   for (const c of COMBAT) combat[c.id] = 0;
   return {
-    id, nom, dossier: null, teinte: null, culture: '', avantage: '', vocation: '', age: '', niveauVie: '', tresor: 0, garant: '', voieOmbre: '', particularites: '', defauts: '',
+    id, nom, dossier: null, teinte: null, genre: 'm', culture: '', avantage: '', vocation: '', age: '', niveauVie: '', tresor: 0, garant: '', voieOmbre: '', particularites: '', defauts: '',
     attributs: { corps: 0, coeur: 0, esprit: 0 }, srAjust: { corps: 0, coeur: 0, esprit: 0 }, enduranceMax: 0, espoirMax: 0, parade: 0,
     competences, combat, recompenses: '', vertus: '', vaillance: 1, sagesse: 1, pointsAventure: 0, pointsProgression: 0, pointsCommunaute: 0,
     enduranceActuelle: 0, espoirActuel: 0, ombre: 0, fatigue: 0, sequelles: '', epuise: false, melancolique: false, blesse: false, blessure: '',
@@ -68,6 +70,7 @@ export function nettoyerFiche(brut: unknown): FicheAnneau | null {
   if (id === '') return null; // sans identifiant : refusée
   const f = ficheVierge(id, txt(o.nom, NOM_MAX, 'Sans nom').trim() || 'Sans nom', ent(o.cree, 0, 8.64e15, 0)); // base saine
   f.modifie = ent(o.modifie, 0, 8.64e15, f.cree); // dernière modification
+  f.genre = o.genre === 'f' ? 'f' : 'm'; // genre (masculin par défaut, anciennes fiches comprises)
   f.teinte = typeof o.teinte === 'number' && Number.isFinite(o.teinte) ? ((Math.round(o.teinte) % 360) + 360) % 360 : null; // couleur
   f.dossier = typeof o.dossier === 'string' && o.dossier !== '' ? o.dossier : null; // dossier (vérifié à la lecture de la liste)
   for (const k of ['culture', 'avantage', 'vocation', 'age', 'niveauVie', 'garant', 'voieOmbre'] as const) f[k] = txt(o[k], 80); // textes courts
