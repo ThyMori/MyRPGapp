@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.106.2 — 2026-12-19
+- Sélection multiple : barre d'alignement déplaçable
+
 ## 0.106.1 — 2026-12-19
 - Avantage culturel sur deux lignes (tout le texte se lit) ; Vocation et Voie de l'Ombre un peu plus bas
 
