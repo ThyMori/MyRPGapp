@@ -249,8 +249,8 @@ export function resumer(des: readonly DeTire[], modif = 0, mode: ModeJet = 'norm
   return { lignes, total: des.filter((d) => !d.ecarte).reduce((n, d) => n + d.valeur, 0) + modif };
 }
 
-// Les dés de la barre, dans l'ordre d'affichage (comme dans Fantasy Grounds : du plus grand au plus petit, le D100 à la fin, le D2 au bout).
-export const BARRE_DES: readonly TypeChoix[] = ['d20', 'd12', 'd10', 'd8', 'd6', 'd4', 'd100', 'd2'];
+// Les dés de la barre, dans l'ordre d'affichage (par taille : D2 à gauche, D100 à droite).
+export const BARRE_DES: readonly TypeChoix[] = ['d2', 'd4', 'd6', 'd8', 'd10', 'd12', 'd20', 'd100'];
 // Multiplicateurs du menu radial d'un dé de la barre (clic droit ou appui long).
 export const MULTIPLICATEURS: readonly number[] = [2, 3, 4, 5, 10, 15, 20];
 

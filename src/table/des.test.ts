@@ -66,6 +66,9 @@ describe('barre de dés', () => {
   it('propose tous les types, une fois chacun', () => {
     expect([...BARRE_DES].sort()).toEqual([...TYPES_CHOIX].sort());
   });
+  it('range les dés par taille, du D2 au D100', () => {
+    expect([...BARRE_DES]).toEqual(['d2', 'd4', 'd6', 'd8', 'd10', 'd12', 'd20', 'd100']);
+  });
   it('les multiplicateurs sont croissants et tiennent dans le plafond', () => {
     expect(MULTIPLICATEURS.every((n, i) => i === 0 || n > MULTIPLICATEURS[i - 1])).toBe(true);
     expect(Math.max(...MULTIPLICATEURS)).toBeLessThanOrEqual(MAX_DES);

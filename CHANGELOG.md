@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.106.3 — 2026-12-19
+- Barre de dés rangée par taille : D2 à gauche, D100 à droite
+
 ## 0.106.2 — 2026-12-19
 - Sélection multiple : barre d'alignement déplaçable
 
