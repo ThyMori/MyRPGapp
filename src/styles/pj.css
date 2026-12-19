@@ -129,3 +129,7 @@
 .fp-zone::-webkit-scrollbar-button, .fp-menu::-webkit-scrollbar-button, .fp-evenements::-webkit-scrollbar-button { display: none; } /* pas de flèches */
 .fp-zone::-webkit-scrollbar-track, .fp-menu::-webkit-scrollbar-track, .fp-evenements::-webkit-scrollbar-track { background: transparent; } /* piste invisible */
 .fp-zone::-webkit-scrollbar-thumb, .fp-menu::-webkit-scrollbar-thumb, .fp-evenements::-webkit-scrollbar-thumb { background: var(--feuille-rouge); opacity: 0.6; border-radius: 3px; } /* curseur rouge arrondi */
+
+/* Bouton de genre (♂ / ♀) dans le coin du cadre du nom. */
+.fp-genre { padding: 0; border: 0; background: transparent; color: var(--feuille-rouge); font-size: 20px; line-height: 22px; cursor: pointer; } /* discret, rouge d'imprimerie */
+.fp-genre:hover { background: var(--papier-bord); }

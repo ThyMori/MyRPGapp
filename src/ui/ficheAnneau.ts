@@ -4,6 +4,7 @@
 import { chargeAttirail, NOM_MAX, srAttribut, type FicheAnneau } from '../pj/anneau'; // fiche
 import { ATTRIBUTS, COMBAT, COMPETENCES, CULTURES, type Attr } from '../pj/anneauDonnees'; // listes
 import { AIDE_ATTRIBUT, AIDE_COMPETENCE, aideLibelle } from '../pj/anneauAides'; // rappels des libellés
+import { accorderTexte, type Genre } from '../pj/genre'; // accord au féminin
 import { aideDe, basculer, choixDe, elements, normaliser, precisionsDe, racine, type ChampChoix } from '../pj/anneauChoix'; // listes à choix
 import { el } from './dom'; // éléments
 import { lancerCompetence } from './lancerFiche'; // jet d'une compétence dans le chat de la table
@@ -162,6 +163,18 @@ export function creerFeuille(o: OptionsFeuille): FeuilleAnneau {
     texteImprime('NOM', 535, 28, 'fp-lib fp-lib-rouge');
     const nom = champ(380, 44, 342, () => f.nom, (v) => { if (v.trim() !== '') f.nom = v.slice(0, NOM_MAX); }, 'Nom du personnage', NOM_MAX); nom.classList.add('fp-nom');
     nom.addEventListener('blur', () => { nom.value = f.nom; }); // jamais vide
+    // Genre du personnage : bouton ♂ / ♀ dans le cadre du nom ; il accorde les textes déjà écrits (culture, vocation, particularités, défauts).
+    const genreBtn = poser(el('button', 'fp-genre'), 698, 22, 34, 22); genreBtn.type = 'button';
+    const majGenre = (): void => { const fem = f.genre === 'f'; genreBtn.textContent = fem ? '♀' : '♂'; genreBtn.title = fem ? 'Personnage féminin : touche pour passer au masculin' : 'Personnage masculin : touche pour passer au féminin'; genreBtn.setAttribute('aria-label', 'Genre du personnage'); };
+    majGenre();
+    genreBtn.addEventListener('click', () => {
+      const g: Genre = f.genre === 'f' ? 'm' : 'f'; f.genre = g; majGenre(); // bascule
+      f.culture = accorderTexte(f.culture, g); f.vocation = accorderTexte(f.vocation, g); f.particularites = accorderTexte(f.particularites, g); f.defauts = accorderTexte(f.defauts, g); // textes accordés (saisies libres intactes)
+      for (const [lib, val] of [['Culture héroïque', f.culture], ['Vocation', f.vocation], ['Particularités', f.particularites], ['Défauts', f.defauts]] as const) { // champs de la feuille remis à jour
+        const i = feuille.querySelector<HTMLInputElement | HTMLTextAreaElement>(`[aria-label="${lib}"]`); if (i) { i.value = val; i.dispatchEvent(new Event('input')); }
+      }
+      changer();
+    });
 
     // — En-tête —
     const decalageLib = (lib: string): number => Math.ceil(lib.length * 4.4 + 5); // place prise par le libellé imprimé (petit : 8,5 px)
@@ -181,7 +194,7 @@ export function creerFeuille(o: OptionsFeuille): FeuilleAnneau {
         c.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); c.blur(); } }); // pas de retour à la ligne : on valide
       }
       c.style.paddingRight = '20px'; // la place du chevron
-      const liste = (): ReturnType<typeof choixDe> => choixDe(type, f.voieOmbre); // choix du moment (Défauts selon la voie)
+      const liste = (): ReturnType<typeof choixDe> => choixDe(type, f.voieOmbre, f.genre ?? 'm'); // choix du moment (Défauts selon la voie)
       const infobulle = (): void => { c.title = aideDe(liste(), lire(), multiple); }; // rappel de règle au survol
       infobulle(); c.addEventListener('input', infobulle);
       const b = poser(el('button', 'fp-fleche'), x + w - 20, y, 20, 24); b.type = 'button'; b.setAttribute('aria-label', `Choisir : ${lib}`); // chevron collé à droite, sur la ligne du champ
@@ -214,7 +227,7 @@ export function creerFeuille(o: OptionsFeuille): FeuilleAnneau {
       });
     };
     const remplir = (nom: string): void => { // choisir une culture propose son avantage et son niveau de vie si ces cases sont vides
-      const cu = CULTURES.find((k) => k.nom === nom); if (!cu) return;
+      const cu = CULTURES.find((k) => normaliser(k.nom) === normaliser(nom)); if (!cu) return;
       for (const [vide, champ_, val, ecrire] of [[f.avantage, 'avantage', cu.trait ? `${cu.avantage}, ${cu.trait.nom}` : cu.avantage, (v: string) => { f.avantage = v; }], [f.niveauVie, 'niveauVie', cu.niveauVie as string, (v: string) => { f.niveauVie = v; }]] as const) {
         if (vide.trim() !== '') continue; ecrire(val); const i = feuille.querySelector<HTMLInputElement>(`input[aria-label="${champ_ === 'avantage' ? 'Avantage culturel' : 'Niveau de vie'}"]`); if (i) { i.value = val; i.dispatchEvent(new Event('input')); }
       }

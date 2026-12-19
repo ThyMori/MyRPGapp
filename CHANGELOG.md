@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.105.0 — 2026-12-19
+- Genre du personnage sur la fiche : bouton ♂/♀ qui accorde vocation, culture, particularités et défauts (listes et textes déjà écrits)
+
 ## 0.104.0 — 2026-12-19
 - Feuille de brouillon : style feuille d'écolier arrachée d'un classeur, plus petite, déplaçable, glissée depuis l'outil
 
