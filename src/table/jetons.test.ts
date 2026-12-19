@@ -1,7 +1,7 @@
 import type { ObjetCarte } from './objets'; // carte
 import { grilleDefaut } from './grilleCarte'; // grille
 import { describe, expect, it } from 'vitest'; // outils de test
-import { associerJetons, dissocierJeton, jetonSous, persosDe, angleVers, orienterJeton, largeurJeton, largeurJetonDepart, abrege, garderJetons, nettoyerJetons, ordreJeton, pincerJeton, poserJeton, redimensionnerJeton, retirerJeton, teinte, JETON_W_MIN } from './jetons'; // fonctions testées
+import { associerJetons, dissocierJeton, jetonSous, persosDe, angleVers, orienterJeton, largeurJeton, largeurJetonDepart, abrege, garderJetons, nettoyerJetons, ordreJeton, pincerJeton, poserJeton, redimensionnerJeton, retirerJeton, teinte, JETON_W_MIN, JETON_W_DEPART } from './jetons'; // fonctions testées
 
 describe('jetons de personnages', () => {
   it('abrège un nom', () => {
@@ -38,7 +38,9 @@ describe('jetons de personnages', () => {
     expect(largeurJeton([carte], { x: 100, y: 100 }, 1300)).toBeCloseTo(0.6 * 0.05 * 2000); // un hexagone
     expect(largeurJeton([carte], { x: 5000, y: 100 }, 1300)).toBeCloseTo(largeurJetonDepart(1300)); // hors carte
     expect(largeurJeton([], { x: 0, y: 0 }, 1300, 17)).toBe(17); // sans grille : comme le dernier jeton
-    expect(largeurJetonDepart(1300)).toBeLessThan(30); // plus petit que le médaillon
+    expect(largeurJetonDepart(1300)).toBe(JETON_W_DEPART); // standard, quel que soit le zoom
+    expect(largeurJetonDepart(1300, 1)).toBe(JETON_W_DEPART); expect(largeurJetonDepart(1300, 0.2) * 0.2).toBeGreaterThanOrEqual(JETON_PX_MIN); // dézoomé : jamais trop petit pour être déplacé
+    expect(jetonDeplacable(largeurJeton([], { x: 0, y: 0 }, 1300, undefined, 0.1), 0.1)).toBe(true); // un jeton posé est toujours déplaçable
   });
   it("calcule et garde l'orientation", () => {
     expect(angleVers(0, -10)).toBeCloseTo(0); // vers le haut

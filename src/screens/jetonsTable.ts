@@ -238,7 +238,7 @@ export function initJetons(f: FournituresJetons): JetonsTable {
     const r = table.getBoundingClientRect(); const v = etat.vue;
     const centre = versCanevas(v, clientX - r.left, clientY - r.top);
     const avant = etat.jetons.length;
-    etat.jetons = poserJeton(etat.jetons, crypto.randomUUID(), c.jeton.persoId, centre, largeurJeton(etat.objets, centre, r.width / v.zoom, etat.jetons[etat.jetons.length - 1]?.w), f.zExtremes().max);
+    etat.jetons = poserJeton(etat.jetons, crypto.randomUUID(), c.jeton.persoId, centre, largeurJeton(etat.objets, centre, r.width / v.zoom, etat.jetons[etat.jetons.length - 1]?.w, v.zoom), f.zExtremes().max);
     if (etat.jetons.length === avant) { showToast('Trop de jetons sur la table.', 'error'); return; }
     modifie();
   });
