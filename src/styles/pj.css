@@ -162,3 +162,8 @@
 .fa-zone { font-size: 19px; --lh: 24px; }
 @media (max-width: 560px) { .fa-feuille { padding: 14px 12px 22px; } .fa-entete { flex-direction: column; align-items: stretch; } .fa-niveau { align-self: center; } .fa-attaques { grid-template-columns: minmax(80px, 3fr) 44px 48px 56px minmax(60px, 2fr); gap: 4px; } }
 .fa-ligne-jauge > input:first-of-type { grid-column: 1; grid-row: 1; } .fa-ligne-jauge > span { grid-column: 2; grid-row: 1; } .fa-ligne-jauge > input:last-of-type { grid-column: 3; grid-row: 1; } /* valeur / maximum sur la 1re ligne */
+
+/* Œil de Sauron des PNJ à Haine : flamme rouge, pupille sombre ; il précède le nom dans la liste. */
+.oeil-sauron { width: 1.7em; height: 1.15em; vertical-align: -0.1em; margin-right: 0.35em; flex: none; }
+.oeil-flamme { fill: none; stroke: var(--feuille-rouge); stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; } /* contour d'amande + petites flammes */
+.oeil-pupille { fill: var(--feuille-rouge); } /* fente verticale pleine */
