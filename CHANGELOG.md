@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.104.0 — 2026-12-19
+- Feuille de brouillon : style feuille d'écolier arrachée d'un classeur, plus petite, déplaçable, glissée depuis l'outil
+
 ## 0.103.3 — 2026-12-19
 - Longue défaite des Elfes : trait de culture proposé dans Avantage culturel (champ à choix multiples), écrit avec Précision elfique
 
