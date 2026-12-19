@@ -108,7 +108,7 @@ export const PARTICULARITES: Choix[] = [...PART_CULTURE, ...PART_VOCATION, ARPEN
 export function choixDe(champ: ChampChoix, voieOmbre = ''): Choix[] {
   switch (champ) {
     case 'culture': return CULTURES.map((c) => ({ nom: c.nom, aide: `${c.avantage} : ${c.resume} Niveau de vie ${c.niveauVie}. Compétences favorites au choix : ${c.favorites.map(nomCompetence).join(' ou ')}.` }));
-    case 'avantage': return CULTURES.map((c) => ({ nom: c.avantage, aide: `${c.resume} (${c.nom})` }));
+    case 'avantage': return CULTURES.flatMap((c) => [{ nom: c.avantage, aide: `${c.resume} (${c.nom})` }, ...(c.trait ? [{ nom: c.trait.nom, aide: `${c.trait.resume} (${c.nom})` }] : [])]); // avantages puis traits propres à une culture
     case 'vocation': return VOCATIONS.map((v) => ({ nom: v.nom, aide: `Favorites : ${v.favorites.map(nomCompetence).join(', ')}. Particularité : ${v.particularite}. Voie de l’Ombre : ${v.voie}.` }));
     case 'garant': return GARANTS.map((g) => ({ nom: g.nom, aide: `Bonus de Communauté : ${g.communaute}. Vocations favorites : ${g.vocations}.` }));
     case 'niveauVie': return NIVEAUX;
