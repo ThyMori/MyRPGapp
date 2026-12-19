@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.102.1 — 2026-12-19
+- Fiches : déplacer et pincer la table depuis un champ ou un hexagone
+
 ## 0.102.0 — 2026-12-17
 - Voyage : on assigne un événement à un hexagone en glissant son intitulé (réassigner, détacher)
 

@@ -218,6 +218,31 @@ export function initTable(): void {
     if (zoomeSur === id && vueAvant) { const v = vueAvant; zoomeSur = null; vueAvant = null; cadrage = true; regler(v); cadrage = false; return; } // retour à la vue d'avant
     const avant = etat.vue; cadrer(r); vueAvant = zoomeSur === null ? avant : vueAvant; zoomeSur = id; // cadre (on garde la toute première vue)
   }, true);
+  // Un doigt (ou la souris) posé sur un champ ou un hexagone d'une fiche : on le laisse agir, mais s'il glisse ou qu'un 2e doigt arrive, la table reprend la main (déplacement, pincement).
+  const SUR_CHAMP = 'input, textarea, select, button, .fp-hex-carte, .fp-menu, .fp-aide'; // ce qui reçoit d'abord le doigt
+  const SAUF_REPRISE = '.fp-evt-poignee, .fp-pas, .fp-fleche, .fp-menu, .fp-option'; // gestes propres : la table ne les reprend pas
+  let candidat: { id: number; x: number; y: number; x0: number; y0: number; tactile: boolean } | null = null; // doigt posé sur un champ
+  const reprendre = (id: number, p: { x: number; y: number }): void => {
+    try { table.setPointerCapture(id); } catch { /* pointeur déjà levé */ }
+    pointeurs.set(id, p); table.classList.add('saisie'); // la table suit ce doigt
+    if (pointeurs.size === 2) { const [a, b] = [...pointeurs.values()]; depart = { v: etat.vue, a, b }; } // début de pincement
+  };
+  table.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || !(e.target instanceof Element) || !e.target.closest('.objet-fiche, .objet-voyage')) return; // seulement sur une fiche
+    if (candidat && candidat.id !== e.pointerId) { // 2e doigt pendant qu'un premier est sur un champ : pincement
+      const c = candidat; candidat = null; reprendre(c.id, { x: c.x, y: c.y }); reprendre(e.pointerId, position(e)); e.stopPropagation(); return;
+    }
+    if (pointeurs.size >= 1 && e.target.closest(SUR_CHAMP)) { reprendre(e.pointerId, position(e)); e.stopPropagation(); return; } // la table pince déjà : ce doigt s'y joint
+    if (e.target.closest(SUR_CHAMP) && !e.target.closest(SAUF_REPRISE)) { const p = position(e); candidat = { id: e.pointerId, x: p.x, y: p.y, x0: p.x, y0: p.y, tactile: e.pointerType !== 'mouse' && e.pointerType !== 'pen' }; }
+  }, true);
+  document.addEventListener('pointermove', (e) => {
+    if (!candidat || candidat.id !== e.pointerId) return;
+    const p = position(e); candidat.x = p.x; candidat.y = p.y;
+    const texte = e.target instanceof Element && e.target.closest('input, textarea'); // en souris, glisser dans un champ sélectionne le texte
+    if (Math.hypot(p.x - candidat.x0, p.y - candidat.y0) > 10 && (candidat.tactile || !texte)) { const c = candidat; candidat = null; reprendre(c.id, { x: c.x0, y: c.y0 }); }
+  }, true);
+  const finCandidat = (e: PointerEvent): void => { if (candidat && candidat.id === e.pointerId) candidat = null; }; // doigt levé
+  document.addEventListener('pointerup', finCandidat, true); document.addEventListener('pointercancel', finCandidat, true);
   table.addEventListener('pointerdown', (e) => {
     if (e.button !== 0) return; // clic droit : pas de déplacement (il ouvre le menu radial des objets)
     fiches?.deselectionner(); // idem pour les fiches
