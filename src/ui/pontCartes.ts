@@ -29,7 +29,8 @@ export interface JetonGlisse {
   jeton: { persoId: string }; // le personnage
   nom: string; // son nom (affiché sous le doigt)
 }
-export type Glissee = CarteGlissee | FicheGlissee | VoyageGlisse | JetonGlisse; // une carte, une fiche ou un jeton
+export interface AdversaireGlisse { adversaire: { advId: string }; nom: string } // un PNJ du menu : il sera photocopié et posé sur la table
+export type Glissee = CarteGlissee | FicheGlissee | VoyageGlisse | JetonGlisse | AdversaireGlisse; // une carte, une fiche ou un jeton
 
 type Depot = (c: Glissee, clientX: number, clientY: number) => void; // appelée quand on lâche sur la table (chaque module ignore ce qui n'est pas pour lui)
 const depots: Depot[] = []; // les modules de la table s'inscrivent ici

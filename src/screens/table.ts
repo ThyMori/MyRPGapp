@@ -9,6 +9,7 @@ import { initVolet } from '../ui/volet'; // volet de gauche
 import { initObjets, type ObjetsTable } from './objetsTable'; // cartes posées
 import { initFiches, type FichesTable } from './fichesTable'; // fiches posées
 import { initVoyages, type VoyagesTable } from './voyagesTable'; // fiches Voyage posées
+import { initAdversaires, type AdversairesTable } from './adversairesTable'; // adversaires / PNJ posés
 import { saisirTexte } from '../ui/dialogue'; // demande du nom
 import { voyageDe, enregistrerVoyage } from '../state/voyages'; // voyages
 import { initFeuilles, type FeuillesTable } from './feuillesTable'; // feuilles de brouillon
@@ -46,6 +47,7 @@ export function initTable(): void {
   let traces: TracesCartes | undefined; // tracés au crayon sur les cartes (créés plus bas)
   let trajetRef: { redessiner: () => void } | undefined; // dessin d'un voyage sur une carte (créé plus bas)
   let voyages: VoyagesTable | undefined; // fiches Voyage posées (créées plus bas)
+  let adversaires: AdversairesTable | undefined; // adversaires / PNJ posés (créés plus bas)
   let feuilles: FeuillesTable | undefined; // feuilles de brouillon (créées plus bas)
   let jetons: JetonsTable | undefined; // jetons de personnages (créés plus bas)
   let zoomeSur: string | null = null; // objet sur lequel un double-clic a zoomé
@@ -70,6 +72,7 @@ export function initTable(): void {
     objets?.redessiner(); // les poignées suivent aussi
     fiches?.redessiner(); // et celles des fiches
     voyages?.redessiner(); // et des voyages
+    adversaires?.redessiner(); // et des adversaires
     feuilles?.redessiner(); // et des feuilles de brouillon
     trajetRef?.redessiner(); // et le tracé d'un voyage en cours de dessin
     jetons?.redessiner(); // et des jetons
@@ -142,7 +145,7 @@ export function initTable(): void {
     sauver(); // mémorise
   });
   // « Voir tout » : une seule logique pour le bouton du volet et le glyphe de la table.
-  const voirTout = (): void => { const r = table.getBoundingClientRect(); regler(vueTout(etat.objets, r.width, r.height, 0.08, [...etat.fiches.map((o) => ({ x: o.x, y: o.y, w: o.w, h: hauteurFiche(o) })), ...etat.voyages.map((o) => ({ x: o.x, y: o.y, w: o.w, h: hauteurFiche(o) })), ...etat.feuilles.map(rectFeuille), ...etat.jetons.map((o) => ({ x: o.x, y: o.y, w: o.w, h: o.w })), ...etat.jets.map(rectJet)])); };
+  const voirTout = (): void => { const r = table.getBoundingClientRect(); regler(vueTout(etat.objets, r.width, r.height, 0.08, [...etat.fiches.map((o) => ({ x: o.x, y: o.y, w: o.w, h: hauteurFiche(o) })), ...etat.voyages.map((o) => ({ x: o.x, y: o.y, w: o.w, h: hauteurFiche(o) })), ...etat.adversaires.map((o) => ({ x: o.x, y: o.y, w: o.w, h: hauteurFiche(o) })), ...etat.feuilles.map(rectFeuille), ...etat.jetons.map((o) => ({ x: o.x, y: o.y, w: o.w, h: o.w })), ...etat.jets.map(rectJet)])); };
   byId('btn-recentrer').addEventListener('click', voirTout);
   byId('btn-voir-tout').addEventListener('click', voirTout);
   marquer(); // état initial
@@ -161,6 +164,8 @@ export function initTable(): void {
   const rectDe = (id: string): Rect | null => {
     const c = etat.objets.find((o) => o.id === id); if (c) return { x: c.x, y: c.y, w: c.w, h: hauteurCarte(c) }; // une carte
     const vo = etat.voyages.find((o) => o.id === id); if (vo) return { x: vo.x, y: vo.y, w: vo.w, h: hauteurFiche(vo) }; // un voyage
+    const ad = etat.adversaires.find((o) => o.id === id); if (ad) return { x: ad.x, y: ad.y, w: ad.w, h: hauteurFiche(ad) }; // un adversaire
+    const ja = etat.jetons.find((o) => o.id === id); const adj = ja ? etat.adversaires.find((o) => o.copieId === ja.persoId) : undefined; if (adj) return { x: adj.x, y: adj.y, w: adj.w, h: hauteurFiche(adj) }; // jeton d'un PNJ : on cadre sa carte
     const j = etat.jetons.find((o) => o.id === id); // un jeton : on cadre la fiche de son personnage
     const f = j ? etat.fiches.find((o) => o.persoId === j.persoId) : etat.fiches.find((o) => o.id === id); return f ? { x: f.x, y: f.y, w: f.w, h: hauteurFiche(f) } : null; // une fiche
   };
@@ -170,9 +175,10 @@ export function initTable(): void {
     const cache = etat.volet ? Math.max(0, Math.min(t.width * 0.7, volet.right - t.left)) : 0; // largeur cachée à gauche
     const v = vueCadrage(r, t.width, t.height, cache); // paysage : l'élément remplit l'écran sans déborder ; portrait (téléphone) : il couvre la table, quitte à déborder
     cadrage = true; regler(v); cadrage = false; }; // (vueCadrage tient déjà compte de la partie cachée par le volet)
-  const zExtremes = (): { min: number; max: number } => { const zs = [...etat.objets.map((o) => o.z), ...etat.fiches.map((o) => o.z), ...etat.voyages.map((o) => o.z), ...etat.feuilles.map((o) => o.z), ...etat.jetons.map((o) => o.z), ...etat.jets.map((o) => o.z), 0]; return { min: Math.min(...zs), max: Math.max(...zs) }; };
+  const zExtremes = (): { min: number; max: number } => { const zs = [...etat.objets.map((o) => o.z), ...etat.fiches.map((o) => o.z), ...etat.voyages.map((o) => o.z), ...etat.adversaires.map((o) => o.z), ...etat.feuilles.map((o) => o.z), ...etat.jetons.map((o) => o.z), ...etat.jets.map((o) => o.z), 0]; return { min: Math.min(...zs), max: Math.max(...zs) }; };
   // Montre la fiche d'un personnage : cadre celle qui est posée sur la table, sinon l'ouvre en grand.
   const voirFiche = (persoId: string): void => {
+    if (adversaires?.voir(persoId)) return; // un PNJ posé : on cadre sa carte
     const p = etat.fiches.find((o) => o.persoId === persoId);
     if (p) { cadrer({ x: p.x, y: p.y, w: p.w, h: hauteurFiche(p) }); return; }
     const fi = ficheDe(persoId); if (fi) void ouvrirFiche({ fiche: fi, enregistrer: (x) => { enregistrerFiche(x, 'dialogue'); } });
@@ -185,6 +191,7 @@ export function initTable(): void {
     const c = versCanevas(etat.vue, cache + (t.width - cache) / 2, t.height / 2);
     return { x: c.x, y: c.y, largeur: (t.width - cache) / etat.vue.zoom };
   };
+  adversaires = initAdversaires({ table, monde, etat, sauver: () => { sauver(); jetons?.rafraichir(); }, cadrer, zExtremes }); // adversaires posés (photocopies)
   voyages = initVoyages({ table, monde, etat, sauver, cadrer, zExtremes, centreVisible }); // fiches Voyage posées sur la table
   // Outil « Nouveau voyage » (à côté de « Tout voir ») : demande le nom, crée la fiche et la pose sur la table.
   // Toucher l'outil = nouvelle fiche ; le glisser sur une carte à grille = dessiner le voyage sur la carte (la fiche s'ouvre ensuite avec l'itinéraire tracé).
@@ -260,6 +267,7 @@ export function initTable(): void {
     if (e.button !== 0) return; // clic droit : pas de déplacement (il ouvre le menu radial des objets)
     fiches?.deselectionner(); // idem pour les fiches
     voyages?.deselectionner(); // et les voyages
+    adversaires?.deselectionner(); // et les adversaires
     if (!(e.target instanceof Element && e.target.closest('.objet-feuille'))) feuilles?.deselectionner(); // et les feuilles (sauf toucher sur une feuille : elle gère son choix)
     jetons?.deselectionner(); // et les jetons
     objets?.deselectionner(); // un clic dans le vide désélectionne (les cartes arrêtent l'événement avant)

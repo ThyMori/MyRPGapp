@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.109.0 — 2026-12-19
+- PNJ posés sur la table (photocopies Nom #n, jetons)
+
 ## 0.108.0 — 2026-12-19
 - Catalogue des adversaires du livre dans Personnages › PNJ (28 fiches prêtes, rangées en dossiers), bouton pour les remettre
 

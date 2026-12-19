@@ -5,7 +5,7 @@ import { armerGlisser, brancherRangeur } from './pontCartes'; // glisser dans un
 import { ajouterDossierPj, cheminPj, deplacerDossierPj, deplacerFichePj, dossiersDePj, fichesDePj, renommerDossierPj, supprimerDossierPj } from '../pj/dossiersPj'; // dossiers (communs aux PJ)
 import { teinteSuivante, COULEURS_PERSO } from '../pj/couleurs'; // couleurs
 import { ajouterCatalogue } from '../pj/catalogueAdversaires'; // adversaires du livre
-import { ajouterAdv, colorerAdv, dupliquerAdv, ficheAdvVierge, renommerAdv, supprimerAdv, type BibliothequeAdv, type FicheAdversaire } from '../pj/adversaire'; // fiches
+import { fichesDuMenu, ajouterAdv, colorerAdv, dupliquerAdv, ficheAdvVierge, renommerAdv, supprimerAdv, type BibliothequeAdv, type FicheAdversaire } from '../pj/adversaire'; // fiches
 import { choisirAction, choisirDossier, confirmer, saisirTexte } from './dialogue'; // boîtes
 import { byId, el } from './dom'; // éléments
 import { ouvrirAdversaire } from './ficheAdversaire'; // fiche en grand
@@ -50,7 +50,7 @@ export function initVoletPnj(): void {
 
   // Dessine l'arbre : dossiers puis PNJ, niveau par niveau.
   function dessiner(): void {
-    liste.replaceChildren(); const bib = bibliothequePnj();
+    liste.replaceChildren(); const bib = fichesDuMenu(bibliothequePnj()); // sans les photocopies posées sur la table
     lieu.textContent = `Dans : ${cheminPj(bib, courant)}`;
     const remplir = (parent: string | null, niveau: number): void => {
       for (const d of dossiersDePj(bib, parent)) {
@@ -70,7 +70,7 @@ export function initVoletPnj(): void {
         const pastille = el('span', 'pj-pastille'); pastille.style.setProperty('--jeton-teinte', String(typeof f.teinte === 'number' ? f.teinte : teinteRepli(f.id)));
         const titre = el('span', 'pj-titre'); if (f.moral === 'haine') titre.append(oeilSauron()); titre.append(document.createTextNode(f.nom)); // l'œil juste avant le nom si Haine
         nom.append(pastille, titre, el('span', 'pj-detail', [f.famille, `niveau ${f.niveau}`].filter((x) => x).join(' · ')));
-        const aGlisse = armerGlisser(l, () => null, () => undefined, () => ({ zone: 'pnj', kind: 'perso', id: f.id, nom: f.nom })); // glisser : ranger dans un dossier (la pose sur la table viendra ensuite)
+        const aGlisse = armerGlisser(l, () => ({ adversaire: { advId: f.id }, nom: f.nom }), () => undefined, () => ({ zone: 'pnj', kind: 'perso', id: f.id, nom: f.nom })); // glisser : sur la table (photocopie « Nom #n ») ou dans un dossier
         nom.addEventListener('click', () => { if (!aGlisse()) void ouvrir(f.id); });
         const crayon = el('button', 'icon-btn cartes-plus', '✎'); crayon.type = 'button'; crayon.title = 'Renommer'; crayon.setAttribute('aria-label', `Renommer ${f.nom}`);
         crayon.addEventListener('click', (e) => { e.stopPropagation(); void renommer(f.id); });
