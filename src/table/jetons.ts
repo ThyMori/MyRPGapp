@@ -43,15 +43,16 @@ export function abrege(nom: string): string {
   return mots.slice(0, 3).map((m) => [...m][0].toUpperCase()).join(''); // initiales
 }
 
-export const JETON_W_DEPART = 28; // diamètre standard d'un jeton sans carte à grille (unités du canevas)
+export const JETON_W_DEPART = 48; // diamètre standard d'un jeton sans carte à grille (unités du canevas)
 
-// Diamètre de départ sans carte : toujours le même, quel que soit le zoom (le paramètre est ignoré, gardé pour ne pas changer les appels), plus petit que le médaillon.
-export function largeurJetonDepart(_largeurVue?: number): number {
-  return JETON_W_DEPART; // taille standard
+// Diamètre de départ sans carte : le standard, mais jamais trop petit À L'ÉCRAN pour être déplacé (si on a beaucoup dézoomé, il grossit juste ce qu'il faut). `zoom` absent : le standard.
+export function largeurJetonDepart(_largeurVue?: number, zoom?: number): number {
+  const mini = zoom !== undefined && Number.isFinite(zoom) && zoom > 0 ? (JETON_PX_MIN + 4) / zoom : 0; // diamètre qui donne 36 px à l'écran
+  return borne(Math.max(JETON_W_DEPART, mini), JETON_W_MIN, JETON_W_MAX); // standard ou juste assez grand
 }
 
 // Diamètre à la pose : si le point tombe sur une carte dont la grille d'hexagones est active (la plus en avant), le jeton tient dans un hexagone (60 % de leur écart) ; sinon taille de départ.
-export function largeurJeton(cartes: readonly ObjetCarte[], point: { x: number; y: number }, largeurVue: number, dernier?: number): number {
+export function largeurJeton(cartes: readonly ObjetCarte[], point: { x: number; y: number }, largeurVue: number, dernier?: number, zoom?: number): number {
   let choix: ObjetCarte | null = null; // carte à grille la plus en avant sous le point
   for (const c of cartes) {
     if (!c.grille?.actif) continue; // pas de grille
@@ -59,7 +60,7 @@ export function largeurJeton(cartes: readonly ObjetCarte[], point: { x: number; 
     if (point.x < c.x || point.x > c.x + c.w || point.y < c.y || point.y > c.y + h) continue; // hors de la carte
     if (!choix || c.z >= choix.z) choix = c; // la plus devant
   }
-  if (!choix?.grille) return dernier !== undefined && dernier > 0 ? dernier : largeurJetonDepart(largeurVue); // pas de grille réglée : la taille du dernier jeton posé (réglée à la main sur les hexagones imprimés), sinon petite
+  if (!choix?.grille) return dernier !== undefined && dernier > 0 ? dernier : largeurJetonDepart(largeurVue, zoom); // pas de grille réglée : la taille du dernier jeton posé (réglée à la main sur les hexagones imprimés), sinon petite
   const largeurImage = choix.w / choix.rogne.w; // largeur de l'image entière sur le canevas
   return borne(0.6 * choix.grille.taille * largeurImage, JETON_W_MIN, JETON_W_MAX); // un jeton par hexagone
 }

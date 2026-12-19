@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.106.4 — 2026-12-19
+- Jetons : taille standard toujours déplaçable
+
 ## 0.106.3 — 2026-12-19
 - Barre de dés rangée par taille : D2 à gauche, D100 à droite
 

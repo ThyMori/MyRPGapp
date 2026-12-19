@@ -186,3 +186,6 @@ La feuille ressemble à une **feuille d'écolier arrachée d'un classeur** : gra
 ### Sélection multiple : fenêtre déplaçable (0.106.2)
 La barre d'alignement a une **poignée « ⠿ Alignement »** en haut : on la glisse (doigt, stylet ou souris) pour la pousser et voir les objets qu'elle cachait. Elle reste entièrement dans l'écran (aussi quand la fenêtre change de taille) et sa place est mémorisée (`myrpgapp.table-selection-barre`). Pur et testé : `src/table/positionBarre.ts`. Essayé à la souris (Playwright), pas au tactile.
 
+### Jetons : taille standard toujours déplaçable (0.106.3)
+Depuis la taille standard (28), un jeton posé quand on avait dézoomé passait sous les 32 px à l'écran et était protégé (le glisser déplaçait la table). Le jeton standard passe à **48 unités** et **grossit juste ce qu'il faut (36 px à l'écran) si on a beaucoup dézoomé** : un jeton qu'on vient de poser est toujours déplaçable. Un jeton posé sur un hexagone garde la taille de l'hexagone, ou celle du dernier jeton posé. Pur et testé (`largeurJetonDepart`).
+
