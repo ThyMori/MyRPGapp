@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.103.2 — 2026-12-19
+- Rangs de compétences : croix manuscrites au stylo à la place des losanges noirs
+
 ## 0.103.1 — 2026-12-19
 - Ascenseur des zones de texte de la fiche : barre fine rouge, sans flèches
 
