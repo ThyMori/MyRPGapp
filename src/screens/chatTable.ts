@@ -1,6 +1,6 @@
 // Chat de la table : fenêtre repliable en bas à droite, historique (paroles et jets de dés) et menu « qui parle ». Seul fichier qui touche au DOM du chat ; les données sont dans src/table/chat.ts.
 import { pastillesDes, ajouterMessage, choixLocuteurs, locuteurDe, messageJet, messageTexte, type Locuteur, type MessageChat, type PastilleDe, type VerdictChat, type PersoTable } from '../table/chat'; // données du chat
-import { largeurChatBornee, LARGEUR_CHAT_MIN } from '../table/chat'; // largeur de la fenêtre
+import { largeurChatBornee, LARGEUR_CHAT_MIN, modifierMessage, supprimerMessage, TEXTE_MAX } from '../table/chat'; // largeur de la fenêtre, modifier et supprimer
 import { avecSymbole, prochaineScene, TOUCHES_LONELOG } from '../table/lonelog'; // notation Lonelog
 import { creerMessage, pastille } from '../ui/messageChat'; // dessin d'un message
 import { calculerSuivi, completer, elementsDe, versBalise, type Suivi } from '../table/suivi'; // suivi des balises
@@ -9,7 +9,7 @@ import { resumer } from '../table/des'; // résumé d'un jet
 import type { ObjetJet } from '../table/jets'; // jets
 import type { EtatTable } from '../table/etat'; // état de la table
 import { byId } from '../ui/dom'; // recherche d'élément
-import { choisirAction, confirmer, saisirTexte } from '../ui/dialogue'; // boîtes
+import { choisirAction, confirmer, saisirTexte, saisirTexteLong } from '../ui/dialogue'; // boîtes
 import { showToast } from '../ui/toast'; // messages
 import { cloturer, renommerCourante } from '../table/sessions'; // sessions
 import { bibliotheque, surChangement } from '../state/pjAnneau'; // noms des personnages
@@ -77,7 +77,7 @@ export function initChat(f: FournituresChat): ChatTable {
   };
 
   // Dessine un message à la fin de la liste.
-  const dessiner = (m: MessageChat): void => { liste.append(creerMessage(m, chat.lonelog)); };
+  const dessiner = (m: MessageChat): void => { liste.append(creerMessage(m, chat.lonelog, (x) => { void menuMessage(x); })); };
   const enBas = (): void => { liste.scrollTop = liste.scrollHeight; };
   const toutDessiner = (): void => { liste.replaceChildren(); for (const m of chat.messages) dessiner(m); enBas(); };
 
@@ -154,8 +154,9 @@ export function initChat(f: FournituresChat): ChatTable {
 
   // Suivi : l'état courant des balises, relu dans le journal (sessions archivées puis session en cours).
   let suiviCache: { cle: string; suivi: Suivi } | null = null;
+  let versionMessages = 0; // monte à chaque message modifié ou supprimé (le suivi est alors recalculé)
   const suiviActuel = (): Suivi => {
-    const cle = `${chat.sessions.length}:${chat.sessions[chat.sessions.length - 1]?.id ?? ''}:${chat.messages.length}:${chat.messages[chat.messages.length - 1]?.id ?? ''}`;
+    const cle = `${versionMessages}:${chat.sessions.length}:${chat.sessions[chat.sessions.length - 1]?.id ?? ''}:${chat.messages.length}:${chat.messages[chat.messages.length - 1]?.id ?? ''}`;
     if (suiviCache?.cle !== cle) suiviCache = { cle, suivi: calculerSuivi([...chat.sessions.flatMap((x) => x.messages), ...chat.messages].map((m) => m.texte)) };
     return suiviCache.suivi;
   };
@@ -188,6 +189,23 @@ export function initChat(f: FournituresChat): ChatTable {
   suiviBouton.addEventListener('click', () => reglerSuivi(!suiviOuvert));
 
   // Complétion : dans un crochet ouvert, propose les genres puis les noms déjà vus.
+  // Modifier ou supprimer un message de la session en cours (les archives se relisent seulement).
+  const menuMessage = async (m: MessageChat): Promise<void> => {
+    const entrees = m.jet ? ['Supprimer'] : ['Modifier', 'Supprimer']; // un jet de dés ne se réécrit pas
+    const a = await choisirAction('Ce message', entrees);
+    if (a === null) return;
+    const action = entrees[a];
+    if (action === 'Modifier') {
+      const n = await saisirTexteLong('Modifier le message', m.texte, TEXTE_MAX);
+      if (n === null) return;
+      chat.messages = modifierMessage(chat.messages, m.id, n, Date.now());
+    } else if (action === 'Supprimer') {
+      if (!(await confirmer('Supprimer ce message ?', 'Il disparaît du journal (le Suivi se met à jour). C\'est définitif.', 'Supprimer'))) return;
+      chat.messages = supprimerMessage(chat.messages, m.id);
+    }
+    const haut = liste.scrollTop; versionMessages++; toutDessiner(); liste.scrollTop = haut; if (suiviOuvert) dessinerSuivi(); f.sauver(); f.surSessions?.();
+  };
+
   // Les noms des acteurs présents (personnages et PNJ posés, puis ceux déjà balisés dans le journal), pour compléter après @.
   const nomsActeurs = (): string[] => [...persos().map((p) => p.nom), ...pnjs().map((p) => p.nom), ...elementsDe(suiviActuel(), 'PJ', 'N', 'F').filter((e) => !e.ferme).map((e) => e.nom)].map((n) => n.trim()).filter((n) => n !== '');
   const proposer = (): void => {

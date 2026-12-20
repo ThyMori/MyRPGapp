@@ -40,6 +40,7 @@ export interface MessageChat {
   t: number; // date (ms)
   qui: Locuteur; // qui parle
   texte: string; // le texte (vide pour un jet)
+  modifie?: number; // date de la dernière modification (ms), absent = jamais modifié
   jet?: JetChat; // présent pour un jet de dés
 }
 
@@ -108,6 +109,18 @@ export function messageTexte(id: string, t: number, qui: Locuteur, texte: string
   return propre === '' ? null : { id, t, qui, texte: propre };
 }
 
+// Remplace le texte d'une parole (pas d'un jet). Texte vide : le message reste tel quel (supprimer est une autre action).
+export function modifierMessage(messages: readonly MessageChat[], id: string, texte: string, now: number): MessageChat[] {
+  const propre = texte.trim().slice(0, TEXTE_MAX);
+  if (propre === '') return [...messages];
+  return messages.map((m) => (m.id === id && !m.jet && propre !== m.texte ? { ...m, texte: propre, modifie: now } : m));
+}
+
+// Retire un message de l'historique.
+export function supprimerMessage(messages: readonly MessageChat[], id: string): MessageChat[] {
+  return messages.filter((m) => m.id !== id);
+}
+
 // Crée un message de jet de dés.
 export function messageJet(id: string, t: number, qui: Locuteur, lignes: readonly string[], total: number, des?: readonly PastilleDe[], verdict?: VerdictChat): MessageChat {
   const jet: JetChat = { lignes: lignes.slice(0, 12).map((l) => l.slice(0, 200)), total };
@@ -163,7 +176,7 @@ export function nettoyerMessages(brut: unknown): MessageChat[] {
     }
     const texte = typeof o.texte === 'string' ? o.texte.trim().slice(0, TEXTE_MAX) : '';
     if (texte === '') continue; // ni parole ni jet
-    vus.add(o.id); res.push({ id: o.id, t, qui, texte });
+    vus.add(o.id); res.push({ id: o.id, t, qui, texte, ...(typeof o.modifie === 'number' && Number.isFinite(o.modifie) ? { modifie: o.modifie } : {}) });
   }
   return res;
 }

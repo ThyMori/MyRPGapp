@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.116.0 — 2026-12-20
+- Chat : modifier et supprimer un message de la session en cours
+
 ## 0.115.0 — 2026-12-20
 - Chat Lonelog : touche [ ] qui propose les types de balise avec infobulles, pré-remplissage des noms après @ et dans les balises
 
