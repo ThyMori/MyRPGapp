@@ -219,7 +219,7 @@ export function initChat(f: FournituresChat): ChatTable {
   const proposer = (): void => {
     suggestions.replaceChildren();
     const pos = saisie.selectionStart ?? saisie.value.length;
-    const c = chat.lonelog ? completer(saisie.value, pos, suiviActuel(), nomsActeurs()) : null;
+    const c = chat.lonelog ? completer(saisie.value, pos, suiviActuel(), locuteurDe(chat.quiCle, persos(), pnjs()).locuteur.type === 'mj' ? nomsActeurs() : []) : null;
     suggestions.hidden = !c;
     if (!c) return;
     if (c.indice) { const i = document.createElement('span'); i.className = 'chat-suggestion-indice'; i.textContent = c.indice; suggestions.append(i); }

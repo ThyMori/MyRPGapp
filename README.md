@@ -242,3 +242,4 @@ Chaque message de la **session en cours** a un petit **⋯** à droite de son en
 - Deux messages de suite du même locuteur n'affichent le nom (et l'heure) qu'une fois.
 - Un `@` de personnage affiche son nom dans sa couleur. Le MJ qui écrit `@(Torwald) …` obtient exactement le même rendu que Torwald qui écrit `@ …` (le message est rangé à son nom).
 - Seul le MJ peut faire agir les autres ; un personnage qui écrit `@(Autre)` est refusé avec un message.
+- Après `@`, les noms ne sont proposés que lorsque le MJ parle : un personnage n'agit que pour lui, le chat ajoute son nom tout seul.
