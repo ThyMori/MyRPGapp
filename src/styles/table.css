@@ -488,3 +488,45 @@ body.glisse-carte { cursor: grabbing; user-select: none; -webkit-user-select: no
 .sel-quitter { margin-left: auto; }
 .sel-prise { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; min-height: 32px; display: flex; align-items: center; padding: 0 4px; font-size: 0.8rem; color: var(--text-dim); border-bottom: 1px solid var(--line); }
 .sel-prise:active { cursor: grabbing; }
+
+/* ---- Chat en mode Lonelog (0.110.0) ---- */
+.chat-mode { margin-right: auto; margin-left: 10px; min-height: 36px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--text-dim); font: inherit; font-size: 0.8rem; cursor: pointer; }
+.chat-mode[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.chat-touches { display: flex; flex-wrap: wrap; gap: 4px; padding: 6px 6px 0; }
+.chat-touches[hidden] { display: none; }
+.chat-touche { min-width: 44px; min-height: 44px; padding: 0 8px; border-radius: var(--radius); border: 1px solid var(--line); background: var(--bg); color: var(--ll-symbole, var(--accent-strong)); font: inherit; font-weight: 700; cursor: pointer; }
+.chat-touche:hover, .chat-touche:focus-visible { background: var(--bg-hover); }
+.ll-ligne { display: flex; gap: 8px; align-items: baseline; padding: 1px 0; }
+.ll-sym { flex: none; min-width: 2.2em; font-family: var(--font-body); font-weight: 700; color: var(--ll-action); }
+.ll-corps { min-width: 0; }
+.ll-action .ll-sym { color: var(--ll-action); }
+.ll-question .ll-sym { color: var(--ll-question); }
+.ll-jet .ll-sym, .chat-jet .ll-sym { color: var(--ll-jet); }
+.ll-resultat .ll-sym { color: var(--ll-resultat); }
+.ll-consequence .ll-sym { color: var(--ll-consequence); }
+.ll-table .ll-sym, .ll-generateur .ll-sym { color: var(--ll-table); }
+.ll-tour .ll-sym { color: var(--ll-combat); }
+.ll-dialogue .ll-corps { font-style: italic; }
+.ll-meta { color: var(--text-dim); font-style: italic; }
+.ll-bloc { color: var(--ll-combat); font-size: 0.8rem; letter-spacing: 0.08em; }
+.ton-ok .ll-corps { color: var(--ok); }
+.ton-ko .ll-corps { color: var(--bad); }
+.ton-mitige .ll-corps { color: var(--ll-mitige); }
+.chat-ll { border-left: 2px solid var(--line); padding-left: 8px; }
+.chat-ll-scene { margin: 10px 0 4px; padding: 4px 0; border-left: 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.chat-ll-scene .ll-sym { color: var(--accent-strong); font-family: var(--font-title); font-size: 1.1rem; }
+.chat-ll-scene .ll-corps { font-family: var(--font-title); font-size: 1.1rem; font-style: italic; color: var(--accent-strong); }
+.ll-balise { display: inline-flex; align-items: center; gap: 5px; margin: 1px 2px; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--ll-balise, var(--line)); background: var(--bg); font-size: 0.82rem; line-height: 1.5; color: var(--text); vertical-align: baseline; }
+.ll-genre { font-weight: 700; color: var(--ll-balise, var(--accent)); }
+.ll-champs { color: var(--text-dim); }
+.ll-ref { border-style: dashed; }
+.ll-g-n { --ll-balise: var(--ll-pnj); }
+.ll-g-l { --ll-balise: var(--ll-lieu); }
+.ll-g-e, .ll-g-horloge, .ll-g-compteur { --ll-balise: var(--ll-menace); }
+.ll-g-fil, .ll-g-piste { --ll-balise: var(--ll-progres); }
+.ll-g-pj { --ll-balise: var(--ll-pj); }
+.ll-g-f { --ll-balise: var(--ll-combat); }
+.ll-g-inv, .ll-g-wealth { --ll-balise: var(--ll-ressource); }
+.ll-jauge { width: 34px; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.ll-jauge::after { content: ''; display: block; height: 100%; width: calc(var(--p, 0) * 100%); background: var(--ll-balise, var(--accent)); }
+.ll-prog { font-variant-numeric: tabular-nums; }

@@ -192,3 +192,11 @@ La barre d'alignement a une **poignée « ⠿ Alignement »** en haut : on la gl
 ### Jetons : taille standard toujours déplaçable (0.106.3)
 Depuis la taille standard (28), un jeton posé quand on avait dézoomé passait sous les 32 px à l'écran et était protégé (le glisser déplaçait la table). Le jeton standard passe à **48 unités** et **grossit juste ce qu'il faut (36 px à l'écran) si on a beaucoup dézoomé** : un jeton qu'on vient de poser est toujours déplaçable. Un jeton posé sur un hexagone garde la taille de l'hexagone, ou celle du dernier jeton posé. Pur et testé (`largeurJetonDepart`).
 
+
+### Chat en mode Lonelog (0.110.0)
+Le chat reconnaît la notation **Lonelog** (spécification de Roberto Bisceglie, licence CC BY-SA 4.0, traduction française d'Eilir Mistwind ; aucun texte du livre n'est copié ici). Le **texte de la ligne reste la source de vérité** : il est reconnu à l'affichage. Un **interrupteur « Lonelog »** dans l'en-tête du chat revient au **chat libre** (rien n'est perdu, l'historique est redessiné).
+- **Symboles** : `@` action (ou `@(Nom)` pour un autre acteur), `?` question, `d:` jet, `->` résultat, `=>` conséquence, scènes `S1 *lieu*` (aussi `S5a`, `S7.1`, `T1-S2`), notes méta `( … )`, dialogues `N (Garde) : "…"`, `tbl:` et `gen:`, add-on combat (`[COMBAT]`, `Rd1`, `[F:…]`), blocs `---`. Un résultat est coloré (vert succès, rouge échec, ambre « Oui, mais… »).
+- **Balises** `[N:] [L:] [E:] [Fil:] [PJ:] [F:] [Inv:] [Wealth:]`, références `[#N:…]`, horloges, pistes et compteurs avec **jauge** (`[Horloge:Rituel 5/12]`) ; les noms anglais (`PC`, `Thread`, `Clock`) sont acceptés.
+- **Saisie** : rangée de touches `@ ? d: -> =>`, `[ ]`, `( )` et `S` (scène suivante) au-dessus du champ ; un symbole tapé à la main marche aussi ; une ligne sans symbole reste une parole.
+- Un jet de dés s'affiche comme une ligne `d:` suivie de `->` et du verdict.
+Code : `src/table/lonelog.ts` (pur, testé), `src/screens/chatTable.ts` (DOM). Étapes suivantes : sessions (nouvelle, clôturer, archiver, vider), balises complétées et panneau Suivi, export/import Markdown, add-ons combat et ressources, puis oracles.

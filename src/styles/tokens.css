@@ -15,6 +15,20 @@
   --focus: hsl(210 80% 74%); /* contour de focus au clavier */
   --ok: hsl(142 40% 55%); /* réussite */
   --bad: hsl(2 66% 62%); /* erreur */
+  --ll-action: hsl(210 55% 72%); /* Lonelog : @ action */
+  --ll-question: hsl(280 45% 74%); /* Lonelog : ? question */
+  --ll-jet: hsl(40 70% 66%); /* Lonelog : d: jet */
+  --ll-resultat: hsl(175 45% 62%); /* Lonelog : -> résultat */
+  --ll-consequence: hsl(20 65% 68%); /* Lonelog : => conséquence */
+  --ll-table: hsl(320 40% 72%); /* Lonelog : tbl: et gen: */
+  --ll-mitige: hsl(40 75% 62%); /* Lonelog : résultat mitigé (Oui, mais…) */
+  --ll-pnj: hsl(25 60% 66%); /* Lonelog : balise [N:] */
+  --ll-lieu: hsl(150 40% 60%); /* Lonelog : balise [L:] */
+  --ll-menace: hsl(2 66% 62%); /* Lonelog : horloges, événements, compteurs */
+  --ll-progres: hsl(142 40% 55%); /* Lonelog : fils et pistes */
+  --ll-pj: hsl(210 70% 74%); /* Lonelog : balise [PJ:] */
+  --ll-combat: hsl(2 50% 68%); /* Lonelog : combat */
+  --ll-ressource: hsl(48 60% 62%); /* Lonelog : inventaire et richesse */
   --radius: 10px; /* arrondi des boutons et panneaux */
   --volet-largeur: 280px; /* largeur du volet de gauche */
   --safe-bottom: env(safe-area-inset-bottom, 0px); /* encoche du bas */

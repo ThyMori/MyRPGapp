@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.110.0 — 2026-12-20
+- Chat : mode Lonelog (symboles @ ? d: -> =>, scènes, balises, notes méta, dialogues, combat) avec interrupteur chat libre
+
 ## 0.109.0 — 2026-12-19
 - PNJ posés sur la table (photocopies Nom #n, jetons)
 
