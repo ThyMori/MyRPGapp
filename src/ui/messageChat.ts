@@ -47,7 +47,7 @@ export function creerMessage(m: MessageChat, lonelog: boolean, menu?: (m: Messag
   const bouton = (): HTMLElement => { const b = document.createElement('button'); b.type = 'button'; b.className = 'chat-msg-menu'; b.textContent = '⋯'; b.title = 'Modifier ou supprimer ce message'; b.setAttribute('aria-label', 'Modifier ou supprimer ce message'); b.addEventListener('click', () => menu?.(m)); return b; }; // menu du message (absent à la lecture d'une archive)
   const lignes = lonelog && !m.jet ? analyserTexte(m.texte) : []; // lignes reconnues (mode Lonelog)
   const reconnu = lignes.some((l) => l.type !== 'texte'); // au moins un symbole Lonelog
-  const ligne = document.createElement('div'); ligne.className = `chat-msg chat-${m.qui.type}${m.jet ? ' chat-jet' : ''}${suite ? ' chat-suite' : ''}${reconnu ? ' chat-ll' : ''}${lignes.length === 1 && lignes[0].type === 'scene' ? ' chat-ll-scene' : ''}`;
+  const ligne = document.createElement('div'); ligne.className = `chat-msg chat-${m.qui.type}${m.jet ? ' chat-jet' : ''}${suite || seulesActions ? ' chat-suite' : ''}${reconnu ? ' chat-ll' : ''}${lignes.length === 1 && lignes[0].type === 'scene' ? ' chat-ll-scene' : ''}`;
   const teinte = (m.qui.type === 'perso' || m.qui.type === 'pnj') ? (teinteDe(m.qui) ?? (m.qui.persoId ? teinteDePerso(m.qui.persoId) : undefined)) : undefined; // couleur du personnage (celle de son jeton)
   if (teinte !== undefined) ligne.style.setProperty('--teinte', String(teinte));
   if (ligne.classList.contains('chat-ll-scene')) { ligne.append(ligneLonelog(lignes[0])); if (menu) ligne.append(bouton()); return ligne; } // une scène est un séparateur : pas d'en-tête

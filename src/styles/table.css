@@ -579,4 +579,5 @@ body.glisse-carte { cursor: grabbing; user-select: none; -webkit-user-select: no
 .objet-oracle > .oracle-feuille { width: 360px; height: 450px; transform-origin: 0 0; }
 .carte-fantome.cible-depot { border-color: var(--accent-strong); background-color: var(--accent); }
 .chat-suite { position: relative; margin-top: -4px; }
+.chat-suite .ll-ligne { padding: 0; }
 .chat-suite > .chat-msg-menu { position: absolute; right: 0; top: 0; }
