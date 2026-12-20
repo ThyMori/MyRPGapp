@@ -226,3 +226,6 @@ Code : `src/table/sessions.ts` (pur, testé), `src/screens/sessionsTable.ts` (me
 - **Pré-remplissage** : après `[N:`, `[L:`, `[PJ:`… les **noms déjà vus** dans le journal sont proposés ; après un `|`, les **détails déjà utilisés** pour ce type (et `Ouvert / Fermé / Abandonné` pour un fil), avec `+` et `-` gardés.
 - **Après `@`** (touche ou frappe) : les **personnages et PNJ présents** sur la table et déjà balisés sont proposés ; choisir « Orque #1 » écrit `@(Orque #1) `. `@` seul reste ton personnage.
 Code : `completer` et `completerActeur` dans `src/table/suivi.ts` (pur, testé), `src/screens/chatTable.ts`.
+
+### Modifier et supprimer un message (0.116.0)
+Chaque message de la **session en cours** a un petit **⋯** à droite de son en-tête (visible au survol, toujours visible sur écran tactile) : **Modifier** (fenêtre de texte, Ctrl+Entrée enregistre ; le message porte alors « (modifié) ») et **Supprimer** (avec confirmation). Un **jet de dés** ne se réécrit pas, il se supprime seulement. Le **Suivi** et la complétion se recalculent. Les sessions archivées se relisent sans modification. Code : `modifierMessage` / `supprimerMessage` dans `src/table/chat.ts` (pur, testé), `menuMessage` dans `src/screens/chatTable.ts`.

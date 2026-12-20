@@ -48,6 +48,23 @@ export function saisirTexte(titre: string, valeur: string, bouton_ok = 'Valider'
   });
 }
 
+// Demande un texte long (plusieurs lignes) : modifier un message. Rend le texte, ou null si on annule.
+export function saisirTexteLong(titre: string, valeur: string, maxi: number, bouton_ok = 'Enregistrer'): Promise<string | null> {
+  return new Promise((ok) => {
+    const { d, corps, pied } = boite(titre); // boîte
+    const champ = document.createElement('textarea'); // zone de saisie
+    champ.maxLength = maxi; champ.value = valeur; champ.rows = 6; champ.className = 'champ champ-long'; // limites et style
+    champ.setAttribute('aria-label', titre);
+    corps.append(champ);
+    let reponse: string | null = null;
+    pied.append(bouton('Annuler', false, () => d.close()), bouton(bouton_ok, true, () => { reponse = champ.value; d.close(); }));
+    champ.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); reponse = champ.value; d.close(); } }); // Ctrl+Entrée enregistre
+    d.addEventListener('close', () => ok(reponse));
+    d.showModal();
+    champ.focus(); champ.setSelectionRange(champ.value.length, champ.value.length);
+  });
+}
+
 // Demande une confirmation. Rend vrai si on confirme.
 export function confirmer(titre: string, texte: string, bouton_ok: string): Promise<boolean> {
   return new Promise((ok) => {

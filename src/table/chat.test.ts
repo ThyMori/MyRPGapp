@@ -1,6 +1,6 @@
 // Tests du chat de la table.
 import { describe, expect, it } from 'vitest';
-import { CHAT_MAX, largeurChatBornee, ajouterMessage, choixLocuteurs, etatChatDepart, locuteurDe, messageJet, messageTexte, nettoyerChat } from './chat';
+import { modifierMessage, supprimerMessage, CHAT_MAX, largeurChatBornee, ajouterMessage, choixLocuteurs, etatChatDepart, locuteurDe, messageJet, messageTexte, nettoyerChat } from './chat';
 import { nettoyerEtat } from './etat';
 
 const mj = { type: 'mj' as const, nom: 'MJ' };
@@ -60,6 +60,20 @@ describe('chat de la table', () => {
     expect(locuteurDe('pnj:parti', [], []).cle).toBe('mj');
     const c = nettoyerChat({ messages: [{ id: 'a', qui: { type: 'pnj', persoId: 'o1', nom: 'Orque #1' }, texte: 'Grr' }] });
     expect(c.messages[0].qui.type).toBe('pnj');
+  });
+  it('modifie et supprime un message', () => {
+    const a = messageTexte('a', 1, mj, 'un')!, b = messageTexte('b', 2, mj, 'deux')!, j = messageJet('j', 3, mj, ['D6 : 3'], 3);
+    const l = [a, b, j];
+    const m = modifierMessage(l, 'b', '  deux bis ', 99);
+    expect(m[1]).toMatchObject({ texte: 'deux bis', modifie: 99 });
+    expect(m[0]).toBe(a);
+    expect(modifierMessage(l, 'b', '   ', 99)[1].texte).toBe('deux'); // texte vide : inchangé
+    expect(modifierMessage(l, 'b', 'deux', 99)[1].modifie).toBeUndefined(); // même texte : pas « modifié »
+    expect(modifierMessage(l, 'j', 'x', 99)[2].jet).toBeDefined(); // un jet ne se réécrit pas
+    expect(modifierMessage(l, 'b', 'x'.repeat(5000), 1)[1].texte).toHaveLength(2000);
+    expect(supprimerMessage(l, 'b').map((x) => x.id)).toEqual(['a', 'j']);
+    expect(supprimerMessage(l, 'inconnu')).toHaveLength(3);
+    expect(nettoyerChat({ messages: [{ id: 'a', texte: 'ok', modifie: 5 }, { id: 'b', texte: 'ok', modifie: 'x' }] }).messages.map((x) => x.modifie)).toEqual([5, undefined]);
   });
   it('est sauvegardé avec la table', () => {
     const e = nettoyerEtat({ chat: { messages: [{ id: 'a', t: 1, qui: { type: 'mj', nom: 'MJ' }, texte: 'Bonjour' }] } });

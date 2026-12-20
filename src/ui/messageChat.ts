@@ -34,16 +34,20 @@ function ligneLonelog(l: LigneLonelog): HTMLElement {
 }
 
 // Le message dessiné (dans le mode demandé : Lonelog ou chat libre).
-export function creerMessage(m: MessageChat, lonelog: boolean): HTMLElement {
+export function creerMessage(m: MessageChat, lonelog: boolean, menu?: (m: MessageChat) => void): HTMLElement {
+  const bouton = (): HTMLElement => { const b = document.createElement('button'); b.type = 'button'; b.className = 'chat-msg-menu'; b.textContent = '⋯'; b.title = 'Modifier ou supprimer ce message'; b.setAttribute('aria-label', 'Modifier ou supprimer ce message'); b.addEventListener('click', () => menu?.(m)); return b; }; // menu du message (absent à la lecture d'une archive)
   const lignes = lonelog && !m.jet ? analyserTexte(m.texte) : []; // lignes reconnues (mode Lonelog)
   const reconnu = lignes.some((l) => l.type !== 'texte'); // au moins un symbole Lonelog
   const ligne = document.createElement('div'); ligne.className = `chat-msg chat-${m.qui.type}${m.jet ? ' chat-jet' : ''}${reconnu ? ' chat-ll' : ''}${lignes.length === 1 && lignes[0].type === 'scene' ? ' chat-ll-scene' : ''}`;
   if (m.qui.type === 'perso' && m.qui.persoId) ligne.style.setProperty('--teinte', String(teinteDePerso(m.qui.persoId))); // couleur du personnage
-  if (ligne.classList.contains('chat-ll-scene')) { ligne.append(ligneLonelog(lignes[0])); return ligne; } // une scène est un séparateur : pas d'en-tête
+  if (ligne.classList.contains('chat-ll-scene')) { ligne.append(ligneLonelog(lignes[0])); if (menu) ligne.append(bouton()); return ligne; } // une scène est un séparateur : pas d'en-tête
   const tete = document.createElement('div'); tete.className = 'chat-tete';
   const nom = document.createElement('span'); nom.className = 'chat-nom'; nom.textContent = m.qui.nom;
   const heure = document.createElement('span'); heure.className = 'chat-heure'; heure.textContent = heureMessage(m.t);
-  tete.append(nom, heure); ligne.append(tete);
+  tete.append(nom, heure);
+  if (m.modifie) { const mo = document.createElement('span'); mo.className = 'chat-heure chat-modifie'; mo.textContent = '(modifié)'; tete.append(mo); }
+  if (menu) tete.append(bouton());
+  ligne.append(tete);
   if (m.jet) {
     if (lonelog) { const sy = document.createElement('span'); sy.className = 'll-sym'; sy.textContent = 'd:'; tete.insertBefore(sy, heure); } // un jet est une ligne d:
     if (m.jet.verdict) ligne.classList.add('chat-auto');
