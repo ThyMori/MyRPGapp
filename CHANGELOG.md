@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.117.2 — 2026-12-20
+- Chat : noms non répétés, @ de personnage avec son nom et sa couleur, le MJ peut écrire @(Perso), les autres seulement pour eux
+
 ## 0.117.1 — 2026-12-20
 - Oracles : probabilité choisie avant le lancer, glyphe glissé dans le chat demande la question
 
