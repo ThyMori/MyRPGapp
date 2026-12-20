@@ -220,3 +220,9 @@ Code : `src/table/sessions.ts` (pur, testé), `src/screens/sessionsTable.ts` (me
 - **Menu ⋯ › Combat…** : s'il n'y a pas de combat ouvert, écrit `[COMBAT]`, l'état de départ de chaque personnage et adversaire posé (`[PJ:Frodo|Endurance 12|Espoir 3]`, `[F:Orque #1|Endurance 7|Haine 2]`, valeurs lues sur les fiches) puis `Rd1`. Combat ouvert : **Manche n+1** écrit `Rd2 Roster: …` avec les valeurs du moment, **Fermer le combat** écrit `[/COMBAT]`. Une scène `S5 *lieu* [COMBAT]` compte aussi comme un combat ouvert.
 - **Menu ⋯ › Instantané des ressources** : écrit `[RESOURCES]`, les objets et sommes encore là (d'après le Suivi), `[/RESOURCES]`.
 - Les adversaires apparaissent dans le **Suivi** (groupe Adversaires) avec leur Endurance. Code : `src/table/combatLonelog.ts` (pur, testé), `src/screens/chatTable.ts`.
+
+### Saisie assistée des balises et des acteurs (0.115.0)
+- **Touche `[ ]`** (ou taper `[`) : propose les **types de balise** (PNJ, Lieu, Événement, Fil, PJ, Adversaire, Objet, Richesse, Horloge, Piste, Compteur), chacun avec une **infobulle** d'aide et un exemple (au survol ; sur écran tactile, la phrase d'aide s'affiche au-dessus des boutons).
+- **Pré-remplissage** : après `[N:`, `[L:`, `[PJ:`… les **noms déjà vus** dans le journal sont proposés ; après un `|`, les **détails déjà utilisés** pour ce type (et `Ouvert / Fermé / Abandonné` pour un fil), avec `+` et `-` gardés.
+- **Après `@`** (touche ou frappe) : les **personnages et PNJ présents** sur la table et déjà balisés sont proposés ; choisir « Orque #1 » écrit `@(Orque #1) `. `@` seul reste ton personnage.
+Code : `completer` et `completerActeur` dans `src/table/suivi.ts` (pur, testé), `src/screens/chatTable.ts`.

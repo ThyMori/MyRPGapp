@@ -49,24 +49,53 @@ describe('suivi des balises', () => {
 });
 
 describe('complétion des balises', () => {
-  const s = calculerSuivi(['[N:Jonah|amical]', '[N:Jocelyn]', '[L:Phare]']);
+  const s = calculerSuivi(['[N:Jonah|amical]', '[N:Jocelyn|armé|amical]', '[L:Phare]', '[Fil:Sœur|Ouvert]']);
+  const noms = (c: ReturnType<typeof completer>): string[] => (c?.propositions ?? []).map((p) => p.texte).sort();
   it('propose les noms connus du genre tapé', () => {
     const t = 'Je vois [N:Jo';
     const c = completer(t, t.length, s);
-    expect(c?.propositions.sort()).toEqual(['Jocelyn', 'Jonah']);
+    expect(noms(c)).toEqual(['Jocelyn', 'Jonah']);
     expect(t.slice(c?.debut)).toBe('Jo');
   });
-  it('propose aussi dans une référence et ne propose pas un nom déjà complet', () => {
-    expect(completer('[#L:Ph', 6, s)?.propositions).toEqual(['Phare']);
+  it('propose tous les noms dès « [N: », et aussi dans une référence', () => {
+    expect(noms(completer('[N:', 3, s))).toEqual(['Jocelyn', 'Jonah']);
+    expect(noms(completer('[#L:Ph', 6, s))).toEqual(['Phare']);
     expect(completer('[N:Jonah', 8, s)).toBeNull();
   });
-  it('propose les genres après un crochet', () => {
-    expect(completer('[Fi', 3, s)?.propositions).toEqual(['Fil:']);
-    expect(completer('[', 1, s)?.propositions).toContain('N:');
+  it('sans nom connu, montre au moins l\'aide du genre', () => {
+    const c = completer('[F:', 3, s);
+    expect(c?.propositions).toEqual([]);
+    expect(c?.indice).toContain('Adversaire');
+    expect(completer('[Zzz:', 5, s)).toBeNull();
   });
-  it('ne propose rien hors crochet, après | ou crochet fermé', () => {
+  it('propose les genres après un crochet, avec une aide', () => {
+    const c = completer('[Fi', 3, s);
+    expect(c?.propositions.map((p) => p.texte)).toEqual(['Fil:']);
+    expect(c?.propositions[0].aide).toContain('[Fil:');
+    const tous = completer('[', 1, s);
+    expect(tous?.propositions.map((p) => p.texte)).toContain('N:');
+    expect(tous?.propositions).toHaveLength(11);
+    expect(tous?.propositions.every((p) => (p.aide ?? '') !== '')).toBe(true);
+  });
+  it('propose les détails déjà utilisés après |, et les états d\'un fil', () => {
+    expect(noms(completer('[N:Jonah|am', 11, s))).toEqual(['amical']);
+    expect(noms(completer('[N:Jonah|amical|ar', 18, s))).toEqual(['armé']);
+    expect(noms(completer('[N:Jonah|-ar', 12, s))).toEqual(['-armé']);
+    expect(noms(completer('[Fil:Sœur|', 10, s))).toEqual(['Abandonné', 'Fermé', 'Ouvert'].sort());
+    expect(completer('[N:Jonah|amical|am', 18, s)).toBeNull(); // déjà dans la balise
+  });
+  it('ne propose rien hors crochet ou après un crochet fermé', () => {
     expect(completer('bonjour', 7, s)).toBeNull();
-    expect(completer('[N:Jonah|am', 11, s)).toBeNull();
     expect(completer('[N:Jonah] Jo', 12, s)).toBeNull();
+  });
+  it('après @, propose les acteurs présents', () => {
+    const acteurs = ['Frodo', 'Orque #1', 'Orque #2'];
+    const c = completer('@ ', 2, s, acteurs);
+    expect(c?.propositions.map((p) => p.texte)).toEqual(['(Frodo) ', '(Orque #1) ', '(Orque #2) ']);
+    expect('@ '.slice(0, c?.debut)).toBe('@');
+    expect(noms(completer('@(or', 4, s, acteurs))).toEqual(['(Orque #1) ', '(Orque #2) ']);
+    expect(completer('@ Frapper', 9, s, acteurs)).toBeNull();
+    expect(completer('=> @', 4, s, acteurs)).toBeNull();
+    expect(completer('ligne\n@', 8, s, acteurs)?.debut).toBe(7);
   });
 });

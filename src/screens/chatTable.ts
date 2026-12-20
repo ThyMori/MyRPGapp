@@ -188,16 +188,20 @@ export function initChat(f: FournituresChat): ChatTable {
   suiviBouton.addEventListener('click', () => reglerSuivi(!suiviOuvert));
 
   // Complétion : dans un crochet ouvert, propose les genres puis les noms déjà vus.
+  // Les noms des acteurs présents (personnages et PNJ posés, puis ceux déjà balisés dans le journal), pour compléter après @.
+  const nomsActeurs = (): string[] => [...persos().map((p) => p.nom), ...pnjs().map((p) => p.nom), ...elementsDe(suiviActuel(), 'PJ', 'N', 'F').filter((e) => !e.ferme).map((e) => e.nom)].map((n) => n.trim()).filter((n) => n !== '');
   const proposer = (): void => {
     suggestions.replaceChildren();
     const pos = saisie.selectionStart ?? saisie.value.length;
-    const c = chat.lonelog ? completer(saisie.value, pos, suiviActuel()) : null;
+    const c = chat.lonelog ? completer(saisie.value, pos, suiviActuel(), nomsActeurs()) : null;
     suggestions.hidden = !c;
     if (!c) return;
+    if (c.indice) { const i = document.createElement('span'); i.className = 'chat-suggestion-indice'; i.textContent = c.indice; suggestions.append(i); }
     for (const prop of c.propositions) {
-      const b = document.createElement('button'); b.type = 'button'; b.className = 'chat-suggestion'; b.textContent = prop;
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'chat-suggestion'; b.textContent = prop.libelle;
+      if (prop.aide) { b.title = prop.aide; b.setAttribute('aria-label', `${prop.libelle} : ${prop.aide}`); } // infobulle d'aide
       b.addEventListener('pointerdown', (e) => e.preventDefault()); // garde le focus dans la zone d'écriture
-      b.addEventListener('click', () => { const v = saisie.value.slice(0, c.debut) + prop + saisie.value.slice(pos); saisie.value = v; const cur = c.debut + prop.length; saisie.focus(); saisie.setSelectionRange(cur, cur); proposer(); });
+      b.addEventListener('click', () => { const v = saisie.value.slice(0, c.debut) + prop.texte + saisie.value.slice(pos); saisie.value = v; const cur = c.debut + prop.texte.length; saisie.focus(); saisie.setSelectionRange(cur, cur); proposer(); });
       suggestions.append(b);
     }
   };
@@ -265,14 +269,14 @@ export function initChat(f: FournituresChat): ChatTable {
   modeBouton.addEventListener('click', () => { chat.lonelog = !chat.lonelog; afficherEtat(); toutDessiner(); f.sauver(); });
 
   // Rangée de touches : symboles, crochets, note méta, scène suivante.
-  const inserer = (nouveau: string, curseur: number): void => { saisie.value = nouveau; saisie.focus(); saisie.setSelectionRange(curseur, curseur); };
+  const inserer = (nouveau: string, curseur: number): void => { saisie.value = nouveau; saisie.focus(); saisie.setSelectionRange(curseur, curseur); proposer(); }; // puis propose la suite (noms, balises)
   const ajouterTouche = (libelle: string, aide: string, agir: () => void): void => {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'chat-touche'; b.textContent = libelle; b.title = aide; b.setAttribute('aria-label', aide);
     b.addEventListener('pointerdown', (e) => e.preventDefault()); // garde le focus (et le clavier) dans la zone d'écriture
     b.addEventListener('click', agir); touches.append(b);
   };
   for (const t of TOUCHES_LONELOG) ajouterTouche(t.symbole, t.aide, () => { const v = avecSymbole(saisie.value, t.symbole); inserer(v, v.length); });
-  ajouterTouche('[ ]', 'Balise : [N:Nom|détail]', () => { const a = saisie.selectionStart ?? saisie.value.length, z = saisie.selectionEnd ?? a; inserer(`${saisie.value.slice(0, a)}[${saisie.value.slice(a, z)}]${saisie.value.slice(z)}`, a + 1 + (z - a)); });
+  ajouterTouche('[ ]', 'Balise : type, nom, détails. Touche-la pour voir les types de balise.', () => { const a = saisie.selectionStart ?? saisie.value.length, z = saisie.selectionEnd ?? a; inserer(`${saisie.value.slice(0, a)}[${saisie.value.slice(a, z)}]${saisie.value.slice(z)}`, a + 1 + (z - a)); });
   ajouterTouche('( )', 'Note méta hors fiction', () => { const v = saisie.value.trim() === '' ? '()' : `(${saisie.value.trim()})`; inserer(v, saisie.value.trim() === '' ? 1 : v.length - 1); });
   ajouterTouche('S', 'Nouvelle scène : S1 *lieu*', () => { const id = prochaineScene(chat.messages.map((m) => m.texte)); inserer(`${id} **`, id.length + 2); });
 
