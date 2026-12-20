@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.117.3 — 2026-12-20
+- Chat : plus de noms proposés après @ quand ce n'est pas le MJ qui parle
+
 ## 0.117.2 — 2026-12-20
 - Chat : noms non répétés, @ de personnage avec son nom et sa couleur, le MJ peut écrire @(Perso), les autres seulement pour eux
 
