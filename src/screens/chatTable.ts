@@ -1,5 +1,6 @@
 // Chat de la table : fenêtre repliable en bas à droite, historique (paroles et jets de dés) et menu « qui parle ». Seul fichier qui touche au DOM du chat ; les données sont dans src/table/chat.ts.
 import { pastillesDes, ajouterMessage, choixLocuteurs, locuteurDe, messageJet, messageTexte, type Locuteur, type MessageChat, type PastilleDe, type VerdictChat, type PersoTable } from '../table/chat'; // données du chat
+import { redistribuerMJ, restreindreActeur } from '../table/acteurs'; // qui écrit @ pour qui
 import { largeurChatBornee, LARGEUR_CHAT_MIN, modifierMessage, supprimerMessage, TEXTE_MAX } from '../table/chat'; // largeur de la fenêtre, modifier et supprimer
 import { avecSymbole, prochaineScene, TOUCHES_LONELOG } from '../table/lonelog'; // notation Lonelog
 import { creerMessage, pastille } from '../ui/messageChat'; // dessin d'un message
@@ -79,7 +80,7 @@ export function initChat(f: FournituresChat): ChatTable {
   };
 
   // Dessine un message à la fin de la liste.
-  const dessiner = (m: MessageChat): void => { liste.append(creerMessage(m, chat.lonelog, (x) => { void menuMessage(x); })); };
+  const dessiner = (m: MessageChat): void => { const i = chat.messages.indexOf(m); liste.append(creerMessage(m, chat.lonelog, (x) => { void menuMessage(x); }, i > 0 ? chat.messages[i - 1] : undefined)); }; // le nom n'est pas répété pour deux messages de suite du même locuteur
   const enBas = (): void => { liste.scrollTop = liste.scrollHeight; };
   const toutDessiner = (): void => { liste.replaceChildren(); for (const m of chat.messages) dessiner(m); enBas(); };
 
@@ -131,9 +132,14 @@ export function initChat(f: FournituresChat): ChatTable {
   formulaire.addEventListener('submit', (e) => {
     e.preventDefault();
     const loc = locuteurDe(chat.quiCle, persos(), pnjs()).locuteur;
-    const m = messageTexte(crypto.randomUUID(), Date.now(), loc, chat.lonelog && loc.type === 'pnj' ? adapterActeur(saisie.value, loc.nom) : saisie.value); // un PNJ qui agit : @(Nom)
-    if (!m) return; // rien d'écrit
-    saisie.value = ''; poser(m); saisie.focus();
+    const joueurs = choixLocuteurs(persos(), pnjs()).map((c) => c.locuteur).filter((l) => l.type === 'perso'); // les personnages qui peuvent parler
+    let morceaux: { qui: Locuteur; texte: string }[] = [{ qui: loc, texte: saisie.value }];
+    if (chat.lonelog && loc.type === 'mj') morceaux = redistribuerMJ(saisie.value, joueurs).map((x) => ({ qui: x.qui ?? loc, texte: x.texte })); // le MJ qui écrit @(Perso) : même rendu que si le personnage parlait
+    else if (chat.lonelog && loc.type === 'perso') { const r = restreindreActeur(saisie.value, loc, joueurs); if ('erreur' in r) { showToast(r.erreur, 'error'); return; } morceaux = [{ qui: loc, texte: r.texte }]; } // un personnage n'agit que pour lui
+    else if (chat.lonelog && loc.type === 'pnj') morceaux = [{ qui: loc, texte: adapterActeur(saisie.value, loc.nom) }]; // un PNJ qui agit : @(Nom)
+    const msgs = morceaux.map((x) => messageTexte(crypto.randomUUID(), Date.now(), x.qui, x.texte)).filter((x): x is MessageChat => x !== null);
+    if (msgs.length === 0) return; // rien d'écrit
+    saisie.value = ''; for (const m of msgs) poser(m); saisie.focus();
   });
 
   // Poignée : glisser (souris, doigt, stylet) ou flèches du clavier ; la largeur est gardée avec la table.

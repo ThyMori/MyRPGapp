@@ -31,7 +31,7 @@ export function initSessions(f: FournituresSessions): SessionsTable {
     const h = el('h2', '', `${s.titre}`);
     const sous = el('p', 'section-titre', `${s.debut && jour(s.debut) !== jour(s.fin) ? `${jour(s.debut)} → ` : ''}${jour(s.fin)} · ${s.messages.length} message${s.messages.length > 1 ? 's' : ''}`);
     const corps = el('div', 'session-lecture');
-    for (const m of s.messages) corps.append(creerMessage(m, chat.lonelog));
+    s.messages.forEach((m, i) => corps.append(creerMessage(m, chat.lonelog, undefined, i > 0 ? s.messages[i - 1] : undefined)));
     const pied = el('div', 'dialogue-pied'); const fermer = el('button', 'btn btn-primary', 'Fermer'); fermer.type = 'button'; fermer.addEventListener('click', () => d.close()); pied.append(fermer);
     d.append(h, sous, corps, pied); d.addEventListener('close', () => d.remove());
     document.body.append(d); d.showModal();

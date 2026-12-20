@@ -69,6 +69,11 @@ export interface PersoTable { persoId: string; nom: string }
 // Une entrée du menu « qui parle ».
 export interface ChoixLocuteur { cle: string; etiquette: string; locuteur: Locuteur }
 
+// Deux messages du même locuteur ? (même genre et même personnage, ou même nom)
+export function memeLocuteur(a: Locuteur, b: Locuteur): boolean {
+  return a.type === b.type && (a.persoId ?? '') === (b.persoId ?? '') && (a.persoId !== undefined || a.nom === b.nom);
+}
+
 // Les locuteurs possibles : MJ, méta, puis chaque personnage de la table (une fois chacun).
 export function choixLocuteurs(persos: readonly PersoTable[], pnjs: readonly PersoTable[] = []): ChoixLocuteur[] {
   const res: ChoixLocuteur[] = [

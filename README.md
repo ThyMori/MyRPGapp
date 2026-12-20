@@ -237,3 +237,8 @@ Chaque message de la **session en cours** a un petit **⋯** à droite de son en
 - Intégrés : Oui/Non du mode Arpenteur de L'Anneau Unique (dé du Destin jeté dans le bac, 5 probabilités, rune de Gandalf et Œil = « et… »), et trois tables génériques écrites pour l'appli (Oui/Non « mais/et », pile ou face, intensité). Aucun texte de livre n'est recopié.
 - On peut **créer, modifier, dupliquer, exporter et importer** ses oracles (fichier JSON). Ils sont propres à l'appareil, pas à une table.
 - Crédit : notation Lonelog de Roberto Bisceglie (CC BY-SA 4.0), traduction française d'Eilir Mistwind.
+
+### Chat : qui écrit @ pour qui (0.117.2)
+- Deux messages de suite du même locuteur n'affichent le nom (et l'heure) qu'une fois.
+- Un `@` de personnage affiche son nom dans sa couleur. Le MJ qui écrit `@(Torwald) …` obtient exactement le même rendu que Torwald qui écrit `@ …` (le message est rangé à son nom).
+- Seul le MJ peut faire agir les autres ; un personnage qui écrit `@(Autre)` est refusé avec un message.
