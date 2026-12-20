@@ -99,23 +99,71 @@ export function versBalise(e: Element): Balise {
   return { genre: e.genre, nom: e.nom, champs, reference: false, ...(e.progression ? { progression: e.progression } : {}), brut };
 }
 
-// Complétion : ce qu'on tape à la fin du texte, juste avant le curseur, dans un crochet ouvert.
-export interface Completion { debut: number; propositions: string[] } // debut = rang où commence le mot remplacé
-const GENRES_COURANTS = ['N:', 'L:', 'E:', 'Fil:', 'PJ:', 'F:', 'Inv:', 'Wealth:', 'Horloge:', 'Piste:', 'Compteur:']; // genres proposés après « [ »
+// Une proposition de complétion : ce qui est inséré, ce qui est affiché, et l'aide (infobulle).
+export interface Proposition { texte: string; libelle: string; aide?: string }
+// Complétion : le mot remplacé commence au rang `debut` ; `indice` est une phrase d'aide affichée avec les boutons.
+export interface Completion { debut: number; propositions: Proposition[]; indice?: string }
 
-export function completer(texte: string, curseur: number, suivi: Suivi): Completion | null {
+// Les genres de balise : texte inséré, nom clair, aide (infobulle) et exemple.
+export const AIDE_GENRES: readonly { genre: string; libelle: string; aide: string; indice: string }[] = [
+  { genre: 'N:', libelle: 'PNJ', aide: 'Personnage non joueur. Exemple : [N:Jonah|amical|blessé]. Plus tard : [#N:Jonah] pour le rappeler, [N:Jonah|+armé|-blessé] pour le changer.', indice: 'PNJ : nom, puis |détails (amical, blessé…)' },
+  { genre: 'L:', libelle: 'Lieu', aide: 'Un lieu qui compte. Exemple : [L:Phare|en ruine|orageux].', indice: 'Lieu : nom, puis |ambiance (sombre, calme…)' },
+  { genre: 'E:', libelle: 'Événement', aide: 'Un événement ou une horloge de l\'intrigue, progression actuelle/total. Exemple : [E:ComplotCultiste 2/6].', indice: 'Événement : nom et progression, ex. Complot 2/6' },
+  { genre: 'Fil:', libelle: 'Fil conducteur', aide: 'Une question ou un objectif de l\'histoire, Ouvert, Fermé ou Abandonné. Exemple : [Fil:Retrouver la sœur|Ouvert].', indice: 'Fil : nom, puis |Ouvert ou |Fermé' },
+  { genre: 'PJ:', libelle: 'Personnage joueur', aide: 'Ton personnage et ses valeurs. Exemple : [PJ:Alex|PV 8|Stress 0]. Puis [PJ:Alex|PV-2] pour perdre 2 PV.', indice: 'PJ : nom, puis |valeurs (PV 8, Stress 0…)' },
+  { genre: 'F:', libelle: 'Adversaire', aide: 'Un combattant (add-on combat). Exemple : [F:Orque|Endurance 7|Haine 2|Close].', indice: 'Adversaire : nom, puis |Endurance, position, état' },
+  { genre: 'Inv:', libelle: 'Objet', aide: 'Un objet et sa quantité (add-on ressources). Exemple : [Inv:Torche|3]. Puis [Inv:Torche-1] quand on en use une.', indice: 'Objet : nom, puis |quantité |détails' },
+  { genre: 'Wealth:', libelle: 'Richesse', aide: 'Argent ou monnaie. Exemple : [Wealth:Or 45].', indice: 'Richesse : monnaie et montant, ex. Or 45' },
+  { genre: 'Horloge:', libelle: 'Horloge', aide: 'Une menace qui se remplit. Exemple : [Horloge:Alerte 2/6]. Pleine, il se passe quelque chose.', indice: 'Horloge : nom et progression, ex. Alerte 2/6' },
+  { genre: 'Piste:', libelle: 'Piste', aide: 'Un progrès vers un but. Exemple : [Piste:Évasion 3/8]. Pleine, tu réussis.', indice: 'Piste : nom et progression, ex. Évasion 3/8' },
+  { genre: 'Compteur:', libelle: 'Compteur', aide: 'Un compte à rebours. Exemple : [Compteur:Aube 3]. À zéro, le temps est écoulé.', indice: 'Compteur : nom et valeur, ex. Aube 3' },
+];
+const ETATS_FIL = ['Ouvert', 'Fermé', 'Abandonné']; // états proposés pour un fil
+
+// Complétion d'une action : après @, les noms des acteurs présents. Le texte inséré remplace ce qui suit @ : « (Nom) ».
+export function completerActeur(texte: string, curseur: number, noms: readonly string[]): Completion | null {
+  const debutLigne = texte.lastIndexOf('\n', curseur - 1) + 1;
+  const avant = texte.slice(debutLigne, curseur);
+  const m = /^(\s*)@\s*\(?([^)]*)$/.exec(avant);
+  if (!m) return null;
+  const saisi = cleDe(m[2]);
+  const vus = new Set<string>();
+  const prop: Proposition[] = [];
+  for (const n of noms) {
+    const c = cleDe(n);
+    if (c === '' || vus.has(c) || (saisi !== '' && !c.startsWith(saisi)) || c === saisi) continue;
+    vus.add(c); prop.push({ texte: `(${n}) `, libelle: n, aide: `Action de ${n} : @(${n}) …` });
+  }
+  if (prop.length === 0) return null;
+  return { debut: debutLigne + m[1].length + 1, propositions: prop.slice(0, 10), indice: '@ seul = ton personnage ; @(Nom) = un autre acteur' };
+}
+
+// Complétion dans une balise : genres après « [ », noms connus après « [N: », détails connus après « | ».
+export function completer(texte: string, curseur: number, suivi: Suivi, acteurs: readonly string[] = []): Completion | null {
   const avant = texte.slice(0, curseur);
   const ouvert = avant.lastIndexOf('['), ferme = avant.lastIndexOf(']');
-  if (ouvert < 0 || ferme > ouvert) return null; // pas dans un crochet ouvert
+  if (ouvert < 0 || ferme > ouvert) return completerActeur(texte, curseur, acteurs); // hors crochet : une action peut suggérer des acteurs
   const dedans = avant.slice(ouvert + 1);
-  if (dedans.includes('|')) return null; // dans les détails : rien à proposer
-  const m = /^(#?)([A-Za-zÀ-ÿ]{0,12})(:?)(.*)$/.exec(dedans);
+  const m = /^(#?)([A-Za-zÀ-ÿ]{0,12})(:?)([^|]*)((?:\|[^|]*)*)$/.exec(dedans);
   if (!m) return null;
+  const genreTape = m[2];
   if (m[3] === '') { // on tape encore le genre
-    const p = GENRES_COURANTS.filter((g) => cleDe(g).startsWith(cleDe(m[2])) && cleDe(g) !== cleDe(m[2]));
-    return p.length > 0 ? { debut: ouvert + 1 + m[1].length, propositions: p } : null;
+    const p = AIDE_GENRES.filter((g) => cleDe(g.genre).startsWith(cleDe(genreTape)) && cleDe(g.genre) !== cleDe(genreTape));
+    return p.length > 0 ? { debut: ouvert + 1 + m[1].length, propositions: p.map((g) => ({ texte: g.genre, libelle: `${g.genre} ${g.libelle}`, aide: g.aide })), indice: 'Choisis le type de balise (survol : exemple)' } : null;
   }
-  const genre = m[2], saisi = cleDe(m[4]);
-  const prop = elementsDe(suivi, genre === 'PC' ? 'PJ' : genre).filter((e) => cleDe(e.nom).startsWith(saisi) && cleDe(e.nom) !== saisi).map((e) => e.nom);
-  return prop.length > 0 ? { debut: curseur - m[4].length, propositions: prop.slice(0, 8) } : null;
+  const genre = genreTape === 'PC' ? 'PJ' : genreTape;
+  const info = AIDE_GENRES.find((g) => cleDe(g.genre) === cleDe(`${genre}:`));
+  if (m[5] !== '') { // dans les détails, après un |
+    const jeton = m[5].slice(m[5].lastIndexOf('|') + 1);
+    const deja = new Set(m[5].split('|').map((x) => cleDe(x)));
+    const saisi = cleDe(jeton.replace(/^[+\-]/, ''));
+    const signe = /^[+\-]/.exec(jeton)?.[0] ?? '';
+    const candidats = genre === 'Fil' ? ETATS_FIL : [...new Set(elementsDe(suivi, genre).flatMap((e) => e.etiquettes))];
+    const prop = candidats.filter((c) => !deja.has(cleDe(c)) && cleDe(c).startsWith(saisi) && cleDe(c) !== saisi).slice(0, 8).map((c) => ({ texte: signe + c, libelle: signe + c, aide: `Détail déjà utilisé : ${c}` }));
+    return prop.length > 0 ? { debut: curseur - jeton.length, propositions: prop, ...(info ? { indice: info.indice } : {}) } : null;
+  }
+  const saisi = cleDe(m[4]);
+  const prop = elementsDe(suivi, genre).filter((e) => cleDe(e.nom).startsWith(saisi) && cleDe(e.nom) !== saisi).map((e) => ({ texte: e.nom, libelle: e.nom, aide: `${info?.libelle ?? genre} déjà vu : ${e.nom}` }));
+  if (prop.length > 0) return { debut: curseur - m[4].length, propositions: prop.slice(0, 8), ...(info ? { indice: info.indice } : {}) };
+  return info && saisi === '' ? { debut: curseur, propositions: [], indice: info.indice } : null; // rien de connu : au moins l'aide
 }

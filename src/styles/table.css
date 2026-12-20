@@ -553,3 +553,4 @@ body.glisse-carte { cursor: grabbing; user-select: none; -webkit-user-select: no
 .chat-suggestion { min-height: 44px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--accent); background: var(--bg); color: var(--text); font: inherit; cursor: pointer; }
 .chat-suggestion:hover, .chat-suggestion:focus-visible { background: var(--bg-hover); }
 .chat-pnj .chat-nom { color: var(--ll-combat); }
+.chat-suggestion-indice { flex: 0 0 100%; font-size: 0.8rem; color: var(--text-dim); }
