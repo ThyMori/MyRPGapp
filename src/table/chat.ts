@@ -10,7 +10,7 @@ export const LARGEUR_CHAT_MAX = 900; // largeur maximale de la fenêtre (px)
 export const NOM_LOC_MAX = 60; // longueur maximale d'un nom de locuteur
 
 // Qui parle : le MJ, la méta (hors personnage), ou un personnage de la table.
-export type TypeLocuteur = 'mj' | 'meta' | 'perso';
+export type TypeLocuteur = 'mj' | 'meta' | 'perso' | 'pnj'; // pnj : un adversaire ou PNJ posé sur la table (photocopie)
 export interface Locuteur {
   type: TypeLocuteur; // genre de locuteur
   persoId?: string; // pour un personnage : son identifiant dans la bibliothèque
@@ -69,7 +69,7 @@ export interface PersoTable { persoId: string; nom: string }
 export interface ChoixLocuteur { cle: string; etiquette: string; locuteur: Locuteur }
 
 // Les locuteurs possibles : MJ, méta, puis chaque personnage de la table (une fois chacun).
-export function choixLocuteurs(persos: readonly PersoTable[]): ChoixLocuteur[] {
+export function choixLocuteurs(persos: readonly PersoTable[], pnjs: readonly PersoTable[] = []): ChoixLocuteur[] {
   const res: ChoixLocuteur[] = [
     { cle: CLE_MJ, etiquette: 'MJ', locuteur: { type: 'mj', nom: 'MJ' } },
     { cle: CLE_META, etiquette: 'Méta', locuteur: { type: 'meta', nom: 'Méta' } },
@@ -81,12 +81,19 @@ export function choixLocuteurs(persos: readonly PersoTable[]): ChoixLocuteur[] {
     const nom = (p.nom.trim() || 'Sans nom').slice(0, NOM_LOC_MAX); // nom sûr
     res.push({ cle: p.persoId, etiquette: nom, locuteur: { type: 'perso', persoId: p.persoId, nom } });
   }
+  for (const p of pnjs) { // adversaires et PNJ posés : chaque photocopie parle pour elle-même (« Orque #2 »)
+    const cle = `pnj:${p.persoId}`;
+    if (vus.has(cle)) continue;
+    vus.add(cle);
+    const nom = (p.nom.trim() || 'Sans nom').slice(0, NOM_LOC_MAX);
+    res.push({ cle, etiquette: `${nom} (PNJ)`, locuteur: { type: 'pnj', persoId: p.persoId, nom } });
+  }
   return res;
 }
 
 // Le locuteur d'une clé ; une clé disparue (personnage retiré de la table) retombe sur le MJ.
-export function locuteurDe(cle: string, persos: readonly PersoTable[]): ChoixLocuteur {
-  const liste = choixLocuteurs(persos);
+export function locuteurDe(cle: string, persos: readonly PersoTable[], pnjs: readonly PersoTable[] = []): ChoixLocuteur {
+  const liste = choixLocuteurs(persos, pnjs);
   return liste.find((c) => c.cle === cle) ?? liste[0];
 }
 
@@ -125,6 +132,7 @@ function locuteurSur(brut: unknown): Locuteur {
   const o = brut as Record<string, unknown>;
   const nom = (typeof o.nom === 'string' ? o.nom : '').slice(0, NOM_LOC_MAX);
   if (o.type === 'mj') return { type: 'mj', nom: nom || 'MJ' };
+  if (o.type === 'pnj' && typeof o.persoId === 'string' && o.persoId !== '') return { type: 'pnj', persoId: o.persoId.slice(0, 80), nom: nom || 'Sans nom' };
   if (o.type === 'perso' && typeof o.persoId === 'string' && o.persoId !== '') return { type: 'perso', persoId: o.persoId.slice(0, 80), nom: nom || 'Sans nom' };
   return { type: 'meta', nom: nom || 'Méta' };
 }

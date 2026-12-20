@@ -53,6 +53,14 @@ describe('chat de la table', () => {
     expect(nettoyerChat({ largeur: 'x' }).largeur).toBe(0);
     expect(etatChatDepart().largeur).toBe(0);
   });
+  it('les adversaires posés parlent chacun pour eux', () => {
+    const l = choixLocuteurs([{ persoId: 'a', nom: 'Frodo' }], [{ persoId: 'o1', nom: 'Orque #1' }, { persoId: 'o2', nom: 'Orque #2' }, { persoId: 'o1', nom: 'Orque #1' }]);
+    expect(l.map((c) => c.etiquette)).toEqual(['MJ', 'Méta', 'Frodo', 'Orque #1 (PNJ)', 'Orque #2 (PNJ)']);
+    expect(locuteurDe('pnj:o2', [], [{ persoId: 'o2', nom: 'Orque #2' }]).locuteur).toEqual({ type: 'pnj', persoId: 'o2', nom: 'Orque #2' });
+    expect(locuteurDe('pnj:parti', [], []).cle).toBe('mj');
+    const c = nettoyerChat({ messages: [{ id: 'a', qui: { type: 'pnj', persoId: 'o1', nom: 'Orque #1' }, texte: 'Grr' }] });
+    expect(c.messages[0].qui.type).toBe('pnj');
+  });
   it('est sauvegardé avec la table', () => {
     const e = nettoyerEtat({ chat: { messages: [{ id: 'a', t: 1, qui: { type: 'mj', nom: 'MJ' }, texte: 'Bonjour' }] } });
     expect(e.chat.messages[0].texte).toBe('Bonjour');

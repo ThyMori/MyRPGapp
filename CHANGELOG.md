@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.113.0 — 2026-12-20
+- Chat Lonelog : combat branché sur la table (acteurs posés, @(Nom) automatique, manches Roster) et instantané des ressources
+
 ## 0.112.0 — 2026-12-20
 - Chat Lonelog : panneau Suivi, complétion des balises, export et import Markdown et carnet papier
 

@@ -38,6 +38,7 @@ export interface LigneLonelog {
   symbole: string; // ce qui est affiché dans la marge (« @ », « ? », « d: »…), vide pour du texte
   acteur?: string; // @(Nom) : l'acteur qui n'est pas le personnage
   scene?: { identifiant: string; lieu: string }; // pour une scène : « S5a », « Taverne, soir »
+  combat?: boolean; // pour une scène : « [COMBAT] » dans l'en-tête (toute la scène est un combat)
   tour?: number; // pour Rd# : le numéro de la manche
   ton: 'ok' | 'ko' | 'mitige' | null; // issue lue dans une résolution (succès, échec…), sinon null
   corps: string; // la ligne sans son symbole
@@ -109,11 +110,11 @@ export function analyserLigne(brut: string): LigneLonelog {
     ({ type, symbole, ton: null, corps, segments: decouperBalises(corps), ...extra });
   if (ligne === '') return texteSimple('');
   // Scène : S1 *lieu*, S5a, S7.1, T2-S3 ; l'étoile fermante est facultative en cours de frappe.
-  const sc = /^((?:T\d+-)?S\d+(?:[a-z]|\.\d+)?)(?:\s+\*(.*?)\*?)?\s*(?:\[COMBAT\])?$/i.exec(ligne);
+  const sc = /^((?:T\d+-)?S\d+(?:[a-z]|\.\d+)?)(?:\s+\*(.*?)\*?)?\s*(\[COMBAT\])?$/i.exec(ligne);
   if (sc) {
     const id = sc[1].replace(/^t/i, 'T').replace(/s(?=\d)/i, 'S'); // T et S en majuscules
     const lieu = (sc[2] ?? '').trim();
-    return fait('scene', id, lieu, { scene: { identifiant: id, lieu }, segments: lieu ? [{ texte: lieu }] : [] });
+    return fait('scene', id, lieu, { scene: { identifiant: id, lieu }, ...(sc[3] ? { combat: true } : {}), segments: lieu ? [{ texte: lieu }] : [] });
   }
   // Blocs : [COMBAT] [/COMBAT] [RESOURCES] [/RESOURCES], séparateurs --- COMBAT --- ou ---
   if (/^\[\/?(COMBAT|RESOURCES)\]$/i.test(ligne) || /^\\?---(\s.*\s---)?$/.test(ligne) || /^---\s.*---$/.test(ligne)) return fait('bloc', '', ligne, { segments: [{ texte: ligne }] });

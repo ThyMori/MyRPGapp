@@ -13,6 +13,8 @@ import { choisirAction, confirmer, saisirTexte } from '../ui/dialogue'; // boît
 import { showToast } from '../ui/toast'; // messages
 import { cloturer, renommerCourante } from '../table/sessions'; // sessions
 import { bibliotheque, surChangement } from '../state/pjAnneau'; // noms des personnages
+import { adversaireDe, surChangementPnj } from '../state/pnjAnneau'; // adversaires posés
+import { adapterActeur, etatCombat, instantaneRessources, ligneManche, ouvertureCombat, type ActeurCombat } from '../table/combatLonelog'; // combat et ressources
 
 // Ce que la table fournit.
 export interface FournituresChat {
@@ -59,15 +61,19 @@ export function initChat(f: FournituresChat): ChatTable {
     return ids.map((persoId) => ({ persoId, nom: bibliotheque().fiches.find((x) => x.id === persoId)?.nom ?? '' }));
   };
 
+  // Les adversaires et PNJ posés sur la table, une entrée par photocopie (« Orque #2 »).
+  const nomAdv = (o: { copieId: string }): { nom: string; fiche: ReturnType<typeof adversaireDe> } => { const fiche = adversaireDe(o.copieId); return { fiche, nom: fiche ? `${fiche.nom}${fiche.numero ? ` #${fiche.numero}` : ''}` : '' }; };
+  const pnjs = (): PersoTable[] => etat.adversaires.map((o) => ({ persoId: o.id, nom: nomAdv(o).nom }));
+
   // Reconstruit le menu « qui parle » s'il a changé, en gardant le choix si possible.
   const rafraichirQui = (): void => {
-    const choix = choixLocuteurs(persos());
+    const choix = choixLocuteurs(persos(), pnjs());
     const sig = choix.map((c) => `${c.cle}\u0000${c.etiquette}`).join('\u0001');
     if (sig !== signature) {
       signature = sig;
       qui.replaceChildren(...choix.map((c) => { const o = document.createElement('option'); o.value = c.cle; o.textContent = c.etiquette; return o; })); // textContent : jamais de HTML
     }
-    qui.value = locuteurDe(chat.quiCle, persos()).cle; // un personnage retiré de la table : retour au MJ
+    qui.value = locuteurDe(chat.quiCle, persos(), pnjs()).cle; // un personnage retiré de la table : retour au MJ
   };
 
   // Dessine un message à la fin de la liste.
@@ -122,7 +128,8 @@ export function initChat(f: FournituresChat): ChatTable {
   // Envoi d'une parole (Entrée ou bouton).
   formulaire.addEventListener('submit', (e) => {
     e.preventDefault();
-    const m = messageTexte(crypto.randomUUID(), Date.now(), locuteurDe(chat.quiCle, persos()).locuteur, saisie.value);
+    const loc = locuteurDe(chat.quiCle, persos(), pnjs()).locuteur;
+    const m = messageTexte(crypto.randomUUID(), Date.now(), loc, chat.lonelog && loc.type === 'pnj' ? adapterActeur(saisie.value, loc.nom) : saisie.value); // un PNJ qui agit : @(Nom)
     if (!m) return; // rien d'écrit
     saisie.value = ''; poser(m); saisie.focus();
   });
@@ -196,10 +203,40 @@ export function initChat(f: FournituresChat): ChatTable {
   };
   saisie.addEventListener('input', proposer); saisie.addEventListener('click', proposer); saisie.addEventListener('keyup', (e) => { if (e.key.startsWith('Arrow') || e.key === 'Home' || e.key === 'End') proposer(); });
 
+  // Combat branché sur la table : les acteurs sont les personnages et adversaires posés, avec leur Endurance du moment.
+  const MJ_LOC: Locuteur = { type: 'mj', nom: 'MJ' };
+  const ecrireLigne = (texte: string): void => { const m = messageTexte(crypto.randomUUID(), Date.now(), MJ_LOC, texte); if (m) poser(m); };
+  const acteurs = (): ActeurCombat[] => {
+    const res: ActeurCombat[] = [];
+    for (const p of persos().filter((x, i, a) => a.findIndex((y) => y.persoId === x.persoId) === i)) {
+      const fiche = bibliotheque().fiches.find((x) => x.id === p.persoId);
+      if (fiche) res.push({ genre: 'pj', nom: p.nom || 'Sans nom', endurance: fiche.enduranceActuelle, moral: { nom: 'Espoir', valeur: fiche.espoirActuel } });
+    }
+    for (const o of etat.adversaires) {
+      const { fiche, nom } = nomAdv(o);
+      if (fiche) res.push({ genre: 'adversaire', nom, endurance: fiche.enduranceActuelle, moral: { nom: fiche.moral === 'haine' ? 'Haine' : 'Détermination', valeur: fiche.moralActuel } });
+    }
+    return res;
+  };
+  const menuCombat = async (): Promise<void> => {
+    const textes = chat.messages.map((m) => m.texte);
+    const { actif, manche } = etatCombat(textes);
+    const liste = acteurs();
+    if (!actif) {
+      if (liste.length === 0) { showToast('Aucun personnage ni adversaire posé sur la table : [COMBAT] seul est écrit.', 'ok'); }
+      for (const l of ouvertureCombat(liste)) ecrireLigne(l);
+      ecrireLigne('Rd1');
+      return;
+    }
+    const a = await choisirAction(`Combat, manche ${manche}`, [`Manche ${manche + 1} (liste des acteurs)`, 'Fermer le combat']);
+    if (a === 0) ecrireLigne(ligneManche(manche + 1, liste));
+    else if (a === 1) ecrireLigne('[/COMBAT]');
+  };
+
   // Menu de la session : clôturer (archive), renommer, vider.
   byId('chat-menu').addEventListener('click', () => {
     void (async () => {
-      const a = await choisirAction(`Session « ${chat.session.titre} »`, ['Clôturer la session (l\'archiver)', 'Renommer la session', 'Vider le chat (sans archive)', 'Exporter la session (Markdown)', 'Exporter la session (carnet papier)']);
+      const a = await choisirAction(`Session « ${chat.session.titre} »`, ['Clôturer la session (l\'archiver)', 'Renommer la session', 'Vider le chat (sans archive)', 'Exporter la session (Markdown)', 'Exporter la session (carnet papier)', 'Combat…', 'Instantané des ressources']);
       if (a === 0) {
         if (chat.messages.length === 0) { showToast('La session est vide : rien à archiver.', 'ok'); return; }
         const r = cloturer(chat.session, chat.messages, chat.sessions, crypto.randomUUID(), Date.now());
@@ -215,6 +252,11 @@ export function initChat(f: FournituresChat): ChatTable {
       } else if (a === 3 || a === 4) {
         if (chat.messages.length === 0) showToast('La session est vide : rien à exporter.', 'ok');
         else exporterSession([{ titre: chat.session.titre, debut: chat.session.debut, fin: Date.now(), messages: chat.messages }], chat.session.titre, a === 3 ? 'markdown' : 'carnet');
+      } else if (a === 5) await menuCombat();
+      else if (a === 6) {
+        const lignes = instantaneRessources(suiviActuel());
+        if (lignes.length === 0) showToast('Aucune ressource suivie : écris par exemple [Inv:Torche|4].', 'ok');
+        else { for (const l of lignes) ecrireLigne(l); showToast('Instantané des ressources écrit.', 'ok'); }
       }
     })();
   });
@@ -234,14 +276,14 @@ export function initChat(f: FournituresChat): ChatTable {
   ajouterTouche('( )', 'Note méta hors fiction', () => { const v = saisie.value.trim() === '' ? '()' : `(${saisie.value.trim()})`; inserer(v, saisie.value.trim() === '' ? 1 : v.length - 1); });
   ajouterTouche('S', 'Nouvelle scène : S1 *lieu*', () => { const id = prochaineScene(chat.messages.map((m) => m.texte)); inserer(`${id} **`, id.length + 2); });
 
-  surChangement(() => rafraichirQui()); // un personnage renommé ou supprimé
+  surChangement(() => rafraichirQui()); surChangementPnj(() => rafraichirQui()); // un personnage renommé ou supprimé
   toutDessiner(); afficherEtat(); majBadge(); rafraichirQui();
 
   return {
     ecrireResultat: (q, lignes, total, des, verdict) => poser(messageJet(crypto.randomUUID(), Date.now(), q, lignes, total, des, verdict)),
     ouvrir: () => { if (!chat.ouvert) ouvrir(true); },
     fermer: () => { if (chat.ouvert) ouvrir(false); },
-    ecrireJet: (jet) => { const r = resumer(jet.des, jet.modif, jet.mode); poser(messageJet(crypto.randomUUID(), Date.now(), locuteurDe(chat.quiCle, persos()).locuteur, r.lignes, r.total, pastillesDes(jet.des))); },
+    ecrireJet: (jet) => { const r = resumer(jet.des, jet.modif, jet.mode); poser(messageJet(crypto.randomUUID(), Date.now(), locuteurDe(chat.quiCle, persos(), pnjs()).locuteur, r.lignes, r.total, pastillesDes(jet.des))); },
     rafraichirQui,
   };
 }
