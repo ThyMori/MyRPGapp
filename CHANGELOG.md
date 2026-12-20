@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.112.0 — 2026-12-20
+- Chat Lonelog : panneau Suivi, complétion des balises, export et import Markdown et carnet papier
+
 ## 0.111.0 — 2026-12-20
 - Chat : sessions (clôturer et archiver, vider, renommer), menu Sessions du volet, largeur du chat réglable
 

@@ -541,3 +541,14 @@ body.glisse-carte { cursor: grabbing; user-select: none; -webkit-user-select: no
 .chat-poignee::after { content: ''; position: absolute; left: 4px; top: 50%; width: 4px; height: 44px; margin-top: -22px; border-radius: 2px; background: var(--line); }
 .chat-poignee:hover::after, .chat-poignee:focus-visible::after, .chat-poignee.actif::after { background: var(--accent); }
 @media (pointer: coarse) { .chat-poignee { width: 24px; } .chat-poignee::after { left: 10px; } }
+.chat-suivi { position: absolute; inset: 0; z-index: 3; overflow-y: auto; padding: 8px 10px; background: var(--bg-raised); display: flex; flex-direction: column; gap: 10px; }
+.chat-suivi[hidden] { display: none; }
+.chat-suivi h3 { margin: 0 0 2px; font-family: var(--font-title); font-size: 1rem; color: var(--accent-strong); }
+.chat-suivi-groupe { display: flex; flex-wrap: wrap; gap: 4px; }
+.chat-suivi-groupe h3 { flex: 0 0 100%; }
+.chat-suivi .ll-ferme { opacity: 0.45; text-decoration: line-through; }
+.chat-suivi p { margin: 0; color: var(--text-dim); }
+.chat-suggestions { display: flex; flex-wrap: wrap; gap: 4px; padding: 6px 6px 0; }
+.chat-suggestions[hidden] { display: none; }
+.chat-suggestion { min-height: 44px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--accent); background: var(--bg); color: var(--text); font: inherit; cursor: pointer; }
+.chat-suggestion:hover, .chat-suggestion:focus-visible { background: var(--bg-hover); }

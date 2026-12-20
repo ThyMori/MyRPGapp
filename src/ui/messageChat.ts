@@ -4,7 +4,7 @@ import { analyserTexte, type Balise, type LigneLonelog } from '../table/lonelog'
 import { teinteDePerso } from '../state/pjAnneau'; // couleur d'un personnage
 
 // Une balise [N:Jonah|amical] en pastille ; une horloge ou une piste porte une jauge.
-function pastille(b: Balise): HTMLElement {
+export function pastille(b: Balise): HTMLElement {
   const el = document.createElement('span');
   el.className = `ll-balise ll-g-${b.genre.toLowerCase().replace(/[^a-z0-9]/g, '')}${b.reference ? ' ll-ref' : ''}`; // classe sûre
   el.title = b.brut; // texte d'origine
