@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.117.5 — 2026-12-20
+- Chat : lignes @ sans en-tête resserrées (plus de vide)
+
 ## 0.117.4 — 2026-12-20
 - Chat : dialogues directs, pas d'en-tête pour les @, couleur du jeton, numéro de PNJ non doublé
 
