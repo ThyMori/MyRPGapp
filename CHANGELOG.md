@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.117.0 — 2026-12-20
+- Oracles : menu par univers et thèmes, feuille avec glyphe de dés, glisser sur la table et dans le chat, créer, importer, exporter
+
 ## 0.116.0 — 2026-12-20
 - Chat : modifier et supprimer un message de la session en cours
 

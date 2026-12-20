@@ -26,9 +26,12 @@ import { radialOuvert } from '../ui/menuRadial'; // menu radial ouvert ?
 import { initDes } from './desTable'; // dés posés sur la table
 import { initChat, type ChatTable } from './chatTable'; // chat de la table
 import { initSessions } from './sessionsTable'; // menu Sessions du volet
+import { initVoletOracles } from '../ui/voletOracles'; // menu Oracles du volet
+import { initOraclesTable, type OraclesTable } from './oraclesTable'; // feuilles d'oracle posées
+import { hauteurOracle } from '../table/oraclesPoses'; // hauteur d'une feuille d'oracle
 import { surLancerCompetence } from '../ui/lancerFiche'; // jet d'une compétence depuis une fiche
 import { desJetAnneau, evaluerJetAnneau, modeAutomatique, parametresJet } from '../pj/jetAnneau'; // règles du jet
-import { rngSur } from '../table/des'; // hasard sûr
+import { rngSur, tirerUn } from '../table/des'; // hasard sûr, dé du Destin de l'oracle
 import { showToast } from '../ui/toast'; // messages
 import { initSelection, type SelectionTable } from './selectionTable'; // sélection multiple et alignement
 import { initGestesPanneaux } from '../ui/gestesPanneaux'; // balayages des panneaux
@@ -47,6 +50,7 @@ export function initTable(): void {
   let fiches: FichesTable | undefined; // fiches posées (créées plus bas)
   let traces: TracesCartes | undefined; // tracés au crayon sur les cartes (créés plus bas)
   let trajetRef: { redessiner: () => void } | undefined; // dessin d'un voyage sur une carte (créé plus bas)
+  let oraclesPoses: OraclesTable | undefined; // feuilles d'oracle posées (créées plus bas)
   let voyages: VoyagesTable | undefined; // fiches Voyage posées (créées plus bas)
   let adversaires: AdversairesTable | undefined; // adversaires / PNJ posés (créés plus bas)
   let feuilles: FeuillesTable | undefined; // feuilles de brouillon (créées plus bas)
@@ -73,6 +77,7 @@ export function initTable(): void {
     objets?.redessiner(); // les poignées suivent aussi
     fiches?.redessiner(); // et celles des fiches
     voyages?.redessiner(); // et des voyages
+    oraclesPoses?.redessiner(); // et des feuilles d'oracle
     adversaires?.redessiner(); // et des adversaires
     feuilles?.redessiner(); // et des feuilles de brouillon
     trajetRef?.redessiner(); // et le tracé d'un voyage en cours de dessin
@@ -146,7 +151,7 @@ export function initTable(): void {
     sauver(); // mémorise
   });
   // « Voir tout » : une seule logique pour le bouton du volet et le glyphe de la table.
-  const voirTout = (): void => { const r = table.getBoundingClientRect(); regler(vueTout(etat.objets, r.width, r.height, 0.08, [...etat.fiches.map((o) => ({ x: o.x, y: o.y, w: o.w, h: hauteurFiche(o) })), ...etat.voyages.map((o) => ({ x: o.x, y: o.y, w: o.w, h: hauteurFiche(o) })), ...etat.adversaires.map((o) => ({ x: o.x, y: o.y, w: o.w, h: hauteurFiche(o) })), ...etat.feuilles.map(rectFeuille), ...etat.jetons.map((o) => ({ x: o.x, y: o.y, w: o.w, h: o.w })), ...etat.jets.map(rectJet)])); };
+  const voirTout = (): void => { const r = table.getBoundingClientRect(); regler(vueTout(etat.objets, r.width, r.height, 0.08, [...etat.fiches.map((o) => ({ x: o.x, y: o.y, w: o.w, h: hauteurFiche(o) })), ...etat.voyages.map((o) => ({ x: o.x, y: o.y, w: o.w, h: hauteurFiche(o) })), ...etat.adversaires.map((o) => ({ x: o.x, y: o.y, w: o.w, h: hauteurFiche(o) })), ...etat.feuilles.map(rectFeuille), ...etat.jetons.map((o) => ({ x: o.x, y: o.y, w: o.w, h: o.w })), ...etat.jets.map(rectJet), ...etat.oracles.map((o) => ({ x: o.x, y: o.y, w: o.w, h: hauteurOracle(o) }))])); };
   byId('btn-recentrer').addEventListener('click', voirTout);
   byId('btn-voir-tout').addEventListener('click', voirTout);
   marquer(); // état initial
@@ -165,6 +170,7 @@ export function initTable(): void {
   const rectDe = (id: string): Rect | null => {
     const c = etat.objets.find((o) => o.id === id); if (c) return { x: c.x, y: c.y, w: c.w, h: hauteurCarte(c) }; // une carte
     const vo = etat.voyages.find((o) => o.id === id); if (vo) return { x: vo.x, y: vo.y, w: vo.w, h: hauteurFiche(vo) }; // un voyage
+    const or = etat.oracles.find((o) => o.id === id); if (or) return { x: or.x, y: or.y, w: or.w, h: hauteurOracle(or) }; // une feuille d'oracle
     const ad = etat.adversaires.find((o) => o.id === id); if (ad) return { x: ad.x, y: ad.y, w: ad.w, h: hauteurFiche(ad) }; // un adversaire
     const ja = etat.jetons.find((o) => o.id === id); const adj = ja ? etat.adversaires.find((o) => o.copieId === ja.persoId) : undefined; if (adj) return { x: adj.x, y: adj.y, w: adj.w, h: hauteurFiche(adj) }; // jeton d'un PNJ : on cadre sa carte
     const j = etat.jetons.find((o) => o.id === id); // un jeton : on cadre la fiche de son personnage
@@ -176,7 +182,7 @@ export function initTable(): void {
     const cache = etat.volet ? Math.max(0, Math.min(t.width * 0.7, volet.right - t.left)) : 0; // largeur cachée à gauche
     const v = vueCadrage(r, t.width, t.height, cache); // paysage : l'élément remplit l'écran sans déborder ; portrait (téléphone) : il couvre la table, quitte à déborder
     cadrage = true; regler(v); cadrage = false; }; // (vueCadrage tient déjà compte de la partie cachée par le volet)
-  const zExtremes = (): { min: number; max: number } => { const zs = [...etat.objets.map((o) => o.z), ...etat.fiches.map((o) => o.z), ...etat.voyages.map((o) => o.z), ...etat.adversaires.map((o) => o.z), ...etat.feuilles.map((o) => o.z), ...etat.jetons.map((o) => o.z), ...etat.jets.map((o) => o.z), 0]; return { min: Math.min(...zs), max: Math.max(...zs) }; };
+  const zExtremes = (): { min: number; max: number } => { const zs = [...etat.objets.map((o) => o.z), ...etat.fiches.map((o) => o.z), ...etat.voyages.map((o) => o.z), ...etat.adversaires.map((o) => o.z), ...etat.feuilles.map((o) => o.z), ...etat.jetons.map((o) => o.z), ...etat.jets.map((o) => o.z), ...etat.oracles.map((o) => o.z), 0]; return { min: Math.min(...zs), max: Math.max(...zs) }; };
   // Montre la fiche d'un personnage : cadre celle qui est posée sur la table, sinon l'ouvre en grand.
   const voirFiche = (persoId: string): void => {
     if (adversaires?.voir(persoId)) return; // un PNJ posé : on cadre sa carte
@@ -320,6 +326,13 @@ export function initTable(): void {
     });
     if (document.querySelector('dialog[open]')) showToast(`${p.nom} : dés lancés dans le chat de la table.`, 'ok'); // fiche ouverte en grand : le chat est derrière
   });
+  // Menu Oracles : le résultat s'écrit en lignes Lonelog dans le chat ; le Oui/Non d'Arpenteur jette un dé du Destin dans le bac.
+  const pilote = initVoletOracles({
+    ecrire: (lignes) => chat?.ecrireLignes(lignes),
+    lancerDestin: (fin) => { chat?.ouvrir(); void des.lancerDansBac(() => { const d = tirerUn('d12a', rngSur); return { des: [d], fin: () => fin(d.face) }; }, { garder: true }); },
+    questionSaisie: () => chat?.questionSaisie() ?? '',
+  });
+  oraclesPoses = initOraclesTable({ table, monde, etat, sauver, zExtremes, cadrer, pilote }); // feuilles d'oracle posées sur la table
   window.addEventListener('pagehide', () => void saveJson(CLE, etat)); // dernière sauvegarde à la fermeture
   document.addEventListener('myrpgapp:enregistrer', () => { window.clearTimeout(minuteur); void saveJson(CLE, etat); }); // un export ou un changement de table demande l'état à jour tout de suite
   afficher(); // premier dessin

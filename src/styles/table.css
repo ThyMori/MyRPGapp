@@ -560,3 +560,19 @@ body.glisse-carte { cursor: grabbing; user-select: none; -webkit-user-select: no
 @media (pointer: coarse) { .chat-msg-menu { opacity: 0.7; width: 44px; height: 32px; } }
 .chat-ll-scene .chat-msg-menu { position: absolute; right: 0; top: 2px; }
 .champ-long { padding: 8px 10px; min-height: 120px; resize: vertical; font: inherit; }
+.oracle-champ { display: grid; gap: 3px; }
+.oracle-proba { display: flex; flex-wrap: wrap; gap: 4px; }
+.oracle-proba .btn[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+.oracle-univers > summary { font-weight: 600; cursor: pointer; padding: 6px 0; }
+.oracle-theme { margin-left: 10px; }
+.oracle-theme > summary { color: var(--text-dim); cursor: pointer; padding: 4px 0; }
+.oracle-lignes { margin-left: 6px; }
+.oracle-feuille { display: flex; flex-direction: column; gap: 6px; padding: 10px; color: var(--text); background: var(--bg-raised); border: 1px solid var(--border); border-radius: 10px; min-height: 0; max-height: 100%; box-sizing: border-box; }
+.oracle-feuille-tete { display: flex; align-items: flex-start; gap: 8px; justify-content: space-between; }
+.oracle-feuille-titres { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.oracle-glyphe { flex: none; width: 44px; height: 44px; font-size: 1.5rem; display: grid; place-items: center; padding: 0; cursor: grab; color: var(--accent-ink); background: var(--accent); border: 2px solid var(--accent-strong); border-radius: 10px; touch-action: none; }
+.oracle-feuille-liste { margin: 0; padding-left: 1.6em; overflow: auto; font-size: 0.85rem; min-height: 0; }
+.oracle-feuille-liste.sans-numero { list-style: none; padding-left: 0; }
+.objet-oracle { position: absolute; box-shadow: 0 6px 24px var(--shade); touch-action: none; }
+.objet-oracle > .oracle-feuille { width: 360px; height: 450px; transform-origin: 0 0; }
+.carte-fantome.cible-depot { border-color: var(--accent-strong); background-color: var(--accent); }

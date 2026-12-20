@@ -5,6 +5,7 @@ import { nettoyerFiches, type ObjetFiche } from './fiches'; // fiches posées
 import { nettoyerAdversairesPoses, type ObjetAdversaire } from './adversaires'; // adversaires posés
 import { nettoyerVoyagesPoses, type ObjetVoyage } from './voyages'; // voyages posés
 import { nettoyerFeuilles, type ObjetFeuille } from './feuilles'; // feuilles de brouillon
+import { nettoyerOraclesPoses, type ObjetOracle } from './oraclesPoses'; // feuilles d'oracle posées
 import { nettoyerJetons, type ObjetJeton } from './jetons'; // jetons de personnages
 import { etatDesDepart, nettoyerEtatDes, type EtatDes } from './des'; // réglages des dés
 import { nettoyerJets, type ObjetJet } from './jets'; // jets de dés posés
@@ -47,13 +48,14 @@ export interface EtatTable {
   feuilles: ObjetFeuille[]; // feuilles de brouillon posées sur la table
   jetons: ObjetJeton[]; // jetons de personnages posés sur la table
   jets: ObjetJet[]; // jets de dés restés sur la table
+  oracles: ObjetOracle[]; // feuilles d'oracle posées sur la table
   des: EtatDes; // réglages et dernier choix de dés
   chat: EtatChat; // historique et réglages du chat
 }
 
 // L'état d'une table neuve.
 export function etatDepart(): EtatTable {
-  return { version: VERSION_ETAT, fond: 'uni', couleur: COULEUR_DEPART, vue: vueDepart(), volet: true, objets: [], fiches: [], voyages: [], adversaires: [], feuilles: [], jetons: [], jets: [], des: etatDesDepart(), chat: etatChatDepart() }; // départ
+  return { version: VERSION_ETAT, fond: 'uni', couleur: COULEUR_DEPART, vue: vueDepart(), volet: true, objets: [], fiches: [], voyages: [], adversaires: [], feuilles: [], jetons: [], jets: [], oracles: [], des: etatDesDepart(), chat: etatChatDepart() }; // départ
 }
 
 // Un identifiant de fond sûr (inconnu : « uni »).
@@ -101,6 +103,7 @@ export function nettoyerEtat(brut: unknown): EtatTable {
     feuilles: nettoyerFeuilles(o.feuilles), // feuilles de brouillon, nettoyées
     jetons: nettoyerJetons(o.jetons), // jetons posés, nettoyés
     jets: nettoyerJets(o.jets), // jets de dés, nettoyés
+    oracles: nettoyerOraclesPoses(o.oracles), // feuilles d'oracle, nettoyées
     des: nettoyerEtatDes(o.des), // réglages des dés
     chat: nettoyerChat(o.chat), // chat
   };
