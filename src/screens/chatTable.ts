@@ -3,7 +3,7 @@ import { pastillesDes, ajouterMessage, choixLocuteurs, locuteurDe, messageJet, m
 import { redistribuerMJ, restreindreActeur } from '../table/acteurs'; // qui écrit @ pour qui
 import { largeurChatBornee, LARGEUR_CHAT_MIN, modifierMessage, supprimerMessage, TEXTE_MAX } from '../table/chat'; // largeur de la fenêtre, modifier et supprimer
 import { avecSymbole, prochaineScene, TOUCHES_LONELOG } from '../table/lonelog'; // notation Lonelog
-import { creerMessage, pastille } from '../ui/messageChat'; // dessin d'un message
+import { brancherTeintes, creerMessage, pastille } from '../ui/messageChat'; // dessin d'un message
 import { calculerSuivi, completer, elementsDe, versBalise, type Suivi } from '../table/suivi'; // suivi des balises
 import { exporterSession } from './exportSessions'; // export d'une session
 import { resumer } from '../table/des'; // résumé d'un jet
@@ -13,7 +13,7 @@ import { byId } from '../ui/dom'; // recherche d'élément
 import { choisirAction, confirmer, saisirTexte, saisirTexteLong } from '../ui/dialogue'; // boîtes
 import { showToast } from '../ui/toast'; // messages
 import { cloturer, renommerCourante } from '../table/sessions'; // sessions
-import { bibliotheque, surChangement } from '../state/pjAnneau'; // noms des personnages
+import { bibliotheque, surChangement, ficheDe, teinteDePerso } from '../state/pjAnneau'; // noms des personnages
 import { adversaireDe, surChangementPnj } from '../state/pnjAnneau'; // adversaires posés
 import { adapterActeur, etatCombat, instantaneRessources, ligneManche, ouvertureCombat, type ActeurCombat } from '../table/combatLonelog'; // combat et ressources
 
@@ -65,7 +65,14 @@ export function initChat(f: FournituresChat): ChatTable {
   };
 
   // Les adversaires et PNJ posés sur la table, une entrée par photocopie (« Orque #2 »).
-  const nomAdv = (o: { copieId: string }): { nom: string; fiche: ReturnType<typeof adversaireDe> } => { const fiche = adversaireDe(o.copieId); return { fiche, nom: fiche ? `${fiche.nom}${fiche.numero ? ` #${fiche.numero}` : ''}` : '' }; };
+  const nomAdv = (o: { copieId: string }): { nom: string; fiche: ReturnType<typeof adversaireDe> } => { const fiche = adversaireDe(o.copieId); return { fiche, nom: fiche ? (fiche.numero && !fiche.nom.endsWith(`#${fiche.numero}`) ? `${fiche.nom} #${fiche.numero}` : fiche.nom) : '' }; };
+  // La couleur d'un locuteur = celle de son jeton sur la table (PJ : sa fiche ; PNJ : sa fiche d'adversaire).
+  brancherTeintes((qui) => {
+    if (!qui.persoId) return undefined;
+    if (qui.type === 'perso') return teinteDePerso(qui.persoId);
+    const copie = etat.adversaires.find((o) => o.id === qui.persoId)?.copieId; if (copie === undefined) return undefined;
+    return ficheDe(copie) ? teinteDePerso(copie) : (adversaireDe(copie)?.teinte ?? teinteDePerso(copie));
+  });
   const pnjs = (): PersoTable[] => etat.adversaires.map((o) => ({ persoId: o.id, nom: nomAdv(o).nom }));
 
   // Reconstruit le menu « qui parle » s'il a changé, en gardant le choix si possible.

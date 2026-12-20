@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.117.4 — 2026-12-20
+- Chat : dialogues directs, pas d'en-tête pour les @, couleur du jeton, numéro de PNJ non doublé
+
 ## 0.117.3 — 2026-12-20
 - Chat : plus de noms proposés après @ quand ce n'est pas le MJ qui parle
 

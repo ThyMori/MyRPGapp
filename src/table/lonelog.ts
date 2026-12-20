@@ -138,6 +138,8 @@ export function analyserLigne(brut: string): LigneLonelog {
   // Dialogue : N (Garde) : "…" ou PJ : "…"
   const di = /^(N|PJ)\s*(?:\(([^)]*)\))?\s*:\s*(.*)$/.exec(ligne);
   if (di) return fait('dialogue', di[2] ? `${di[1]} (${di[2]})` : di[1], di[3], { acteur: di[2]?.trim() || undefined });
+  // Dialogue direct : une réplique entre guillemets (celle du locuteur du message)
+  if (/^["«“]/.test(ligne)) return fait('dialogue', '“”', ligne, {});
   // Une ligne faite seulement de balises
   const segs = decouperBalises(ligne);
   if (segs.length > 0 && segs.every((s) => 'balise' in s || s.texte.trim() === '')) return { type: 'balises', symbole: '', ton: null, corps: ligne, segments: segs.filter((s) => 'balise' in s) };

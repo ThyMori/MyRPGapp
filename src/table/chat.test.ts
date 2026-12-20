@@ -81,3 +81,6 @@ describe('chat de la table', () => {
     expect(nettoyerEtat({}).chat.messages).toEqual([]);
   });
 });
+
+import { nomSansDoublon } from './chat';
+describe('nomSansDoublon', () => { it('retire le numéro en double', () => { expect(nomSansDoublon('Larron #2 #2')).toBe('Larron #2'); expect(nomSansDoublon('Larron #2')).toBe('Larron #2'); expect(nomSansDoublon('Orque #1 #12')).toBe('Orque #1 #12'); }); });

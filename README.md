@@ -243,3 +243,5 @@ Chaque message de la **session en cours** a un petit **⋯** à droite de son en
 - Un `@` de personnage affiche son nom dans sa couleur. Le MJ qui écrit `@(Torwald) …` obtient exactement le même rendu que Torwald qui écrit `@ …` (le message est rangé à son nom).
 - Seul le MJ peut faire agir les autres ; un personnage qui écrit `@(Autre)` est refusé avec un message.
 - Après `@`, les noms ne sont proposés que lorsque le MJ parle : un personnage n'agit que pour lui, le chat ajoute son nom tout seul.
+- Dialogues directs : une réplique entre guillemets (`"…"`, `« … »`) est reconnue comme dialogue Lonelog ; elle garde l'en-tête avec le nom. Un message fait seulement d'actions `@` n'a pas d'en-tête (le nom est déjà après le @). À l'export, la réplique devient `PJ (Nom) : "…"` ou `N (Nom) : "…"`.
+- La couleur d'un personnage dans le chat (en-tête et @) est celle de son jeton. Le numéro des copies de PNJ n'est plus doublé (« Larron #2 »).
