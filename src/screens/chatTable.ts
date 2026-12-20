@@ -29,6 +29,8 @@ export interface ChatTable {
   ouvrir: () => void; // déplie la fenêtre
   fermer: () => void; // replie la fenêtre
   ecrireJet: (jet: ObjetJet) => void; // écrit un jet de dés dans l'historique, sous le locuteur choisi
+  ecrireLignes: (lignes: readonly string[]) => void; // écrit des lignes (oracles) dans l'historique, sous le locuteur choisi ; ouvre le chat
+  questionSaisie: () => string; // la ligne en cours d'écriture si elle commence par « ? », sinon vide
   rafraichirQui: () => void; // remet à jour le menu « qui parle » (personnages posés ou retirés)
 }
 
@@ -306,6 +308,12 @@ export function initChat(f: FournituresChat): ChatTable {
     ouvrir: () => { if (!chat.ouvert) ouvrir(true); },
     fermer: () => { if (chat.ouvert) ouvrir(false); },
     ecrireJet: (jet) => { const r = resumer(jet.des, jet.modif, jet.mode); poser(messageJet(crypto.randomUUID(), Date.now(), locuteurDe(chat.quiCle, persos(), pnjs()).locuteur, r.lignes, r.total, pastillesDes(jet.des))); },
+    ecrireLignes: (lignes) => {
+      const loc = locuteurDe(chat.quiCle, persos(), pnjs()).locuteur;
+      for (const l of lignes) { const m = messageTexte(crypto.randomUUID(), Date.now(), loc, l); if (m) poser(m); }
+      if (!chat.ouvert) ouvrir(true);
+    },
+    questionSaisie: () => (saisie.value.trim().startsWith('?') ? saisie.value.trim() : ''),
     rafraichirQui,
   };
 }

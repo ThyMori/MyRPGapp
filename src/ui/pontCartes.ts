@@ -30,7 +30,8 @@ export interface JetonGlisse {
   nom: string; // son nom (affiché sous le doigt)
 }
 export interface AdversaireGlisse { adversaire: { advId: string }; nom: string } // un PNJ du menu : il sera photocopié et posé sur la table
-export type Glissee = CarteGlissee | FicheGlissee | VoyageGlisse | JetonGlisse | AdversaireGlisse; // une carte, une fiche ou un jeton
+export interface OracleGlisse { oracle: { oracleId: string }; nom: string } // un oracle du menu : sa feuille sera posée sur la table
+export type Glissee = CarteGlissee | FicheGlissee | VoyageGlisse | JetonGlisse | AdversaireGlisse | OracleGlisse; // une carte, une fiche ou un jeton
 
 type Depot = (c: Glissee, clientX: number, clientY: number) => void; // appelée quand on lâche sur la table (chaque module ignore ce qui n'est pas pour lui)
 const depots: Depot[] = []; // les modules de la table s'inscrivent ici

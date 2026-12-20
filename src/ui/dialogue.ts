@@ -3,7 +3,7 @@
 import { descendants, type Bibliotheque } from '../table/cartes'; // bibliothèque (pour la liste des dossiers)
 
 // Crée une boîte avec un titre ; elle se retire du document à la fermeture.
-function boite(titre: string): { d: HTMLDialogElement; corps: HTMLElement; pied: HTMLElement } {
+export function boite(titre: string): { d: HTMLDialogElement; corps: HTMLElement; pied: HTMLElement } {
   const d = document.createElement('dialog'); // la boîte
   d.className = 'dialogue'; // style
   const h = document.createElement('h2'); // titre
@@ -19,7 +19,7 @@ function boite(titre: string): { d: HTMLDialogElement; corps: HTMLElement; pied:
 }
 
 // Un bouton de boîte.
-function bouton(texte: string, principal: boolean, clic: () => void): HTMLButtonElement {
+export function bouton(texte: string, principal: boolean, clic: () => void): HTMLButtonElement {
   const b = document.createElement('button'); // bouton
   b.type = 'button'; // pas d'envoi de formulaire
   b.className = principal ? 'btn btn-primary' : 'btn'; // style

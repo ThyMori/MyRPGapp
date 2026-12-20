@@ -37,7 +37,7 @@ const MS_ROULE = [850, 1350]; // durée du roulement d'un dé (ms)
 // Ce que les dés rendent à la table.
 export interface DesTable {
   // Jette dans le bac du chat des dés choisis par `fabrique` (qui reçoit l'avantage et le modificateur en attente) ; `fin` est appelé quand les dés sont posés.
-  lancerDansBac: (fabrique: (mode: ModeJet, modif: number, modifDes: number) => { des: DeTire[]; fin: () => void }) => Promise<void>;
+  lancerDansBac: (fabrique: (mode: ModeJet, modif: number, modifDes: number) => { des: DeTire[]; fin: () => void }, options?: { garder?: boolean }) => Promise<void>; // garder : l'avantage et le modificateur en attente ne sont pas consommés (jet sans rapport avec eux, comme un oracle)
 }
 
 export function initDes(f: FournituresDes): DesTable {
@@ -391,11 +391,11 @@ export function initDes(f: FournituresDes): DesTable {
 
   // ---------- Au démarrage : les jets restés sur la table ----------
   const reposer = (): void => { for (const j of etat.jets) { if (dessins.has(j.id)) continue; const { racine, anim } = construire(j); dessins.set(j.id, racine); brancher(racine, j); for (const x of anim.figures) x.fig.face(x.p); } };
-  const lancerDansBac: DesTable['lancerDansBac'] = async (fabrique) => {
+  const lancerDansBac: DesTable['lancerDansBac'] = async (fabrique, options) => {
     if (!f.bac) return;
     await assurer3D(); // (déjà prête, en général)
     const { des, fin } = fabrique(etat.des.mode, etat.des.modif, etat.des.modifDes);
-    etat.des.modif = 0; etat.des.modifDes = 0; etat.des.mode = 'normal'; majBoite(); // le modificateur et l'avantage ne servent qu'une fois
+    if (options?.garder !== true) { etat.des.modif = 0; etat.des.modifDes = 0; etat.des.mode = 'normal'; majBoite(); } // le modificateur et l'avantage ne servent qu'une fois
     lancerBac(des, false, etat.des.reglages, 0, 'normal', () => fin());
   };
 
