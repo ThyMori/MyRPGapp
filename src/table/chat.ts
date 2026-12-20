@@ -69,6 +69,9 @@ export interface PersoTable { persoId: string; nom: string }
 // Une entrée du menu « qui parle ».
 export interface ChoixLocuteur { cle: string; etiquette: string; locuteur: Locuteur }
 
+// Un nom de copie sans numéro en double (« Larron #2 #2 » → « Larron #2 »), y compris dans les anciens messages.
+export function nomSansDoublon(nom: string): string { return nom.replace(/(#\d+)(?:\s+\1)+$/, '$1'); }
+
 // Deux messages du même locuteur ? (même genre et même personnage, ou même nom)
 export function memeLocuteur(a: Locuteur, b: Locuteur): boolean {
   return a.type === b.type && (a.persoId ?? '') === (b.persoId ?? '') && (a.persoId !== undefined || a.nom === b.nom);

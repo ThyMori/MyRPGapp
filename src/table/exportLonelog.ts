@@ -22,6 +22,7 @@ export function lignesDuMessage(m: MessageChat): string[] {
   if (m.jet) return [ligneDuJet(m.jet)];
   const lignes = m.texte.split('\n').map((l) => l.trim()).filter((l) => l !== '');
   return lignes.map((l) => {
+    if (/^["«“]/.test(l)) { if (m.qui.type === 'perso') return `PJ (${m.qui.nom}) : ${l}`; if (m.qui.type === 'pnj') return `N (${m.qui.nom}) : ${l}`; return l; } // réplique entre guillemets : dialogue direct
     if (analyserLigne(l).type !== 'texte') return l; // déjà Lonelog
     if (m.qui.type === 'perso') return `PJ (${m.qui.nom}) : "${l}"`;
     if (m.qui.type === 'meta') return `(${l})`;

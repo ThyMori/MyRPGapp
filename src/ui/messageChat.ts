@@ -1,7 +1,11 @@
 // Dessin d'un message du chat (parole, ligne Lonelog ou jet de dés) : partagé par le chat et par la lecture d'une session archivée. Le texte passe toujours par textContent.
-import { heureMessage, memeLocuteur, type MessageChat } from '../table/chat'; // messages
+import { heureMessage, memeLocuteur, nomSansDoublon, type Locuteur, type MessageChat } from '../table/chat'; // messages
 import { analyserTexte, type Balise, type LigneLonelog } from '../table/lonelog'; // notation Lonelog
 import { teinteDePerso } from '../state/pjAnneau'; // couleur d'un personnage
+
+// La couleur d'un locuteur (celle de son jeton sur la table) : fournie par la table.
+let teinteDe: (qui: Locuteur) => number | undefined = () => undefined;
+export function brancherTeintes(f: (qui: Locuteur) => number | undefined): void { teinteDe = f; }
 
 // Une balise [N:Jonah|amical] en pastille ; une horloge ou une piste porte une jauge.
 export function pastille(b: Balise): HTMLElement {
@@ -21,11 +25,11 @@ export function pastille(b: Balise): HTMLElement {
 }
 
 // Une ligne Lonelog : symbole dans la marge, puis le texte et ses balises.
-function ligneLonelog(l: LigneLonelog, proprio?: { nom: string; teinte: number }): HTMLElement {
+function ligneLonelog(l: LigneLonelog, proprio?: { nom: string; teinte: number; pnj: boolean }): HTMLElement {
   const d = document.createElement('div'); d.className = `ll-ligne ll-${l.type}${l.ton ? ` ton-${l.ton}` : ''}`;
   if (l.symbole) {
     const sy = document.createElement('span'); sy.className = 'll-sym'; sy.textContent = l.symbole; d.append(sy);
-    if (proprio && l.type === 'action' && l.acteur === undefined) { sy.textContent = `@(${proprio.nom})`; sy.classList.add('ll-sym-perso'); sy.style.color = `hsl(${proprio.teinte} 55% 72%)`; } // « @ » d'un personnage : son nom, dans sa couleur (comme si le MJ avait écrit @(Nom))
+    if (proprio && l.type === 'action' && (l.acteur === undefined || (proprio.pnj && nomSansDoublon(l.acteur) === proprio.nom))) { sy.textContent = `@(${proprio.nom})`; sy.classList.add('ll-sym-perso'); sy.style.color = `hsl(${proprio.teinte} 55% 72%)`; } // « @ » d'un personnage : son nom, dans sa couleur (comme si le MJ avait écrit @(Nom))
   }
   const corps = document.createElement('span'); corps.className = 'll-corps';
   for (const seg of l.segments) {
@@ -38,21 +42,23 @@ function ligneLonelog(l: LigneLonelog, proprio?: { nom: string; teinte: number }
 
 // Le message dessiné (dans le mode demandé : Lonelog ou chat libre).
 export function creerMessage(m: MessageChat, lonelog: boolean, menu?: (m: MessageChat) => void, precedent?: MessageChat): HTMLElement {
+  const seulesActions = lonelog && !m.jet && (m.qui.type === 'perso' || m.qui.type === 'pnj') && analyserTexte(m.texte).every((l) => l.type === 'action'); // le nom est déjà après le @ : pas d'en-tête
   const suite = precedent !== undefined && !m.jet && memeLocuteur(precedent.qui, m.qui); // même locuteur que le message d'avant : pas de nom ni d'heure
   const bouton = (): HTMLElement => { const b = document.createElement('button'); b.type = 'button'; b.className = 'chat-msg-menu'; b.textContent = '⋯'; b.title = 'Modifier ou supprimer ce message'; b.setAttribute('aria-label', 'Modifier ou supprimer ce message'); b.addEventListener('click', () => menu?.(m)); return b; }; // menu du message (absent à la lecture d'une archive)
   const lignes = lonelog && !m.jet ? analyserTexte(m.texte) : []; // lignes reconnues (mode Lonelog)
   const reconnu = lignes.some((l) => l.type !== 'texte'); // au moins un symbole Lonelog
   const ligne = document.createElement('div'); ligne.className = `chat-msg chat-${m.qui.type}${m.jet ? ' chat-jet' : ''}${suite ? ' chat-suite' : ''}${reconnu ? ' chat-ll' : ''}${lignes.length === 1 && lignes[0].type === 'scene' ? ' chat-ll-scene' : ''}`;
-  if (m.qui.type === 'perso' && m.qui.persoId) ligne.style.setProperty('--teinte', String(teinteDePerso(m.qui.persoId))); // couleur du personnage
+  const teinte = (m.qui.type === 'perso' || m.qui.type === 'pnj') ? (teinteDe(m.qui) ?? (m.qui.persoId ? teinteDePerso(m.qui.persoId) : undefined)) : undefined; // couleur du personnage (celle de son jeton)
+  if (teinte !== undefined) ligne.style.setProperty('--teinte', String(teinte));
   if (ligne.classList.contains('chat-ll-scene')) { ligne.append(ligneLonelog(lignes[0])); if (menu) ligne.append(bouton()); return ligne; } // une scène est un séparateur : pas d'en-tête
-  const proprio = m.qui.type === 'perso' && m.qui.persoId ? { nom: m.qui.nom, teinte: teinteDePerso(m.qui.persoId) } : undefined; // pour afficher le nom derrière un @
+  const proprio = teinte !== undefined ? { nom: nomSansDoublon(m.qui.nom), teinte, pnj: m.qui.type === 'pnj' } : undefined; // pour afficher le nom derrière un @
   const tete = document.createElement('div'); tete.className = 'chat-tete';
-  const nom = document.createElement('span'); nom.className = 'chat-nom'; nom.textContent = m.qui.nom;
+  const nom = document.createElement('span'); nom.className = 'chat-nom'; nom.textContent = nomSansDoublon(m.qui.nom); if (teinte !== undefined) nom.style.color = `hsl(${teinte} 55% 72%)`;
   const heure = document.createElement('span'); heure.className = 'chat-heure'; heure.textContent = heureMessage(m.t);
   tete.append(nom, heure);
   if (m.modifie) { const mo = document.createElement('span'); mo.className = 'chat-heure chat-modifie'; mo.textContent = '(modifié)'; tete.append(mo); }
   if (menu) tete.append(bouton());
-  if (!suite) ligne.append(tete); else if (menu) ligne.append(bouton()); // une suite n'a pas d'en-tête (le menu ⋯ reste accessible)
+  if (!suite && !seulesActions) ligne.append(tete); else if (menu) ligne.append(bouton()); // une suite n'a pas d'en-tête (le menu ⋯ reste accessible)
   if (m.jet) {
     if (lonelog) { const sy = document.createElement('span'); sy.className = 'll-sym'; sy.textContent = 'd:'; tete.insertBefore(sy, heure); } // un jet est une ligne d:
     if (m.jet.verdict) ligne.classList.add('chat-auto');

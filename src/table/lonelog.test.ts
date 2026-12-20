@@ -104,3 +104,10 @@ describe('aides à la saisie', () => {
     expect(analyserTexte('@ Tirer\n\n-> Touché').map((l) => l.type)).toEqual(['action', 'resultat']);
   });
 });
+
+describe('dialogue direct', () => {
+  it('une réplique entre guillemets est un dialogue', () => {
+    for (const t of ['"Salut !"', '« Salut ! »', '“Salut !”']) expect(analyserLigne(t).type).toBe('dialogue');
+    expect(analyserLigne('Il pleut').type).toBe('texte');
+  });
+});
