@@ -25,6 +25,7 @@ import { vueCadrage, type Rect } from '../table/vueSur'; // cadrage d'un rectang
 import { radialOuvert } from '../ui/menuRadial'; // menu radial ouvert ?
 import { initDes } from './desTable'; // dés posés sur la table
 import { initChat, type ChatTable } from './chatTable'; // chat de la table
+import { initSessions } from './sessionsTable'; // menu Sessions du volet
 import { surLancerCompetence } from '../ui/lancerFiche'; // jet d'une compétence depuis une fiche
 import { desJetAnneau, evaluerJetAnneau, modeAutomatique, parametresJet } from '../pj/jetAnneau'; // règles du jet
 import { rngSur } from '../table/des'; // hasard sûr
@@ -210,7 +211,8 @@ export function initTable(): void {
   trajetRef = trajet; // la vue qui bouge redessine le tracé
   jetons = initJetons({ table, monde, bande: byId('jetons-bande'), etat, sauver, zExtremes, voirFiche }); // jetons et médaillons
   // Dés : l'outil sous les jetons ; les jets restent posés sur la table.
-  chat = initChat({ etat, sauver }); // chat : historique et menu « qui parle »
+  const sessions = initSessions({ etat, sauver }); // menu « Sessions » : les sessions archivées du chat
+  chat = initChat({ etat, sauver, surSessions: sessions.rafraichir }); // chat : historique et menu « qui parle »
   const des = initDes({ table, monde, barre: byId('barre-des'), resultat: byId('des-resultat'), surJetBac: (j) => chat?.ecrireJet(j), bac: byId('chat-bac'), panneauChat: byId('chat-fenetre'), chatOuvert: () => etat.chat.ouvert, etat, sauver, zExtremes, zoom: () => etat.vue.zoom, pointCanevas: (cx, cy) => { const t = table.getBoundingClientRect(); return versCanevas(etat.vue, cx - t.left, cy - t.top); }, centreVisible: () => {
     const t = table.getBoundingClientRect(); const volet = byId('volet').getBoundingClientRect(); // partie libre : le volet vient sur la table
     const cache = etat.volet ? Math.max(0, Math.min(t.width * 0.7, volet.right - t.left)) : 0;

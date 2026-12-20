@@ -530,3 +530,14 @@ body.glisse-carte { cursor: grabbing; user-select: none; -webkit-user-select: no
 .ll-jauge { width: 34px; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
 .ll-jauge::after { content: ''; display: block; height: 100%; width: calc(var(--p, 0) * 100%); background: var(--ll-balise, var(--accent)); }
 .ll-prog { font-variant-numeric: tabular-nums; }
+.chat-menu { width: 44px; height: 44px; font-size: 1.3rem; }
+.chat-entete h2 { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-mode { margin-right: 4px; }
+.dialogue-session { width: min(94vw, 560px); }
+.dialogue-session .session-lecture { max-height: 62vh; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding-right: 4px; }
+.chat-fenetre { position: relative; }
+.chat-poignee { position: absolute; left: 0; top: 0; bottom: 0; width: 12px; z-index: 2; cursor: ew-resize; touch-action: none; }
+.chat-poignee[hidden] { display: none; }
+.chat-poignee::after { content: ''; position: absolute; left: 4px; top: 50%; width: 4px; height: 44px; margin-top: -22px; border-radius: 2px; background: var(--line); }
+.chat-poignee:hover::after, .chat-poignee:focus-visible::after, .chat-poignee.actif::after { background: var(--accent); }
+@media (pointer: coarse) { .chat-poignee { width: 24px; } .chat-poignee::after { left: 10px; } }

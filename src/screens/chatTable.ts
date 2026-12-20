@@ -1,16 +1,22 @@
 // Chat de la table : fenêtre repliable en bas à droite, historique (paroles et jets de dés) et menu « qui parle ». Seul fichier qui touche au DOM du chat ; les données sont dans src/table/chat.ts.
-import { pastillesDes, ajouterMessage, choixLocuteurs, heureMessage, locuteurDe, messageJet, messageTexte, type Locuteur, type MessageChat, type PastilleDe, type VerdictChat, type PersoTable } from '../table/chat'; // données du chat
-import { analyserTexte, avecSymbole, prochaineScene, TOUCHES_LONELOG, type Balise, type LigneLonelog } from '../table/lonelog'; // notation Lonelog
+import { pastillesDes, ajouterMessage, choixLocuteurs, locuteurDe, messageJet, messageTexte, type Locuteur, type MessageChat, type PastilleDe, type VerdictChat, type PersoTable } from '../table/chat'; // données du chat
+import { largeurChatBornee, LARGEUR_CHAT_MIN } from '../table/chat'; // largeur de la fenêtre
+import { avecSymbole, prochaineScene, TOUCHES_LONELOG } from '../table/lonelog'; // notation Lonelog
+import { creerMessage } from '../ui/messageChat'; // dessin d'un message
 import { resumer } from '../table/des'; // résumé d'un jet
 import type { ObjetJet } from '../table/jets'; // jets
 import type { EtatTable } from '../table/etat'; // état de la table
 import { byId } from '../ui/dom'; // recherche d'élément
-import { bibliotheque, surChangement, teinteDePerso } from '../state/pjAnneau'; // noms des personnages
+import { choisirAction, confirmer, saisirTexte } from '../ui/dialogue'; // boîtes
+import { showToast } from '../ui/toast'; // messages
+import { cloturer, renommerCourante } from '../table/sessions'; // sessions
+import { bibliotheque, surChangement } from '../state/pjAnneau'; // noms des personnages
 
 // Ce que la table fournit.
 export interface FournituresChat {
   etat: EtatTable; // état de la table
   sauver: () => void; // sauvegarde différée
+  surSessions?: () => void; // appelé quand les sessions changent (le menu « Sessions » se redessine)
 }
 
 // Ce que le chat rend à la table.
@@ -36,6 +42,9 @@ export function initChat(f: FournituresChat): ChatTable {
   const formulaire = byId<HTMLFormElement>('chat-saisie'); // formulaire d'envoi
   const modeBouton = byId<HTMLButtonElement>('chat-mode'); // interrupteur Lonelog / chat libre
   const touches = byId('chat-touches'); // rangée de symboles Lonelog
+  const poignee = document.createElement('div'); poignee.className = 'chat-poignee'; poignee.tabIndex = 0; poignee.setAttribute('role', 'separator'); poignee.setAttribute('aria-orientation', 'vertical'); poignee.setAttribute('aria-label', 'Largeur du chat (glisser, ou flèches gauche et droite)'); poignee.title = 'Glisser pour changer la largeur du chat';
+  fenetre.append(poignee);
+  const titre = byId('chat-titre'); // titre : la session en cours
   let nonLus = 0; // messages arrivés fenêtre fermée
   let signature = ''; // contenu actuel du menu (pour ne le refaire que s'il change)
 
@@ -56,70 +65,14 @@ export function initChat(f: FournituresChat): ChatTable {
     qui.value = locuteurDe(chat.quiCle, persos()).cle; // un personnage retiré de la table : retour au MJ
   };
 
-  // Une balise [N:Jonah|amical] en pastille ; une horloge ou une piste porte une jauge.
-  const pastille = (b: Balise): HTMLElement => {
-    const el = document.createElement('span');
-    el.className = `ll-balise ll-g-${b.genre.toLowerCase().replace(/[^a-z0-9]/g, '')}${b.reference ? ' ll-ref' : ''}`; // classe sûre
-    el.title = b.brut; // texte d'origine
-    const g = document.createElement('span'); g.className = 'll-genre'; g.textContent = `${b.reference ? '↗ ' : ''}${b.genre}`;
-    const n = document.createElement('span'); n.className = 'll-nom'; n.textContent = b.nom;
-    el.append(g, n);
-    if (b.champs.length > 0) { const c = document.createElement('span'); c.className = 'll-champs'; c.textContent = b.champs.join(' · '); el.append(c); }
-    if (b.progression) {
-      const p = b.progression, j = document.createElement('span'); j.className = 'll-jauge'; j.style.setProperty('--p', String(Math.max(0, Math.min(1, p.actuel / p.total))));
-      const t = document.createElement('span'); t.className = 'll-prog'; t.textContent = `${p.actuel}/${p.total}`;
-      el.append(j, t);
-    }
-    return el;
-  };
-
-  // Une ligne Lonelog : symbole dans la marge, puis le texte et ses balises.
-  const ligneLonelog = (l: LigneLonelog): HTMLElement => {
-    const d = document.createElement('div'); d.className = `ll-ligne ll-${l.type}${l.ton ? ` ton-${l.ton}` : ''}`;
-    if (l.symbole) { const sy = document.createElement('span'); sy.className = 'll-sym'; sy.textContent = l.symbole; d.append(sy); }
-    const corps = document.createElement('span'); corps.className = 'll-corps';
-    for (const seg of l.segments) {
-      if ('balise' in seg) corps.append(pastille(seg.balise));
-      else corps.append(document.createTextNode(seg.texte)); // jamais de HTML
-    }
-    d.append(corps);
-    return d;
-  };
-
   // Dessine un message à la fin de la liste.
-  const dessiner = (m: MessageChat): void => {
-    const lignes = chat.lonelog && !m.jet ? analyserTexte(m.texte) : []; // lignes reconnues (mode Lonelog)
-    const reconnu = lignes.some((l) => l.type !== 'texte'); // au moins un symbole Lonelog
-    const ligne = document.createElement('div'); ligne.className = `chat-msg chat-${m.qui.type}${m.jet ? ' chat-jet' : ''}${reconnu ? ' chat-ll' : ''}${lignes.length === 1 && lignes[0].type === 'scene' ? ' chat-ll-scene' : ''}`;
-    if (m.qui.type === 'perso' && m.qui.persoId) ligne.style.setProperty('--teinte', String(teinteDePerso(m.qui.persoId))); // couleur du personnage
-    if (ligne.classList.contains('chat-ll-scene')) { ligne.append(ligneLonelog(lignes[0])); liste.append(ligne); return; } // une scène est un séparateur : pas d'en-tête
-    const tete = document.createElement('div'); tete.className = 'chat-tete';
-    const nom = document.createElement('span'); nom.className = 'chat-nom'; nom.textContent = m.qui.nom;
-    const heure = document.createElement('span'); heure.className = 'chat-heure'; heure.textContent = heureMessage(m.t);
-    tete.append(nom, heure); ligne.append(tete);
-    if (m.jet) {
-      if (chat.lonelog) { const sy = document.createElement('span'); sy.className = 'll-sym'; sy.textContent = 'd:'; tete.insertBefore(sy, heure); } // un jet est une ligne d:
-      if (m.jet.verdict) ligne.classList.add('chat-auto');
-      for (const l of m.jet.lignes) { const d = document.createElement('div'); d.className = 'chat-detail'; d.textContent = l; ligne.append(d); }
-      if (m.jet.des) { // une pastille par dé
-        const zone = document.createElement('div'); zone.className = 'chat-des';
-        for (const p of m.jet.des) { const b = document.createElement('span'); b.className = `chat-de${p.genre === 'destin' ? ' destin' : ''}${p.ecarte ? ' ecarte' : ''}`; b.textContent = p.texte; zone.append(b); }
-        ligne.append(zone);
-      }
-      if (m.jet.verdict) { const v = document.createElement('div'); v.className = `chat-verdict ${m.jet.verdict.ok ? 'ok' : 'bad'}`; v.textContent = chat.lonelog ? `-> ${m.jet.verdict.texte}` : m.jet.verdict.texte; ligne.append(v); }
-      const t = document.createElement('div'); t.className = 'chat-total'; t.textContent = `Total : ${m.jet.total}`; ligne.append(t);
-    } else if (reconnu) {
-      for (const l of lignes) ligne.append(ligneLonelog(l)); // lignes Lonelog mises en forme
-    } else {
-      const c = document.createElement('div'); c.className = 'chat-corps'; c.textContent = m.texte; ligne.append(c);
-    }
-    liste.append(ligne);
-  };
+  const dessiner = (m: MessageChat): void => { liste.append(creerMessage(m, chat.lonelog)); };
   const enBas = (): void => { liste.scrollTop = liste.scrollHeight; };
   const toutDessiner = (): void => { liste.replaceChildren(); for (const m of chat.messages) dessiner(m); enBas(); };
 
   // Ajoute un message à l'historique et à l'écran.
   const poser = (m: MessageChat): void => {
+    if (chat.messages.length === 0 && chat.session.debut === 0) chat.session = { ...chat.session, debut: m.t }; // la session commence au premier message
     const avant = chat.messages.length;
     chat.messages = ajouterMessage(chat.messages, m);
     dessiner(m);
@@ -127,15 +80,25 @@ export function initChat(f: FournituresChat): ChatTable {
     enBas(); // toujours descendre au dernier message (pour ne rien rater)
     requestAnimationFrame(enBas); // et après la mise en page (étiquettes de dés plus hautes)
     if (!chat.ouvert) { nonLus++; majBadge(); }
-    f.sauver();
+    f.sauver(); f.surSessions?.(); // le compte de la session en cours est dans le menu Sessions
   };
 
   const majBadge = (): void => { badge.textContent = nonLus > 99 ? '99+' : String(nonLus); badge.hidden = nonLus === 0; bouton.setAttribute('aria-label', nonLus > 0 ? `Ouvrir le chat (${nonLus} non lu${nonLus > 1 ? 's' : ''})` : 'Ouvrir le chat'); };
+  // Largeur choisie (ordinateur et tablette) : la variable CSS pilote la fenêtre, la barre de dés et les boutons. Téléphone : largeur imposée par la feuille de style.
+  const etroit = window.matchMedia('(max-width: 699px)');
+  const appliquerLargeur = (): void => {
+    const app = byId('app');
+    if (chat.largeur > 0 && !etroit.matches) app.style.setProperty('--chat-largeur', `${largeurChatBornee(chat.largeur, window.innerWidth)}px`);
+    else app.style.removeProperty('--chat-largeur');
+    poignee.hidden = etroit.matches;
+  };
   const afficherEtat = (): void => {
     racine.classList.toggle('ouvert', chat.ouvert);
     byId('app').classList.toggle('chat-ouvert', chat.ouvert); // la barre de dés et les boutons font de la place
     fenetre.hidden = !chat.ouvert;
     modeBouton.setAttribute('aria-pressed', String(chat.lonelog)); // interrupteur
+    appliquerLargeur();
+    titre.textContent = chat.session.titre; // la session en cours
     touches.hidden = !chat.lonelog; // les symboles ne servent qu'en mode Lonelog
     bouton.setAttribute('aria-expanded', String(chat.ouvert));
   };
@@ -157,6 +120,44 @@ export function initChat(f: FournituresChat): ChatTable {
     const m = messageTexte(crypto.randomUUID(), Date.now(), locuteurDe(chat.quiCle, persos()).locuteur, saisie.value);
     if (!m) return; // rien d'écrit
     saisie.value = ''; poser(m); saisie.focus();
+  });
+
+  // Poignée : glisser (souris, doigt, stylet) ou flèches du clavier ; la largeur est gardée avec la table.
+  const regler = (l: number, fin: boolean): void => { chat.largeur = largeurChatBornee(l, window.innerWidth); appliquerLargeur(); if (fin) f.sauver(); };
+  poignee.addEventListener('pointerdown', (e) => {
+    e.preventDefault(); poignee.setPointerCapture(e.pointerId); poignee.classList.add('actif');
+    const bouge = (ev: PointerEvent): void => regler(window.innerWidth - ev.clientX, false); // la fenêtre est collée au bord droit
+    const fini = (): void => { poignee.classList.remove('actif'); poignee.removeEventListener('pointermove', bouge); poignee.removeEventListener('pointerup', fini); poignee.removeEventListener('pointercancel', fini); regler(chat.largeur || fenetre.getBoundingClientRect().width, true); };
+    poignee.addEventListener('pointermove', bouge); poignee.addEventListener('pointerup', fini); poignee.addEventListener('pointercancel', fini);
+  });
+  poignee.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    e.preventDefault(); e.stopPropagation();
+    const actuelle = chat.largeur || Math.max(LARGEUR_CHAT_MIN, fenetre.getBoundingClientRect().width);
+    regler(actuelle + (e.key === 'ArrowLeft' ? 24 : -24), true); // gauche = plus large
+  });
+  poignee.addEventListener('dblclick', () => { chat.largeur = 0; appliquerLargeur(); f.sauver(); }); // double clic : largeur d'origine
+  etroit.addEventListener('change', appliquerLargeur);
+  window.addEventListener('resize', appliquerLargeur);
+
+  // Menu de la session : clôturer (archive), renommer, vider.
+  byId('chat-menu').addEventListener('click', () => {
+    void (async () => {
+      const a = await choisirAction(`Session « ${chat.session.titre} »`, ['Clôturer la session (l\'archiver)', 'Renommer la session', 'Vider le chat (sans archive)']);
+      if (a === 0) {
+        if (chat.messages.length === 0) { showToast('La session est vide : rien à archiver.', 'ok'); return; }
+        const r = cloturer(chat.session, chat.messages, chat.sessions, crypto.randomUUID(), Date.now());
+        const ancien = chat.session.titre;
+        chat.session = r.courante; chat.messages = r.messages; chat.sessions = r.archives; nonLus = 0;
+        toutDessiner(); afficherEtat(); majBadge(); f.sauver(); f.surSessions?.();
+        showToast(`« ${ancien} » archivée. Elle est dans le menu Sessions. Nouvelle : ${chat.session.titre}.`, 'ok');
+      } else if (a === 1) {
+        const n = await saisirTexte('Renommer la session', chat.session.titre);
+        if (n !== null) { chat.session = renommerCourante(chat.session, n); afficherEtat(); f.sauver(); f.surSessions?.(); }
+      } else if (a === 2 && (await confirmer('Vider le chat ?', 'Tous les messages de la session en cours seront effacés, sans archive. C\'est définitif.', 'Vider'))) {
+        chat.messages = []; nonLus = 0; toutDessiner(); majBadge(); f.sauver(); f.surSessions?.();
+      }
+    })();
   });
 
   // Interrupteur Lonelog / chat libre : l'historique est redessiné, rien n'est perdu.

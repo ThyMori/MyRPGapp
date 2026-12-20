@@ -1,9 +1,12 @@
 // Chat de la table : l'historique de ce qui se dit et se joue (paroles, jets de dés). Pur, sans DOM, sérialisable : séparé de l'affichage pour une future synchro multi-joueurs.
 
 import { texteValeur, type DeTire } from './des'; // dés
+import { nettoyerArchives, nettoyerCourante, sessionDepart, type SessionArchivee, type SessionEnCours } from './sessions'; // sessions
 
 export const CHAT_MAX = 500; // plafond de messages gardés (les plus anciens tombent)
 export const TEXTE_MAX = 2000; // longueur maximale d'un message
+export const LARGEUR_CHAT_MIN = 280; // largeur minimale de la fenêtre (px)
+export const LARGEUR_CHAT_MAX = 900; // largeur maximale de la fenêtre (px)
 export const NOM_LOC_MAX = 60; // longueur maximale d'un nom de locuteur
 
 // Qui parle : le MJ, la méta (hors personnage), ou un personnage de la table.
@@ -45,7 +48,10 @@ export interface EtatChat {
   messages: MessageChat[]; // l'historique, du plus ancien au plus récent
   ouvert: boolean; // fenêtre dépliée ?
   quiCle: string; // locuteur choisi : « mj », « meta » ou l'identifiant d'un personnage
+  largeur: number; // largeur choisie de la fenêtre dépliée, en px (0 = largeur d'origine)
   lonelog: boolean; // mode Lonelog (lignes reconnues et mises en forme) ; faux = chat libre
+  session: SessionEnCours; // la session en cours (ses messages sont `messages`)
+  sessions: SessionArchivee[]; // les sessions closes, archivées, du plus ancien au plus récent
 }
 
 export const CLE_MJ = 'mj'; // clé du locuteur MJ
@@ -53,7 +59,7 @@ export const CLE_META = 'meta'; // clé du locuteur méta
 
 // L'état d'un chat neuf.
 export function etatChatDepart(): EtatChat {
-  return { messages: [], ouvert: false, quiCle: CLE_MJ, lonelog: true }; // fenêtre repliée, le MJ parle
+  return { messages: [], ouvert: false, quiCle: CLE_MJ, largeur: 0, lonelog: true, session: sessionDepart(1, 0), sessions: [] }; // fenêtre repliée, le MJ parle
 }
 
 // Un personnage posé sur la table (fiche ou jeton).
@@ -163,7 +169,10 @@ export function nettoyerChat(brut: unknown): EtatChat {
     messages: nettoyerMessages(o.messages),
     ouvert: typeof o.ouvert === 'boolean' ? o.ouvert : base.ouvert,
     quiCle: typeof o.quiCle === 'string' && o.quiCle !== '' ? o.quiCle.slice(0, 80) : base.quiCle,
+    largeur: typeof o.largeur === 'number' && Number.isFinite(o.largeur) && o.largeur > 0 ? Math.max(LARGEUR_CHAT_MIN, Math.min(LARGEUR_CHAT_MAX, Math.round(o.largeur))) : 0, // largeur choisie
     lonelog: typeof o.lonelog === 'boolean' ? o.lonelog : base.lonelog, // mode Lonelog
+    session: nettoyerCourante(o.session), // session en cours
+    sessions: nettoyerArchives(o.sessions), // archives
   };
 }
 
@@ -172,4 +181,11 @@ export function heureMessage(t: number): string {
   const d = new Date(t);
   if (Number.isNaN(d.getTime())) return '';
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
+// Une largeur de fenêtre bornée : jamais sous le minimum, jamais plus que le maximum ni que 70 % de l'écran (sauf si l'écran est plus étroit que le minimum).
+export function largeurChatBornee(largeur: number, ecran: number): number {
+  const haut = Math.max(LARGEUR_CHAT_MIN, Math.min(LARGEUR_CHAT_MAX, Math.floor(ecran * 0.7)));
+  const l = Number.isFinite(largeur) ? Math.round(largeur) : LARGEUR_CHAT_MIN;
+  return Math.max(LARGEUR_CHAT_MIN, Math.min(haut, l));
 }

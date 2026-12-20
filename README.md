@@ -200,3 +200,9 @@ Le chat reconnaît la notation **Lonelog** (spécification de Roberto Bisceglie,
 - **Saisie** : rangée de touches `@ ? d: -> =>`, `[ ]`, `( )` et `S` (scène suivante) au-dessus du champ ; un symbole tapé à la main marche aussi ; une ligne sans symbole reste une parole.
 - Un jet de dés s'affiche comme une ligne `d:` suivie de `->` et du verdict.
 Code : `src/table/lonelog.ts` (pur, testé), `src/screens/chatTable.ts` (DOM). Étapes suivantes : sessions (nouvelle, clôturer, archiver, vider), balises complétées et panneau Suivi, export/import Markdown, add-ons combat et ressources, puis oracles.
+
+### Sessions du chat et largeur réglable (0.111.0)
+- **Menu ⋯ du chat** : **Clôturer la session** (elle est **archivée** avec ses messages et une nouvelle commence : « Session 2 »…), **Renommer la session**, **Vider le chat** (efface la session en cours **sans** archive, avec confirmation). Le titre de la session est en haut du chat. Une session vide n'est pas archivée.
+- **Menu Sessions** (volet de gauche) : la session en cours et les sessions archivées (la plus récente d'abord) ; toucher une session la **lit** (fenêtre en lecture seule, même mise en forme Lonelog), ⋯ pour **renommer** ou **supprimer**. 100 sessions gardées au plus.
+- **Largeur du chat** : poignée sur le bord gauche de la fenêtre dépliée (souris, doigt, stylet ; flèches gauche/droite au clavier ; double clic = largeur d'origine). Bornée de 280 px à 70 % de l'écran (900 px au plus), **gardée avec la table**. Sur téléphone la largeur reste imposée.
+Code : `src/table/sessions.ts` (pur, testé), `src/screens/sessionsTable.ts` (menu et lecture), `src/ui/messageChat.ts` (dessin d'un message, partagé), `src/screens/chatTable.ts`.

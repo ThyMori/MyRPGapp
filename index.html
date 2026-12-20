@@ -163,6 +163,13 @@
               <div class="cartes-arbre" id="voyage-liste"></div>
             </div>
           </details>
+          <!-- Section « Sessions » : les sessions du chat clôturées (archivées), à relire -->
+          <details class="section">
+            <summary>Sessions</summary>
+            <div class="section-corps">
+              <div class="cartes-arbre" id="sessions-liste"></div>
+            </div>
+          </details>
         </nav>
         <footer class="volet-pied">
           <button class="btn" type="button" id="btn-maj">Chercher une mise à jour</button>
@@ -222,8 +229,9 @@
         <section class="chat" id="chat" aria-label="Chat de la table">
           <div class="chat-fenetre" id="chat-fenetre" hidden>
             <header class="chat-entete">
-              <h2>Historique</h2>
+              <h2 id="chat-titre">Historique</h2>
               <button class="chat-mode" id="chat-mode" type="button" aria-pressed="true" title="Mode Lonelog : les lignes @ ? d: -> => sont reconnues et mises en forme. Éteint : chat libre.">Lonelog</button>
+              <button class="icon-btn chat-menu" id="chat-menu" type="button" aria-label="Session : clôturer, renommer, vider" title="Session : clôturer, renommer, vider">⋯</button>
               <button class="icon-btn chat-fermer" id="chat-fermer" type="button" aria-label="Replier le chat" title="Replier le chat">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
               </button>
