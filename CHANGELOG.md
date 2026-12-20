@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.114.0 — 2026-12-20
+- tables multiples : créer, ouvrir, renommer, dupliquer, supprimer, exporter en fichier, importer
+
 ## 0.113.0 — 2026-12-20
 - Chat Lonelog : combat branché sur la table (acteurs posés, @(Nom) automatique, manches Roster) et instantané des ressources
 

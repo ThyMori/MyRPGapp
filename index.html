@@ -65,6 +65,20 @@
         </header>
         <nav class="volet-contenu" id="volet-contenu" aria-label="Contenu du menu">
           <!-- Sections du menu : repliées au démarrage (pas d'attribut « open »). -->
+          <!-- Section « Tables » : plusieurs parties (créer, ouvrir, renommer, dupliquer, exporter, importer, supprimer) -->
+          <details class="section">
+            <summary>Tables</summary>
+            <div class="section-corps">
+              <div class="cartes-tete">
+                <p class="section-titre cartes-lieu-ligne">Mes parties</p>
+                <button class="icon-btn" type="button" id="btn-table-importer" title="Importer une table (fichier .myrpgapp.json)" aria-label="Importer une table">⬆</button>
+                <button class="icon-btn" type="button" id="btn-table-nouvelle" title="Nouvelle table" aria-label="Nouvelle table">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+                </button>
+              </div>
+              <div class="cartes-arbre" id="tables-liste"></div>
+            </div>
+          </details>
           <!-- Section « Table » : le choix de la texture. -->
           <details class="section">
             <summary>Table</summary>

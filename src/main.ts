@@ -15,6 +15,7 @@ import { initVoletCartes } from './ui/voletCartes'; // section Cartes du volet
 import { initVoletPj } from './ui/voletPj'; // section Personnages › PJ du volet
 import { initVoletPnj } from './ui/voletPnj'; // section Personnages › PNJ du volet
 import { initVoletVoyage } from './ui/voletVoyage'; // menu Voyage
+import { initVoletTables } from './ui/voletTables'; // menu Tables
 import { VERSION } from './version'; // numéro de version
 
 // Fonctions posées par le script de sécurité de index.html.
@@ -34,6 +35,7 @@ try {
   initVoletPj(); // personnages : fiches de PJ
   initVoletPnj(); // personnages : adversaires et PNJ
   initVoletVoyage(); // voyages : fiches de voyage
+  initVoletTables(); // tables : plusieurs parties, export, import
   byId('btn-maj').addEventListener('click', () => void updateAndReload()); // « Chercher une mise à jour »
   document.addEventListener('gesturestart', (e) => e.preventDefault()); // iPhone : pas de zoom par pincement
   void registerServiceWorker(); // mode hors ligne
