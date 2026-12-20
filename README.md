@@ -232,7 +232,8 @@ Chaque message de la **session en cours** a un petit **⋯** à droite de son en
 
 ### Oracles (0.117.0)
 - Menu de gauche **Oracles** : les oracles sont rangés par univers puis par thème. Un clic sur un oracle ouvre sa **feuille** ; le petit glyphe 🎲 de la feuille le lance (boîte de question, puis résultat dans le chat).
-- Un oracle se **glisse sur la table** comme n'importe quel autre élément (appui long : lancer, placer, plus grand/petit, devant/derrière, retirer). La feuille posée garde son glyphe ; **glisser ce glyphe sur le chat** (fenêtre ou bouton) lance l'oracle tout seul et écrit le résultat en lignes Lonelog (`? question ?` puis `-> réponse`). La question est celle en cours d'écriture dans le chat si elle commence par `?`.
+- Pour le Oui/Non, la **probabilité se choisit avant le lancer** (boutons sur la feuille, ou dans la boîte de question).
+- Un oracle se **glisse sur la table** comme n'importe quel autre élément (appui long : lancer, placer, plus grand/petit, devant/derrière, retirer). La feuille posée garde son glyphe ; **glisser ce glyphe sur le chat** (fenêtre ou bouton) ouvre la boîte de question (et de probabilité) puis écrit le résultat en lignes Lonelog (`? question ?` puis `-> réponse`). La question est celle en cours d'écriture dans le chat si elle commence par `?`.
 - Intégrés : Oui/Non du mode Arpenteur de L'Anneau Unique (dé du Destin jeté dans le bac, 5 probabilités, rune de Gandalf et Œil = « et… »), et trois tables génériques écrites pour l'appli (Oui/Non « mais/et », pile ou face, intensité). Aucun texte de livre n'est recopié.
 - On peut **créer, modifier, dupliquer, exporter et importer** ses oracles (fichier JSON). Ils sont propres à l'appareil, pas à une table.
 - Crédit : notation Lonelog de Roberto Bisceglie (CC BY-SA 4.0), traduction française d'Eilir Mistwind.

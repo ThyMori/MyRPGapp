@@ -573,6 +573,8 @@ body.glisse-carte { cursor: grabbing; user-select: none; -webkit-user-select: no
 .oracle-glyphe { flex: none; width: 44px; height: 44px; font-size: 1.5rem; display: grid; place-items: center; padding: 0; cursor: grab; color: var(--accent-ink); background: var(--accent); border: 2px solid var(--accent-strong); border-radius: 10px; touch-action: none; }
 .oracle-feuille-liste { margin: 0; padding-left: 1.6em; overflow: auto; font-size: 0.85rem; min-height: 0; }
 .oracle-feuille-liste.sans-numero { list-style: none; padding-left: 0; }
+.oracle-proba-bouton { min-height: 44px; margin: 1px 0; font-size: 0.8rem; }
+.oracle-proba-bouton[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
 .objet-oracle { position: absolute; box-shadow: 0 6px 24px var(--shade); touch-action: none; }
 .objet-oracle > .oracle-feuille { width: 360px; height: 450px; transform-origin: 0 0; }
 .carte-fantome.cible-depot { border-color: var(--accent-strong); background-color: var(--accent); }
