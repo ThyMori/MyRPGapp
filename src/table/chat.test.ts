@@ -1,6 +1,6 @@
 // Tests du chat de la table.
 import { describe, expect, it } from 'vitest';
-import { CHAT_MAX, ajouterMessage, choixLocuteurs, etatChatDepart, locuteurDe, messageJet, messageTexte, nettoyerChat } from './chat';
+import { CHAT_MAX, largeurChatBornee, ajouterMessage, choixLocuteurs, etatChatDepart, locuteurDe, messageJet, messageTexte, nettoyerChat } from './chat';
 import { nettoyerEtat } from './etat';
 
 const mj = { type: 'mj' as const, nom: 'MJ' };
@@ -42,6 +42,16 @@ describe('chat de la table', () => {
     expect(etatChatDepart().lonelog).toBe(true);
     expect(nettoyerChat({ lonelog: false }).lonelog).toBe(false);
     expect(nettoyerChat({ lonelog: 'non' }).lonelog).toBe(true);
+  });
+  it('borne la largeur de la fenêtre et la nettoie', () => {
+    expect(largeurChatBornee(100, 1280)).toBe(280);
+    expect(largeurChatBornee(2000, 1280)).toBe(896);
+    expect(largeurChatBornee(2000, 3000)).toBe(900);
+    expect(largeurChatBornee(450, 1280)).toBe(450);
+    expect(largeurChatBornee(NaN, 1280)).toBe(280);
+    expect(nettoyerChat({ largeur: 5000 }).largeur).toBe(900);
+    expect(nettoyerChat({ largeur: 'x' }).largeur).toBe(0);
+    expect(etatChatDepart().largeur).toBe(0);
   });
   it('est sauvegardé avec la table', () => {
     const e = nettoyerEtat({ chat: { messages: [{ id: 'a', t: 1, qui: { type: 'mj', nom: 'MJ' }, texte: 'Bonjour' }] } });

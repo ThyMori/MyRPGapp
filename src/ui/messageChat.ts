@@ -1,0 +1,64 @@
+// Dessin d'un message du chat (parole, ligne Lonelog ou jet de dés) : partagé par le chat et par la lecture d'une session archivée. Le texte passe toujours par textContent.
+import { heureMessage, type MessageChat } from '../table/chat'; // messages
+import { analyserTexte, type Balise, type LigneLonelog } from '../table/lonelog'; // notation Lonelog
+import { teinteDePerso } from '../state/pjAnneau'; // couleur d'un personnage
+
+// Une balise [N:Jonah|amical] en pastille ; une horloge ou une piste porte une jauge.
+function pastille(b: Balise): HTMLElement {
+  const el = document.createElement('span');
+  el.className = `ll-balise ll-g-${b.genre.toLowerCase().replace(/[^a-z0-9]/g, '')}${b.reference ? ' ll-ref' : ''}`; // classe sûre
+  el.title = b.brut; // texte d'origine
+  const g = document.createElement('span'); g.className = 'll-genre'; g.textContent = `${b.reference ? '↗ ' : ''}${b.genre}`;
+  const n = document.createElement('span'); n.className = 'll-nom'; n.textContent = b.nom;
+  el.append(g, n);
+  if (b.champs.length > 0) { const c = document.createElement('span'); c.className = 'll-champs'; c.textContent = b.champs.join(' · '); el.append(c); }
+  if (b.progression) {
+    const p = b.progression, j = document.createElement('span'); j.className = 'll-jauge'; j.style.setProperty('--p', String(Math.max(0, Math.min(1, p.actuel / p.total))));
+    const t = document.createElement('span'); t.className = 'll-prog'; t.textContent = `${p.actuel}/${p.total}`;
+    el.append(j, t);
+  }
+  return el;
+}
+
+// Une ligne Lonelog : symbole dans la marge, puis le texte et ses balises.
+function ligneLonelog(l: LigneLonelog): HTMLElement {
+  const d = document.createElement('div'); d.className = `ll-ligne ll-${l.type}${l.ton ? ` ton-${l.ton}` : ''}`;
+  if (l.symbole) { const sy = document.createElement('span'); sy.className = 'll-sym'; sy.textContent = l.symbole; d.append(sy); }
+  const corps = document.createElement('span'); corps.className = 'll-corps';
+  for (const seg of l.segments) {
+    if ('balise' in seg) corps.append(pastille(seg.balise));
+    else corps.append(document.createTextNode(seg.texte)); // jamais de HTML
+  }
+  d.append(corps);
+  return d;
+}
+
+// Le message dessiné (dans le mode demandé : Lonelog ou chat libre).
+export function creerMessage(m: MessageChat, lonelog: boolean): HTMLElement {
+  const lignes = lonelog && !m.jet ? analyserTexte(m.texte) : []; // lignes reconnues (mode Lonelog)
+  const reconnu = lignes.some((l) => l.type !== 'texte'); // au moins un symbole Lonelog
+  const ligne = document.createElement('div'); ligne.className = `chat-msg chat-${m.qui.type}${m.jet ? ' chat-jet' : ''}${reconnu ? ' chat-ll' : ''}${lignes.length === 1 && lignes[0].type === 'scene' ? ' chat-ll-scene' : ''}`;
+  if (m.qui.type === 'perso' && m.qui.persoId) ligne.style.setProperty('--teinte', String(teinteDePerso(m.qui.persoId))); // couleur du personnage
+  if (ligne.classList.contains('chat-ll-scene')) { ligne.append(ligneLonelog(lignes[0])); return ligne; } // une scène est un séparateur : pas d'en-tête
+  const tete = document.createElement('div'); tete.className = 'chat-tete';
+  const nom = document.createElement('span'); nom.className = 'chat-nom'; nom.textContent = m.qui.nom;
+  const heure = document.createElement('span'); heure.className = 'chat-heure'; heure.textContent = heureMessage(m.t);
+  tete.append(nom, heure); ligne.append(tete);
+  if (m.jet) {
+    if (lonelog) { const sy = document.createElement('span'); sy.className = 'll-sym'; sy.textContent = 'd:'; tete.insertBefore(sy, heure); } // un jet est une ligne d:
+    if (m.jet.verdict) ligne.classList.add('chat-auto');
+    for (const l of m.jet.lignes) { const d = document.createElement('div'); d.className = 'chat-detail'; d.textContent = l; ligne.append(d); }
+    if (m.jet.des) { // une pastille par dé
+      const zone = document.createElement('div'); zone.className = 'chat-des';
+      for (const p of m.jet.des) { const b = document.createElement('span'); b.className = `chat-de${p.genre === 'destin' ? ' destin' : ''}${p.ecarte ? ' ecarte' : ''}`; b.textContent = p.texte; zone.append(b); }
+      ligne.append(zone);
+    }
+    if (m.jet.verdict) { const v = document.createElement('div'); v.className = `chat-verdict ${m.jet.verdict.ok ? 'ok' : 'bad'}`; v.textContent = lonelog ? `-> ${m.jet.verdict.texte}` : m.jet.verdict.texte; ligne.append(v); }
+    const t = document.createElement('div'); t.className = 'chat-total'; t.textContent = `Total : ${m.jet.total}`; ligne.append(t);
+  } else if (reconnu) {
+    for (const l of lignes) ligne.append(ligneLonelog(l)); // lignes Lonelog mises en forme
+  } else {
+    const c = document.createElement('div'); c.className = 'chat-corps'; c.textContent = m.texte; ligne.append(c);
+  }
+  return ligne;
+}

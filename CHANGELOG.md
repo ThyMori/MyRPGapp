@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.111.0 — 2026-12-20
+- Chat : sessions (clôturer et archiver, vider, renommer), menu Sessions du volet, largeur du chat réglable
+
 ## 0.110.0 — 2026-12-20
 - Chat : mode Lonelog (symboles @ ? d: -> =>, scènes, balises, notes méta, dialogues, combat) avec interrupteur chat libre
 
