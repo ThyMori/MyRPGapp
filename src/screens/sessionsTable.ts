@@ -1,6 +1,9 @@
 // Menu « Sessions » du volet : les sessions du chat clôturées (archivées), à relire, renommer ou supprimer. Les données sont dans src/table/sessions.ts.
 import type { EtatTable } from '../table/etat'; // état de la table
-import { recentesD, renommerArchive, supprimerArchive, type SessionArchivee } from '../table/sessions'; // sessions
+import { importerSessions, recentesD, renommerArchive, supprimerArchive, type SessionArchivee } from '../table/sessions'; // sessions
+import { depuisTexte } from '../table/exportLonelog'; // import
+import { exporterSession } from './exportSessions'; // export
+import { choisirFichierTexte } from '../ui/telecharger'; // lecture d'un fichier
 import { choisirAction, confirmer, saisirTexte } from '../ui/dialogue'; // boîtes
 import { byId, el } from '../ui/dom'; // éléments
 import { creerMessage } from '../ui/messageChat'; // dessin d'un message
@@ -36,9 +39,10 @@ export function initSessions(f: FournituresSessions): SessionsTable {
   };
 
   const actions = async (s: SessionArchivee): Promise<void> => {
-    const a = await choisirAction(`Session « ${s.titre} »`, ['Lire la session', 'Renommer', 'Supprimer']);
+    const a = await choisirAction(`Session « ${s.titre} »`, ['Lire la session', 'Renommer', 'Supprimer', 'Exporter (Markdown)', 'Exporter (carnet papier)']);
     if (a === 0) lire(s);
     else if (a === 1) { const n = await saisirTexte('Renommer la session', s.titre); if (n !== null) { chat.sessions = renommerArchive(chat.sessions, s.id, n); f.sauver(); dessiner(); } }
+    else if (a === 3 || a === 4) exporterSession([s], s.titre, a === 3 ? 'markdown' : 'carnet');
     else if (a === 2 && (await confirmer('Supprimer la session ?', `« ${s.titre} » sera supprimée avec ses ${s.messages.length} messages. C'est définitif.`, 'Supprimer'))) { chat.sessions = supprimerArchive(chat.sessions, s.id); f.sauver(); dessiner(); showToast('Session supprimée.', 'ok'); }
   };
 
@@ -57,6 +61,28 @@ export function initSessions(f: FournituresSessions): SessionsTable {
     }
     if (chat.sessions.length === 0) liste.append(el('p', 'section-titre', 'Aucune session archivée : « Clôturer la session » dans le menu ⋯ du chat.'));
   }
+  // Tout exporter : les sessions archivées puis la session en cours.
+  byId('btn-sessions-exporter').addEventListener('click', () => {
+    void (async () => {
+      const toutes = [...chat.sessions.map((x) => ({ titre: x.titre, debut: x.debut, fin: x.fin, messages: x.messages })), ...(chat.messages.length > 0 ? [{ titre: chat.session.titre, debut: chat.session.debut, fin: Date.now(), messages: chat.messages }] : [])];
+      if (toutes.length === 0) { showToast('Rien à exporter : le journal est vide.', 'ok'); return; }
+      const a = await choisirAction('Exporter tout le journal', ['Markdown (.md)', 'Carnet papier (.txt)']);
+      if (a !== null) exporterSession(toutes, 'Journal de la table', a === 0 ? 'markdown' : 'carnet');
+    })();
+  });
+  // Importer un journal Lonelog : les sessions arrivent dans les archives.
+  byId('btn-sessions-importer').addEventListener('click', () => {
+    void (async () => {
+      const fichier = await choisirFichierTexte(); if (!fichier) return;
+      const r = depuisTexte(fichier.texte, () => crypto.randomUUID(), Date.now());
+      if (!r) { showToast('Fichier trop gros (2 Mo au plus).', 'error'); return; }
+      if (r.sessions.length === 0) { showToast('Aucune ligne Lonelog trouvée dans ce fichier.', 'error'); return; }
+      const n = r.sessions.length, lignes = r.sessions.reduce((t, x) => t + x.messages.length, 0);
+      if (!(await confirmer('Importer ce journal ?', `« ${r.titre} » : ${n} session${n > 1 ? 's' : ''}, ${lignes} lignes. Elles seront ajoutées aux sessions archivées (rien n'est remplacé).`, 'Importer'))) return;
+      chat.sessions = importerSessions(chat.sessions, r.sessions, () => crypto.randomUUID()); f.sauver(); dessiner();
+      showToast(`${n} session${n > 1 ? 's' : ''} importée${n > 1 ? 's' : ''}.`, 'ok');
+    })();
+  });
   dessiner();
   return { rafraichir: dessiner };
 }

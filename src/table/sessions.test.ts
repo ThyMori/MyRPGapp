@@ -1,7 +1,7 @@
 // Tests des sessions du chat.
 import { describe, expect, it } from 'vitest';
 import type { MessageChat } from './chat';
-import { cloturer, nettoyerArchives, nettoyerCourante, recentesD, renommerArchive, renommerCourante, sessionDepart, SESSIONS_MAX, supprimerArchive, titreSur } from './sessions';
+import { importerSessions, cloturer, nettoyerArchives, nettoyerCourante, recentesD, renommerArchive, renommerCourante, sessionDepart, SESSIONS_MAX, supprimerArchive, titreSur } from './sessions';
 
 const m = (id: string): MessageChat => ({ id, t: 1, qui: { type: 'mj', nom: 'MJ' }, texte: id });
 
@@ -45,5 +45,13 @@ describe('sessions du chat', () => {
     expect(a[0].messages).toHaveLength(1);
     expect(a[1].messages).toEqual([]);
     expect(nettoyerArchives('rien')).toEqual([]);
+  });
+  it('importe des sessions à la suite des archives', () => {
+    let n = 0;
+    const a = cloturer(sessionDepart(1, 0), [m('a')], [], 'x', 5).archives;
+    const r = importerSessions(a, [{ titre: 'Prologue', debut: 1, fin: 2, messages: [m('b')] }, { titre: '', debut: 0, fin: 0, messages: [m('c')] }], () => `n${n++}`);
+    expect(r.map((s) => s.id)).toEqual(['x', 'n0', 'n1']);
+    expect(r[1]).toMatchObject({ numero: 2, titre: 'Prologue' });
+    expect(r[2].titre).toBe('Session 3');
   });
 });

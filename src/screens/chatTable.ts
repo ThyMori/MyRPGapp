@@ -2,7 +2,9 @@
 import { pastillesDes, ajouterMessage, choixLocuteurs, locuteurDe, messageJet, messageTexte, type Locuteur, type MessageChat, type PastilleDe, type VerdictChat, type PersoTable } from '../table/chat'; // données du chat
 import { largeurChatBornee, LARGEUR_CHAT_MIN } from '../table/chat'; // largeur de la fenêtre
 import { avecSymbole, prochaineScene, TOUCHES_LONELOG } from '../table/lonelog'; // notation Lonelog
-import { creerMessage } from '../ui/messageChat'; // dessin d'un message
+import { creerMessage, pastille } from '../ui/messageChat'; // dessin d'un message
+import { calculerSuivi, completer, elementsDe, versBalise, type Suivi } from '../table/suivi'; // suivi des balises
+import { exporterSession } from './exportSessions'; // export d'une session
 import { resumer } from '../table/des'; // résumé d'un jet
 import type { ObjetJet } from '../table/jets'; // jets
 import type { EtatTable } from '../table/etat'; // état de la table
@@ -44,6 +46,9 @@ export function initChat(f: FournituresChat): ChatTable {
   const touches = byId('chat-touches'); // rangée de symboles Lonelog
   const poignee = document.createElement('div'); poignee.className = 'chat-poignee'; poignee.tabIndex = 0; poignee.setAttribute('role', 'separator'); poignee.setAttribute('aria-orientation', 'vertical'); poignee.setAttribute('aria-label', 'Largeur du chat (glisser, ou flèches gauche et droite)'); poignee.title = 'Glisser pour changer la largeur du chat';
   fenetre.append(poignee);
+  const panneauSuivi = byId('chat-suivi'); // panneau Suivi
+  const suiviBouton = byId<HTMLButtonElement>('chat-suivi-bouton'); // bouton Suivi
+  const suggestions = byId('chat-suggestions'); // complétion des balises
   const titre = byId('chat-titre'); // titre : la session en cours
   let nonLus = 0; // messages arrivés fenêtre fermée
   let signature = ''; // contenu actuel du menu (pour ne le refaire que s'il change)
@@ -80,7 +85,7 @@ export function initChat(f: FournituresChat): ChatTable {
     enBas(); // toujours descendre au dernier message (pour ne rien rater)
     requestAnimationFrame(enBas); // et après la mise en page (étiquettes de dés plus hautes)
     if (!chat.ouvert) { nonLus++; majBadge(); }
-    f.sauver(); f.surSessions?.(); // le compte de la session en cours est dans le menu Sessions
+    if (suiviOuvert) dessinerSuivi(); f.sauver(); f.surSessions?.(); // le compte de la session en cours est dans le menu Sessions
   };
 
   const majBadge = (): void => { badge.textContent = nonLus > 99 ? '99+' : String(nonLus); badge.hidden = nonLus === 0; bouton.setAttribute('aria-label', nonLus > 0 ? `Ouvrir le chat (${nonLus} non lu${nonLus > 1 ? 's' : ''})` : 'Ouvrir le chat'); };
@@ -140,10 +145,61 @@ export function initChat(f: FournituresChat): ChatTable {
   etroit.addEventListener('change', appliquerLargeur);
   window.addEventListener('resize', appliquerLargeur);
 
+  // Suivi : l'état courant des balises, relu dans le journal (sessions archivées puis session en cours).
+  let suiviCache: { cle: string; suivi: Suivi } | null = null;
+  const suiviActuel = (): Suivi => {
+    const cle = `${chat.sessions.length}:${chat.sessions[chat.sessions.length - 1]?.id ?? ''}:${chat.messages.length}:${chat.messages[chat.messages.length - 1]?.id ?? ''}`;
+    if (suiviCache?.cle !== cle) suiviCache = { cle, suivi: calculerSuivi([...chat.sessions.flatMap((x) => x.messages), ...chat.messages].map((m) => m.texte)) };
+    return suiviCache.suivi;
+  };
+  const GROUPES_SUIVI: readonly { titre: string; genres: string[] }[] = [
+    { titre: 'Horloges, pistes et compteurs', genres: ['Horloge', 'Piste', 'Compteur', 'E'] },
+    { titre: 'Fils conducteurs', genres: ['Fil'] },
+    { titre: 'Personnages joueurs', genres: ['PJ'] },
+    { titre: 'PNJ', genres: ['N'] },
+    { titre: 'Lieux', genres: ['L'] },
+    { titre: 'Adversaires', genres: ['F'] },
+    { titre: 'Inventaire et richesse', genres: ['Inv', 'Wealth'] },
+  ];
+  let suiviOuvert = false;
+  const dessinerSuivi = (): void => {
+    panneauSuivi.replaceChildren();
+    const suivi = suiviActuel();
+    let vide = true;
+    for (const g of GROUPES_SUIVI) {
+      const els = elementsDe(suivi, ...g.genres);
+      if (els.length === 0) continue;
+      vide = false;
+      const zone = document.createElement('div'); zone.className = 'chat-suivi-groupe';
+      const h = document.createElement('h3'); h.textContent = g.titre; zone.append(h);
+      for (const e of els) { const p = pastille(versBalise(e)); if (e.ferme) p.classList.add('ll-ferme'); zone.append(p); }
+      panneauSuivi.append(zone);
+    }
+    if (vide) { const p = document.createElement('p'); p.textContent = 'Rien à suivre pour l\'instant. Écris des balises, par exemple [N:Jonah|amical] ou [Horloge:Alerte 2/6].'; panneauSuivi.append(p); }
+  };
+  const reglerSuivi = (ouvert: boolean): void => { suiviOuvert = ouvert; panneauSuivi.hidden = !ouvert; suiviBouton.setAttribute('aria-pressed', String(ouvert)); if (ouvert) dessinerSuivi(); };
+  suiviBouton.addEventListener('click', () => reglerSuivi(!suiviOuvert));
+
+  // Complétion : dans un crochet ouvert, propose les genres puis les noms déjà vus.
+  const proposer = (): void => {
+    suggestions.replaceChildren();
+    const pos = saisie.selectionStart ?? saisie.value.length;
+    const c = chat.lonelog ? completer(saisie.value, pos, suiviActuel()) : null;
+    suggestions.hidden = !c;
+    if (!c) return;
+    for (const prop of c.propositions) {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'chat-suggestion'; b.textContent = prop;
+      b.addEventListener('pointerdown', (e) => e.preventDefault()); // garde le focus dans la zone d'écriture
+      b.addEventListener('click', () => { const v = saisie.value.slice(0, c.debut) + prop + saisie.value.slice(pos); saisie.value = v; const cur = c.debut + prop.length; saisie.focus(); saisie.setSelectionRange(cur, cur); proposer(); });
+      suggestions.append(b);
+    }
+  };
+  saisie.addEventListener('input', proposer); saisie.addEventListener('click', proposer); saisie.addEventListener('keyup', (e) => { if (e.key.startsWith('Arrow') || e.key === 'Home' || e.key === 'End') proposer(); });
+
   // Menu de la session : clôturer (archive), renommer, vider.
   byId('chat-menu').addEventListener('click', () => {
     void (async () => {
-      const a = await choisirAction(`Session « ${chat.session.titre} »`, ['Clôturer la session (l\'archiver)', 'Renommer la session', 'Vider le chat (sans archive)']);
+      const a = await choisirAction(`Session « ${chat.session.titre} »`, ['Clôturer la session (l\'archiver)', 'Renommer la session', 'Vider le chat (sans archive)', 'Exporter la session (Markdown)', 'Exporter la session (carnet papier)']);
       if (a === 0) {
         if (chat.messages.length === 0) { showToast('La session est vide : rien à archiver.', 'ok'); return; }
         const r = cloturer(chat.session, chat.messages, chat.sessions, crypto.randomUUID(), Date.now());
@@ -156,6 +212,9 @@ export function initChat(f: FournituresChat): ChatTable {
         if (n !== null) { chat.session = renommerCourante(chat.session, n); afficherEtat(); f.sauver(); f.surSessions?.(); }
       } else if (a === 2 && (await confirmer('Vider le chat ?', 'Tous les messages de la session en cours seront effacés, sans archive. C\'est définitif.', 'Vider'))) {
         chat.messages = []; nonLus = 0; toutDessiner(); majBadge(); f.sauver(); f.surSessions?.();
+      } else if (a === 3 || a === 4) {
+        if (chat.messages.length === 0) showToast('La session est vide : rien à exporter.', 'ok');
+        else exporterSession([{ titre: chat.session.titre, debut: chat.session.debut, fin: Date.now(), messages: chat.messages }], chat.session.titre, a === 3 ? 'markdown' : 'carnet');
       }
     })();
   });

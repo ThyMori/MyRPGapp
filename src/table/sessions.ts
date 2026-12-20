@@ -69,3 +69,10 @@ export function nettoyerArchives(brut: unknown): SessionArchivee[] {
   }
   return res;
 }
+
+// Ajoute des sessions importées aux archives (après les existantes, plafond respecté).
+export function importerSessions(archives: readonly SessionArchivee[], importees: readonly { titre: string; debut: number; fin: number; messages: MessageChat[] }[], nouvelId: () => string): SessionArchivee[] {
+  const base = archives.reduce((n, s) => Math.max(n, s.numero), 0);
+  const ajoutees = importees.map((s, i): SessionArchivee => ({ id: nouvelId(), numero: base + i + 1, titre: titreSur(s.titre, base + i + 1), debut: s.debut, fin: s.fin, messages: s.messages.slice(-CHAT_MAX) }));
+  return [...archives, ...ajoutees].slice(-SESSIONS_MAX);
+}

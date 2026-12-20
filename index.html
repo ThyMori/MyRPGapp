@@ -167,6 +167,11 @@
           <details class="section">
             <summary>Sessions</summary>
             <div class="section-corps">
+              <div class="cartes-tete">
+                <p class="section-titre cartes-lieu-ligne">Journal Lonelog</p>
+                <button class="icon-btn" type="button" id="btn-sessions-exporter" title="Tout exporter (Markdown ou carnet papier)" aria-label="Tout exporter">⬇</button>
+                <button class="icon-btn" type="button" id="btn-sessions-importer" title="Importer un journal Lonelog (.md ou .txt)" aria-label="Importer un journal">⬆</button>
+              </div>
               <div class="cartes-arbre" id="sessions-liste"></div>
             </div>
           </details>
@@ -230,6 +235,7 @@
           <div class="chat-fenetre" id="chat-fenetre" hidden>
             <header class="chat-entete">
               <h2 id="chat-titre">Historique</h2>
+              <button class="chat-mode" id="chat-suivi-bouton" type="button" aria-pressed="false" title="Suivi : horloges, fils, PNJ, lieux, inventaire, d'après les balises du journal">Suivi</button>
               <button class="chat-mode" id="chat-mode" type="button" aria-pressed="true" title="Mode Lonelog : les lignes @ ? d: -> => sont reconnues et mises en forme. Éteint : chat libre.">Lonelog</button>
               <button class="icon-btn chat-menu" id="chat-menu" type="button" aria-label="Session : clôturer, renommer, vider" title="Session : clôturer, renommer, vider">⋯</button>
               <button class="icon-btn chat-fermer" id="chat-fermer" type="button" aria-label="Replier le chat" title="Replier le chat">
@@ -237,11 +243,13 @@
               </button>
             </header>
             <div class="chat-zone">
+              <div class="chat-suivi" id="chat-suivi" hidden aria-label="Suivi de la partie"></div>
               <div class="chat-liste" id="chat-liste" role="log" aria-live="polite" aria-label="Historique de la table"></div>
               <!-- Bac à dés temporaire : n'apparaît que pendant un lancer dans le chat, par-dessus la fin de la conversation -->
                 <div class="chat-bac" id="chat-bac" aria-label="Bac à dés du chat"></div>
             </div>
             <!-- Touches Lonelog : mettent le symbole au début de la ligne en cours -->
+            <div class="chat-suggestions" id="chat-suggestions" hidden></div>
             <div class="chat-touches" id="chat-touches" role="toolbar" aria-label="Symboles Lonelog"></div>
             <form class="chat-saisie" id="chat-saisie" autocomplete="off">
               <select class="chat-qui" id="chat-qui" aria-label="Qui parle ou agit"></select>
