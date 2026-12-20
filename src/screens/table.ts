@@ -321,5 +321,6 @@ export function initTable(): void {
     if (document.querySelector('dialog[open]')) showToast(`${p.nom} : dés lancés dans le chat de la table.`, 'ok'); // fiche ouverte en grand : le chat est derrière
   });
   window.addEventListener('pagehide', () => void saveJson(CLE, etat)); // dernière sauvegarde à la fermeture
+  document.addEventListener('myrpgapp:enregistrer', () => { window.clearTimeout(minuteur); void saveJson(CLE, etat); }); // un export ou un changement de table demande l'état à jour tout de suite
   afficher(); // premier dessin
 }
