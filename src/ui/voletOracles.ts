@@ -2,13 +2,13 @@
 // Les données (src/table/oracles.ts, oracleArpenteur.ts) sont pures ; ici, uniquement le DOM.
 import { oraclesPerso, remplacerOraclesPerso, surChangementOracles } from '../state/oracles'; // oracles personnels
 import { ajouterOracles, arbreOracles, copierOracle, enregistrerOracle, exporterOracles, importerOracles, lignesTirage, nettoyerOracle, oracleDe, oracleVierge, supprimerOracle, tirerEntree, tousLesOracles, universEtThemes, type Oracle } from '../table/oracles'; // pur
-import { PROBABILITES, PROBABILITE_DEFAUT, lignesOuiNon, type Probabilite } from '../table/oracleArpenteur'; // oracle Oui/Non d'Arpenteur
+import { PROBABILITES, lignesOuiNon } from '../table/oracleArpenteur'; // oracle Oui/Non d'Arpenteur
 import { rngSur } from '../table/des'; // hasard sûr
 import { boite, bouton, choisirAction, confirmer } from './dialogue'; // boîtes
 import { byId, el } from './dom'; // éléments
 import { choisirFichierTexte, telecharger } from './telecharger'; // fichiers
 import { showToast } from './toast'; // messages
-import { creerFeuilleOracle } from './feuilleOracle'; // la feuille d'un oracle
+import { choisirProba, creerFeuilleOracle, probaCourante } from './feuilleOracle'; // la feuille d'un oracle
 import { armerGlisser } from './pontCartes'; // glisser vers la table
 
 // Ce que le menu demande à la table.
@@ -27,13 +27,12 @@ function champ(libelle: string, controle: HTMLElement): HTMLElement {
 // Ce que le menu rend à la table (feuilles posées).
 export interface PiloteOracles {
   utiliser: (oracleId: string) => void; // ouvre la boîte de question puis lance
-  auto: (oracleId: string) => void; // lance tout de suite (glyphe lâché sur le chat)
+  auto: (oracleId: string) => void; // glyphe lâché sur le chat : demande la question (et la probabilité) puis lance
 }
 
 export function initVoletOracles(f: FournituresOracles): PiloteOracles {
   const liste = byId('oracles-liste');
   const ouverts = new Set<string>(); // univers et thèmes dépliés
-  let proba: Probabilite = PROBABILITE_DEFAUT; // dernière probabilité choisie
   const tous = (): Oracle[] => tousLesOracles(oraclesPerso());
   const nouvelId = (): string => crypto.randomUUID();
   const appliquer = (n: Oracle[]): void => { if (!remplacerOraclesPerso(n)) showToast("Impossible d'enregistrer les oracles (stockage plein ?).", 'error'); }; // le changement redessine la liste
@@ -49,8 +48,8 @@ export function initVoletOracles(f: FournituresOracles): PiloteOracles {
     if (o.type === 'ouinon-arpenteur') {
       const zone = el('div', 'oracle-proba');
       boutonsProba = PROBABILITES.map((p) => {
-        const b = el('button', 'btn', p.nom); b.type = 'button'; b.title = `« Oui » si le dé du Destin donne ${p.seuil} ou plus`; b.setAttribute('aria-pressed', String(p.cle === proba));
-        b.addEventListener('click', () => { proba = p.cle; for (const x of boutonsProba) x.setAttribute('aria-pressed', String(x === b)); });
+        const b = el('button', 'btn', p.nom); b.type = 'button'; b.title = `« Oui » si le dé du Destin donne ${p.seuil} ou plus`; b.setAttribute('aria-pressed', String(p.cle === probaCourante()));
+        b.addEventListener('click', () => { choisirProba(p.cle); for (const x of boutonsProba) x.setAttribute('aria-pressed', String(x === b)); });
         zone.append(b); return b;
       });
       corps.append(champ('Probabilité du « oui » (moyenne en cas de doute)', zone));
@@ -58,7 +57,7 @@ export function initVoletOracles(f: FournituresOracles): PiloteOracles {
     const lancer = (): void => {
       if (o.type === 'ouinon-arpenteur') {
         if (q.value.trim() === '') { showToast('Écris ta question d\'abord.', 'error'); q.focus(); return; }
-        const question = q.value, p = proba; d.close();
+        const question = q.value, p = probaCourante(); d.close();
         f.lancerDestin((face) => { const l = lignesOuiNon(question, face, p); if (l) f.ecrire(l); });
       } else {
         const t = tirerEntree(o, rngSur); if (!t) return;
@@ -70,17 +69,10 @@ export function initVoletOracles(f: FournituresOracles): PiloteOracles {
     d.showModal(); q.focus();
   };
 
-  // Lancer automatique (glyphe lâché sur le chat) : la question du chat si elle existe, sinon une question générale.
-  const auto = (o: Oracle): void => {
-    const q = f.questionSaisie().replace(/^\?\s*/, '').replace(/\s*\?$/, '').trim();
-    if (o.type === 'ouinon-arpenteur') { const question = q === '' ? 'Oui ou non' : q; f.lancerDestin((face) => { const l = lignesOuiNon(question, face, proba); if (l) f.ecrire(l); }); return; }
-    const t = tirerEntree(o, rngSur); if (!t) return;
-    f.ecrire(lignesTirage(o, q, t.rang)); showToast(`${o.nom} : ${t.entree}`, 'ok');
-  };
   // La feuille de l'oracle, en grand (un clic sur sa ligne) : le glyphe lance.
   const feuille = (o: Oracle): void => {
     const { d, corps, pied } = boite(o.nom);
-    const fe = creerFeuilleOracle(o, { lancer: () => { d.close(); utiliser(o); }, auto: () => { d.close(); auto(o); } });
+    const fe = creerFeuilleOracle(o, { lancer: () => { d.close(); utiliser(o); }, auto: () => { d.close(); utiliser(o); } });
     corps.append(fe); pied.append(bouton('Fermer', false, () => d.close())); d.showModal();
   };
 
@@ -165,5 +157,5 @@ export function initVoletOracles(f: FournituresOracles): PiloteOracles {
   surChangementOracles(dessiner);
   dessiner();
   const trouve = (id: string): Oracle | undefined => oracleDe(oraclesPerso(), id);
-  return { utiliser: (id) => { const o = trouve(id); if (o) utiliser(o); }, auto: (id) => { const o = trouve(id); if (o) auto(o); } };
+  return { utiliser: (id) => { const o = trouve(id); if (o) utiliser(o); }, auto: (id) => { const o = trouve(id); if (o) utiliser(o); } };
 }

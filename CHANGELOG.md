@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.117.1 — 2026-12-20
+- Oracles : probabilité choisie avant le lancer, glyphe glissé dans le chat demande la question
+
 ## 0.117.0 — 2026-12-20
 - Oracles : menu par univers et thèmes, feuille avec glyphe de dés, glisser sur la table et dans le chat, créer, importer, exporter
 
