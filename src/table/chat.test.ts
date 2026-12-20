@@ -38,6 +38,11 @@ describe('chat de la table', () => {
     expect(c.ouvert).toBe(true);
     expect(c.quiCle).toBe('p');
   });
+  it('le mode Lonelog est actif au départ, se garde et se nettoie', () => {
+    expect(etatChatDepart().lonelog).toBe(true);
+    expect(nettoyerChat({ lonelog: false }).lonelog).toBe(false);
+    expect(nettoyerChat({ lonelog: 'non' }).lonelog).toBe(true);
+  });
   it('est sauvegardé avec la table', () => {
     const e = nettoyerEtat({ chat: { messages: [{ id: 'a', t: 1, qui: { type: 'mj', nom: 'MJ' }, texte: 'Bonjour' }] } });
     expect(e.chat.messages[0].texte).toBe('Bonjour');

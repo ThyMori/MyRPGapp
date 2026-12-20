@@ -223,6 +223,7 @@
           <div class="chat-fenetre" id="chat-fenetre" hidden>
             <header class="chat-entete">
               <h2>Historique</h2>
+              <button class="chat-mode" id="chat-mode" type="button" aria-pressed="true" title="Mode Lonelog : les lignes @ ? d: -> => sont reconnues et mises en forme. Éteint : chat libre.">Lonelog</button>
               <button class="icon-btn chat-fermer" id="chat-fermer" type="button" aria-label="Replier le chat" title="Replier le chat">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
               </button>
@@ -232,6 +233,8 @@
               <!-- Bac à dés temporaire : n'apparaît que pendant un lancer dans le chat, par-dessus la fin de la conversation -->
                 <div class="chat-bac" id="chat-bac" aria-label="Bac à dés du chat"></div>
             </div>
+            <!-- Touches Lonelog : mettent le symbole au début de la ligne en cours -->
+            <div class="chat-touches" id="chat-touches" role="toolbar" aria-label="Symboles Lonelog"></div>
             <form class="chat-saisie" id="chat-saisie" autocomplete="off">
               <select class="chat-qui" id="chat-qui" aria-label="Qui parle ou agit"></select>
               <input class="chat-texte" id="chat-texte" type="text" maxlength="2000" placeholder="Écrire…" aria-label="Message" enterkeyhint="send" />

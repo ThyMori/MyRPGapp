@@ -45,6 +45,7 @@ export interface EtatChat {
   messages: MessageChat[]; // l'historique, du plus ancien au plus récent
   ouvert: boolean; // fenêtre dépliée ?
   quiCle: string; // locuteur choisi : « mj », « meta » ou l'identifiant d'un personnage
+  lonelog: boolean; // mode Lonelog (lignes reconnues et mises en forme) ; faux = chat libre
 }
 
 export const CLE_MJ = 'mj'; // clé du locuteur MJ
@@ -52,7 +53,7 @@ export const CLE_META = 'meta'; // clé du locuteur méta
 
 // L'état d'un chat neuf.
 export function etatChatDepart(): EtatChat {
-  return { messages: [], ouvert: false, quiCle: CLE_MJ }; // fenêtre repliée, le MJ parle
+  return { messages: [], ouvert: false, quiCle: CLE_MJ, lonelog: true }; // fenêtre repliée, le MJ parle
 }
 
 // Un personnage posé sur la table (fiche ou jeton).
@@ -162,6 +163,7 @@ export function nettoyerChat(brut: unknown): EtatChat {
     messages: nettoyerMessages(o.messages),
     ouvert: typeof o.ouvert === 'boolean' ? o.ouvert : base.ouvert,
     quiCle: typeof o.quiCle === 'string' && o.quiCle !== '' ? o.quiCle.slice(0, 80) : base.quiCle,
+    lonelog: typeof o.lonelog === 'boolean' ? o.lonelog : base.lonelog, // mode Lonelog
   };
 }
 
