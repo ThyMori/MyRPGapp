@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.118.0 — 2026-12-21
+- Module de combat : bouton d'outil, choix des protagonistes parmi les PJ et PNJ posés, ajout en cours de combat, rounds, positions, engagements, états
+
 ## 0.117.5 — 2026-12-20
 - Chat : lignes @ sans en-tête resserrées (plus de vide)
 

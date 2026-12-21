@@ -1,4 +1,5 @@
 // État de la table : tout ce qui se sauvegarde (fond, vue, volet). Pur, sans DOM : séparé de l'affichage pour une future synchro multi-joueurs.
+import { nettoyerCombat, type Combat } from './combat'; // combat
 import { borner, vueDepart, type Vue } from './vue'; // la vue (déplacement, zoom)
 import { nettoyerObjets, type ObjetCarte } from './objets'; // cartes posées
 import { nettoyerFiches, type ObjetFiche } from './fiches'; // fiches posées
@@ -51,11 +52,12 @@ export interface EtatTable {
   oracles: ObjetOracle[]; // feuilles d'oracle posées sur la table
   des: EtatDes; // réglages et dernier choix de dés
   chat: EtatChat; // historique et réglages du chat
+  combat: Combat | null; // combat en cours (null : aucun)
 }
 
 // L'état d'une table neuve.
 export function etatDepart(): EtatTable {
-  return { version: VERSION_ETAT, fond: 'uni', couleur: COULEUR_DEPART, vue: vueDepart(), volet: true, objets: [], fiches: [], voyages: [], adversaires: [], feuilles: [], jetons: [], jets: [], oracles: [], des: etatDesDepart(), chat: etatChatDepart() }; // départ
+  return { version: VERSION_ETAT, fond: 'uni', couleur: COULEUR_DEPART, vue: vueDepart(), volet: true, objets: [], fiches: [], voyages: [], adversaires: [], feuilles: [], jetons: [], jets: [], oracles: [], des: etatDesDepart(), chat: etatChatDepart(), combat: null }; // départ
 }
 
 // Un identifiant de fond sûr (inconnu : « uni »).
@@ -106,5 +108,6 @@ export function nettoyerEtat(brut: unknown): EtatTable {
     oracles: nettoyerOraclesPoses(o.oracles), // feuilles d'oracle, nettoyées
     des: nettoyerEtatDes(o.des), // réglages des dés
     chat: nettoyerChat(o.chat), // chat
+    combat: nettoyerCombat(o.combat), // combat en cours, nettoyé
   };
 }
