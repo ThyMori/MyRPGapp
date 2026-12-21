@@ -57,7 +57,7 @@ export function ficheVierge(id: string, nom: string, maintenant: number): FicheA
     attributs: { corps: 0, coeur: 0, esprit: 0 }, srAjust: { corps: 0, coeur: 0, esprit: 0 }, enduranceMax: 0, espoirMax: 0, parade: 0,
     competences, combat, recompenses: '', vertus: '', vaillance: 1, sagesse: 1, pointsAventure: 0, pointsProgression: 0, pointsCommunaute: 0,
     enduranceActuelle: 0, espoirActuel: 0, ombre: 0, fatigue: 0, sequelles: '', epuise: false, melancolique: false, blesse: false, blessure: '',
-    equipement: '', notes: '', chargeManuelle: '', armes: Array.from({ length: LIGNES_ARMES }, vide), armure: { nom: '', protection: '', charge: '' }, casque: { nom: '', protection: '', charge: '' }, bouclier: { nom: '', parade: '', charge: '' },
+    equipement: '', notes: '', chargeManuelle: '', armes: Array.from({ length: LIGNES_ARMES }, (_, i) => (i === 0 ? { nom: 'Mains nues', degats: '1', blessure: '–', charge: '0', notes: 'Armes improvisées' } : vide())), armure: { nom: '', protection: '', charge: '' }, casque: { nom: '', protection: '', charge: '' }, bouclier: { nom: '', parade: '', charge: '' },
     cree: maintenant, modifie: maintenant,
   };
 }

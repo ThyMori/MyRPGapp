@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.119.0 — 2026-12-21
+- Combat : roue (qui est où, qui engage qui, qui attaque qui), attaques multiples et cibles parmi les engagés, attaque des PNJ, mains nues, fenêtre déplaçable
+
 ## 0.118.0 — 2026-12-21
 - Module de combat : bouton d'outil, choix des protagonistes parmi les PJ et PNJ posés, ajout en cours de combat, rounds, positions, engagements, états
 

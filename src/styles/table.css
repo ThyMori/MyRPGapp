@@ -618,3 +618,30 @@ body.glisse-carte { cursor: grabbing; user-select: none; -webkit-user-select: no
 @media (max-width: 699px) { .app.chat-ouvert .combat-panneau { display: none; } }
 .combat-panneau select { padding: 0 8px; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 8px; }
 .combat-ligne .combat-btn { min-height: 40px; }
+.combat-entete { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.combat-panneau { resize: both; min-width: 300px; min-height: 120px; scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
+.combat-panneau::-webkit-scrollbar { width: 8px; height: 8px; }
+.combat-panneau::-webkit-scrollbar-track { background: transparent; }
+.combat-panneau::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+.combat-panneau::-webkit-scrollbar-thumb:hover { background: var(--text-dim); }
+.combat-panneau::-webkit-scrollbar-corner { background: transparent; }
+.combat-roue { width: 100%; height: auto; max-height: 280px; flex: none; }
+.roue-anneau { fill: hsl(25 40% 60% / 0.12); stroke: hsl(0 45% 45% / 0.6); stroke-width: 1.5; }
+.roue-cercle { fill: hsl(40 30% 70% / 0.06); stroke: hsl(0 45% 45% / 0.8); stroke-width: 2; }
+.roue-trait { stroke: hsl(0 45% 45% / 0.7); stroke-width: 1.2; }
+.roue-adv { fill: hsl(30 10% 45% / 0.4); stroke: hsl(0 45% 45% / 0.8); stroke-width: 1.5; }
+.roue-zone { fill: none; stroke: hsl(0 45% 45% / 0.6); stroke-width: 1.2; stroke-dasharray: 4 3; }
+.roue-texte { fill: var(--text-dim); font-size: 10px; letter-spacing: 0.04em; }
+.roue-texte.dim { opacity: 0.6; }
+.roue-lien.engagement { stroke: var(--text-dim); stroke-width: 1.4; stroke-dasharray: 3 3; opacity: 0.8; }
+.roue-lien.attaque { stroke: var(--accent); stroke-width: 2.6; }
+.roue-lien.attaque.faite { opacity: 0.45; }
+.roue-fleche { fill: var(--accent); }
+.roue-jeton { cursor: pointer; }
+.roue-jeton circle { stroke: hsl(0 0% 100% / 0.55); stroke-width: 1.5; }
+.roue-jeton.adversaire circle { stroke-dasharray: 3 2; }
+.roue-jeton.en-cours circle { stroke: var(--accent); stroke-width: 3.5; }
+.roue-jeton.hors { opacity: 0.35; }
+.roue-initiales { fill: #fff; font-size: 11px; font-weight: 700; pointer-events: none; }
+.combat-attaque { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; flex-basis: 100%; }
+.combat-attaque select { min-height: 40px; max-width: 46%; }
