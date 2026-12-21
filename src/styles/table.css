@@ -581,3 +581,40 @@ body.glisse-carte { cursor: grabbing; user-select: none; -webkit-user-select: no
 .chat-suite { position: relative; margin-top: -4px; }
 .chat-suite .ll-ligne { padding: 0; }
 .chat-suite > .chat-msg-menu { position: absolute; right: 0; top: 0; }
+
+/* Combat : panneau flottant de suivi (en haut à gauche, près du bouton du menu), et ses boîtes de choix. */
+.combat-panneau { position: absolute; top: 64px; right: 10px; z-index: 6; width: min(480px, calc(100% - 20px)); max-height: calc(100% - 140px); display: flex; flex-direction: column; gap: 6px; padding: 8px; overflow: auto; color: var(--text); background: var(--bg-raised); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 6px 24px var(--shade); }
+.combat-panneau[hidden] { display: none; }
+.combat-entete { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+.combat-outils { display: flex; gap: 4px; flex-wrap: wrap; }
+.combat-btn { min-height: 44px; min-width: 44px; padding: 2px 10px; font-size: 0.85rem; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 8px; cursor: pointer; }
+.combat-btn.principal, .combat-btn[aria-pressed="true"] { color: var(--accent-ink); background: var(--accent); border-color: var(--accent-strong); }
+.combat-btn.retirer { color: var(--text-dim); }
+.combat-phases { display: flex; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: 0.75rem; }
+.combat-phases li { flex: 1; text-align: center; padding: 3px 2px; color: var(--text-dim); border-bottom: 2px solid var(--border); }
+.combat-phases li.actif { color: var(--text); font-weight: 700; border-bottom-color: var(--accent); }
+.combat-indice, .combat-aide { margin: 0; font-size: 0.8rem; color: var(--text-dim); }
+.combat-surprise { font-size: 0.8rem; color: var(--text-dim); }
+.combat-surprise select { min-height: 44px; }
+.combat-avertissements { margin: 0; padding-left: 18px; font-size: 0.8rem; color: var(--accent); }
+.combat-liste { display: flex; flex-direction: column; gap: 6px; }
+.combat-ligne { --teinte: 210; display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; border: 1px solid var(--border); border-left: 5px solid hsl(var(--teinte) 55% 50%); border-radius: 8px; }
+.combat-ligne.adversaire { border-style: dashed; border-left-style: solid; }
+.combat-ligne.en-cours { outline: 2px solid var(--accent); }
+.combat-ligne.hors { opacity: 0.55; }
+.combat-tete { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.combat-puce { width: 10px; height: 10px; border-radius: 50%; background: hsl(var(--teinte) 60% 55%); }
+.combat-nom { min-height: 44px; padding: 0 4px; font-weight: 700; color: var(--text); background: none; border: 0; cursor: pointer; }
+.combat-badge { padding: 1px 6px; font-size: 0.7rem; color: var(--accent-ink); background: var(--accent); border-radius: 8px; }
+.combat-badge.dim { color: var(--text-dim); background: var(--bg); border: 1px solid var(--border); }
+.combat-corps { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.combat-jauge { display: inline-flex; align-items: center; gap: 4px; font-size: 0.85rem; }
+.combat-jauge-nom { color: var(--text-dim); font-size: 0.75rem; }
+.combat-position { min-height: 44px; }
+.combat-etats, .combat-actions { display: flex; flex-wrap: wrap; gap: 4px; }
+.combat-groupe { margin: 8px 0 2px; font-size: 0.9rem; }
+.combat-choix { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+@media (min-width: 700px) { .app.chat-ouvert .combat-panneau { right: calc(var(--chat-largeur) + 10px); } }
+@media (max-width: 699px) { .app.chat-ouvert .combat-panneau { display: none; } }
+.combat-panneau select { padding: 0 8px; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 8px; }
+.combat-ligne .combat-btn { min-height: 40px; }

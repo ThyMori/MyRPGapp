@@ -25,6 +25,7 @@ import { vueCadrage, type Rect } from '../table/vueSur'; // cadrage d'un rectang
 import { radialOuvert } from '../ui/menuRadial'; // menu radial ouvert ?
 import { initDes } from './desTable'; // dés posés sur la table
 import { initChat, type ChatTable } from './chatTable'; // chat de la table
+import { initCombat } from './combatTable'; // combat de la table
 import { initSessions } from './sessionsTable'; // menu Sessions du volet
 import { initVoletOracles } from '../ui/voletOracles'; // menu Oracles du volet
 import { initOraclesTable, type OraclesTable } from './oraclesTable'; // feuilles d'oracle posées
@@ -219,6 +220,7 @@ export function initTable(): void {
   // Dés : l'outil sous les jetons ; les jets restent posés sur la table.
   const sessions = initSessions({ etat, sauver }); // menu « Sessions » : les sessions archivées du chat
   chat = initChat({ etat, sauver, surSessions: sessions.rafraichir }); // chat : historique et menu « qui parle »
+  initCombat({ hote: byId('table').parentElement ?? table, bouton: byId('btn-combat'), etat, sauver, ecrireLignes: (l) => chat?.ecrireLignes(l), voirFiche }); // combat : outil rapide et panneau de suivi
   const des = initDes({ table, monde, barre: byId('barre-des'), resultat: byId('des-resultat'), surJetBac: (j) => chat?.ecrireJet(j), bac: byId('chat-bac'), panneauChat: byId('chat-fenetre'), chatOuvert: () => etat.chat.ouvert, etat, sauver, zExtremes, zoom: () => etat.vue.zoom, pointCanevas: (cx, cy) => { const t = table.getBoundingClientRect(); return versCanevas(etat.vue, cx - t.left, cy - t.top); }, centreVisible: () => {
     const t = table.getBoundingClientRect(); const volet = byId('volet').getBoundingClientRect(); // partie libre : le volet vient sur la table
     const cache = etat.volet ? Math.max(0, Math.min(t.width * 0.7, volet.right - t.left)) : 0;
