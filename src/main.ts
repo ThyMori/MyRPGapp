@@ -7,8 +7,10 @@ import './styles/tokens.css'; // couleurs et tailles
 import './styles/base.css'; // base
 import './styles/table.css'; // table et volet
 import './styles/pj.css'; // fiches de personnages
+import './styles/joueur.css'; // fenêtre joueur
 import { registerServiceWorker, updateAndReload } from './pwa/register'; // mode hors ligne
 import { initTable } from './screens/table'; // la table
+import { initEcranJoueur } from './screens/ecranJoueur'; // fenêtre joueur (adresse ?joueur)
 import { byId } from './ui/dom'; // recherche d'élément
 import { initToast } from './ui/toast'; // messages
 import { initVoletCartes } from './ui/voletCartes'; // section Cartes du volet
@@ -27,7 +29,10 @@ declare global {
   }
 }
 
-try {
+if (new URLSearchParams(location.search).has('joueur')) {
+  // Seconde fenêtre « écran joueur » : une table à part, sans volet ni données du MJ.
+  try { initEcranJoueur(); window.__bootOk?.(); } catch (e) { window.__bootFail?.(e); throw e; } // démarre ou affiche l'erreur
+} else try {
   byId('version').textContent = `v${VERSION}`; // numéro de version en bas du volet
   initToast(); // messages
   initTable(); // table, volet, textures

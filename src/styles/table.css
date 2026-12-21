@@ -646,6 +646,15 @@ body.glisse-carte { cursor: grabbing; user-select: none; -webkit-user-select: no
 .combat-attaque { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; flex-basis: 100%; }
 .combat-attaque select { min-height: 40px; max-width: 46%; }
 
+/* Brouillard de guerre (MJ) : le noir est grisé pour que le MJ voie dessous ; le joueur reçoit une image déjà noircie. */
+.objet-brouillard { position: absolute; max-width: none; pointer-events: none; opacity: 0.55; }
+.objet-brouillard[hidden] { display: none; }
+.objet-carte.envoye-joueur .objet-clip::before { content: 'Écran joueur'; position: absolute; left: 4px; top: 4px; z-index: 3; background: var(--accent); color: var(--accent-ink); font-size: calc(11px * var(--zi, 1)); padding: 1px 6px; border-radius: 6px; pointer-events: none; opacity: 0.85; }
+.caviar-barre input[type='range'] { width: 120px; min-height: 44px; }
+.caviar-curseur { position: absolute; transform: translate(-50%, -50%); border: 2px solid var(--accent-strong); border-radius: 50%; pointer-events: none; z-index: 6; box-shadow: 0 0 0 1px var(--bg); }
+.caviar-curseur[hidden] { display: none; }
+.caviar-actif { cursor: crosshair; }
+.caviar-barre { bottom: calc(76px + var(--safe-bottom)); }
 /* Sélection multiple dans le chat */
 .chat-choix { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-bottom: 1px solid var(--line); background: var(--bg-raised); color: var(--text-dim); }
 .chat-choix span { flex: 1; }

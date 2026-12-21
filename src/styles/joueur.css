@@ -1,0 +1,11 @@
+/* Fenêtre joueur : une table à part (fond sombre), les éléments envoyés par le MJ, deux petits boutons. */
+.joueur { position: fixed; inset: 0; background: var(--bg); color: var(--text); overflow: hidden; }
+.joueur-table { position: absolute; inset: 0; touch-action: none; cursor: grab; background-image: linear-gradient(var(--bg-raised) 1px, transparent 1px), linear-gradient(90deg, var(--bg-raised) 1px, transparent 1px); background-size: 40px 40px; }
+.joueur-monde { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.joueur-el { position: absolute; touch-action: none; cursor: move; box-shadow: 0 2px 14px var(--shade); background: var(--bg-raised); }
+.joueur-img { display: block; width: 100%; height: 100%; user-select: none; -webkit-user-drag: none; pointer-events: none; }
+.joueur-poignee { position: absolute; right: -10px; bottom: -10px; width: 28px; height: 28px; border-radius: 50%; background: var(--accent); opacity: 0.6; cursor: nwse-resize; touch-action: none; }
+.joueur-etat { position: absolute; inset: 0; display: grid; place-items: center; color: var(--text-dim); font-family: var(--font-title); font-size: 1.6rem; pointer-events: none; }
+.joueur-etat[hidden] { display: none; }
+.joueur-barre { position: absolute; right: 10px; top: 10px; display: flex; gap: 6px; opacity: 0.35; transition: opacity 0.2s; }
+.joueur-barre:hover, .joueur-barre:focus-within { opacity: 1; }

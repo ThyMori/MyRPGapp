@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.121.0 — 2026-12-21
+- Écran joueur : seconde fenêtre pour les joueurs, envoi de copies de cartes, brouillard de guerre « Caviar » en direct (grisé pour le MJ, noir pour les joueurs)
+
 ## 0.120.0 — 2026-12-21
 - Combat : bandeau fixe en haut (phases, À JOUER ostensible), fenêtre déplaçable à tout niveau de défilement
 
