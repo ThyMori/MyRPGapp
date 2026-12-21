@@ -1,6 +1,6 @@
 // Tests du combat : création, ajout en cours, phases, ordre d'action, engagements, avertissements, nettoyage.
 import { describe, expect, it } from 'vitest';
-import { ajouterCombattant, avertissements, basculerEtat, basculerHors, courant, creerCombat, definirPosition, desengager, engager, marquerAction, nettoyerCombat, ordreAction, phasePrecedente, phaseSuivante, retirerCombattant, tireursVolees, bilanCombat, ENGAGES_MAX } from './combat';
+import { ajouterCombattant, avertissements, basculerEtat, basculerHors, courant, creerCombat, definirPosition, desengager, engager, marquerAction, nettoyerCombat, ordreAction, phasePrecedente, phaseSuivante, retirerCombattant, tireursVolees, bilanCombat, ENGAGES_MAX, modifsPosition } from './combat';
 
 let n = 0; const id = (): string => `c${++n}`; // identifiants de test
 const base = () => creerCombat([{ genre: 'pj', ref: 'frodo', nom: 'Frodo' }, { genre: 'pj', ref: 'sam', nom: 'Sam' }, { genre: 'adversaire', ref: 'o1', nom: 'Orque #1' }, { genre: 'adversaire', ref: 'o2', nom: 'Orque #2' }], id, 1000);
@@ -94,5 +94,17 @@ describe('combat', () => {
   it('fait le bilan', () => {
     const c = basculerHors(base(), base().combattants[0].id);
     expect(bilanCombat(c, (x) => x.nom)[0]).toMatchObject({ nom: 'Frodo', genre: 'pj', detail: 'Frodo' });
+  });
+  it('applique les dés de position aux attaques', () => {
+    let c = phaseSuivante(base()); const [f, s, o1, o2] = c.combattants;
+    c = engager(c, f.id, o1.id); c = engager(c, f.id, o2.id);
+    const m = (a: string, b?: string) => modifsPosition(c.combattants.find((x) => x.id === a)!, c.combattants.find((x) => x.id === b));
+    expect(m(f.id, o1.id).des).toBe(0); // exposée : rien
+    c = definirPosition(c, f.id, 'avancee'); expect(m(f.id, o1.id)).toMatchObject({ des: 1 }); // avancée : +1d
+    expect(m(o1.id, f.id).des).toBe(1); // et ceux qui le visent aussi
+    c = definirPosition(c, f.id, 'defensive'); expect(m(f.id, o1.id).des).toBe(-2); // défensive : −1d par engagé
+    expect(m(o1.id, f.id).des).toBe(-1); // les attaques contre lui : −1d
+    c = definirPosition(c, f.id, 'arriere'); expect(m(f.id, o1.id).des).toBe(0);
+    expect(m(s.id).notes).toEqual([]);
   });
 });
