@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.119.1 — 2026-12-21
+- Chat : sélection de plusieurs messages (bouton Choisir) et suppression en une fois
+
 ## 0.119.0 — 2026-12-21
 - Combat : roue (qui est où, qui engage qui, qui attaque qui), attaques multiples et cibles parmi les engagés, attaque des PNJ, mains nues, fenêtre déplaçable
 

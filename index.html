@@ -266,6 +266,7 @@
             <header class="chat-entete">
               <h2 id="chat-titre">Historique</h2>
               <button class="chat-mode" id="chat-suivi-bouton" type="button" aria-pressed="false" title="Suivi : horloges, fils, PNJ, lieux, inventaire, d'après les balises du journal">Suivi</button>
+              <button class="chat-mode" id="chat-choisir" type="button" aria-pressed="false" title="Choisir plusieurs messages pour les supprimer d'un coup">Choisir</button>
               <button class="chat-mode" id="chat-mode" type="button" aria-pressed="true" title="Mode Lonelog : les lignes @ ? d: -> => sont reconnues et mises en forme. Éteint : chat libre.">Lonelog</button>
               <button class="icon-btn chat-menu" id="chat-menu" type="button" aria-label="Session : clôturer, renommer, vider" title="Session : clôturer, renommer, vider">⋯</button>
               <button class="icon-btn chat-fermer" id="chat-fermer" type="button" aria-label="Replier le chat" title="Replier le chat">
@@ -273,6 +274,12 @@
               </button>
             </header>
             <div class="chat-zone">
+              <div class="chat-choix" id="chat-choix" hidden>
+                <span id="chat-choix-compte" aria-live="polite">0 choisi</span>
+                <button class="chat-mode" id="chat-choix-tout" type="button">Tout</button>
+                <button class="chat-mode" id="chat-choix-suppr" type="button" disabled>Supprimer</button>
+                <button class="chat-mode" id="chat-choix-fin" type="button">Terminer</button>
+              </div>
               <div class="chat-suivi" id="chat-suivi" hidden aria-label="Suivi de la partie"></div>
               <div class="chat-liste" id="chat-liste" role="log" aria-live="polite" aria-label="Historique de la table"></div>
               <!-- Bac à dés temporaire : n'apparaît que pendant un lancer dans le chat, par-dessus la fin de la conversation -->
