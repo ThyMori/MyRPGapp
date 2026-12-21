@@ -654,3 +654,14 @@ body.glisse-carte { cursor: grabbing; user-select: none; -webkit-user-select: no
 .chat-liste.choix .chat-msg { cursor: pointer; }
 .chat-liste.choix .chat-msg-menu { display: none; }
 .chat-msg.chat-choisi { outline: 2px solid var(--accent); outline-offset: -2px; background: var(--bg-raised); }
+/* Bandeau fixe du combat : reste en haut de la fenêtre, quel que soit le défilement. */
+.combat-fixe { position: sticky; top: -8px; z-index: 3; margin: -8px -8px 0; padding: 8px 8px 6px; display: flex; flex-direction: column; gap: 6px; background: var(--bg-raised); border-bottom: 1px solid var(--border); }
+.combat-fixe .combat-entete { flex-wrap: nowrap; }
+.combat-fixe .combat-btn { min-width: 40px; min-height: 40px; padding: 2px 8px; }
+.combat-fixe .combat-titre { white-space: nowrap; }
+.combat-tour { --teinte: 210; display: flex; flex-direction: column; align-items: center; gap: 2px; width: 100%; padding: 8px 10px; color: var(--text); background: hsl(var(--teinte) 50% 24%); border: 3px solid var(--accent); border-radius: 10px; cursor: pointer; text-align: center; animation: combat-pouls 1.6s ease-in-out infinite; }
+.combat-tour.repos { background: var(--bg); border-color: var(--border); animation: none; }
+.combat-tour-titre { font-size: 0.7rem; letter-spacing: 0.18em; font-weight: 700; color: var(--accent); }
+.combat-tour-nom { font-size: 1.6rem; font-weight: 800; line-height: 1.1; }
+.combat-tour-suite { font-size: 0.78rem; color: var(--text-dim); }
+@keyframes combat-pouls { 0%, 100% { box-shadow: 0 0 0 0 hsl(var(--teinte) 80% 60% / 0.0); } 50% { box-shadow: 0 0 14px 2px hsl(var(--teinte) 80% 60% / 0.6); } }
