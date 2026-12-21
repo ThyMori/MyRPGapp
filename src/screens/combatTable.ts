@@ -332,12 +332,21 @@ export function initCombat(f: FournituresCombat): CombatTable {
       petit('Fin', 'Terminer le combat', () => { void finDeCombat(); }),
       petit(replie ? '▾' : '▴', replie ? 'Déplier' : 'Réduire', () => { replie = !replie; dessiner(); }),
     );
-    tete.append(outils); panneau.append(tete);
+    tete.append(outils);
+    // Bandeau fixe (toujours visible en haut, quel que soit le défilement) : en-tête, phases et « à qui de jouer ».
+    const fixe = el('div', 'combat-fixe'); fixe.append(tete); panneau.append(fixe);
     if (replie) return;
-    // Barre des phases.
     const phases = el('ol', 'combat-phases');
     for (const p of ['volees', 'position', 'engagement', 'resolution'] as Phase[]) { const li = el('li', p === c.phase ? 'actif' : '', NOM_PHASE[p]); phases.append(li); }
-    panneau.append(phases, el('p', 'combat-indice', indice(c)));
+    const ordre0 = ordreAction(c); const qui = courant(c);
+    const tour = el('button', `combat-tour${qui ? '' : ' repos'}`); tour.type = 'button';
+    if (c.phase === 'resolution') {
+      const reste = ordre0.filter((x) => !x.agi && x.id !== qui?.id);
+      tour.append(el('span', 'combat-tour-titre', qui ? 'À JOUER' : 'ROUND TERMINÉ'), el('span', 'combat-tour-nom', qui ? qui.nom : 'Tout le monde a agi'), el('span', 'combat-tour-suite', qui ? (reste.length > 0 ? `puis ${reste.slice(0, 3).map((x) => x.nom).join(', ')}${reste.length > 3 ? '…' : ''} (${ordre0.filter((x) => x.agi).length}/${ordre0.length} ont agi)` : 'dernier de l\'ordre') : 'Passe au round suivant ▸'));
+      if (qui) tour.style.setProperty('--teinte', String(teinteDe(qui)));
+    } else tour.append(el('span', 'combat-tour-titre', NOM_PHASE[c.phase].toUpperCase()), el('span', 'combat-tour-suite', indice(c)));
+    tour.addEventListener('click', () => { if (qui) panneau.querySelector(`#combat-ligne-${CSS.escape(qui.id)}`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); });
+    fixe.append(phases, tour);
     if (roueVisible) panneau.append(roue(c));
     if (c.round <= 1 && (c.phase === 'volees' || c.phase === 'position')) { // surprise : décidée avant le premier round
       const s = el('label', 'combat-surprise', 'Surprise : '); const sel = el('select', ''); sel.setAttribute('aria-label', 'Surprise');

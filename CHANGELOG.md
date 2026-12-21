@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.120.0 — 2026-12-21
+- Combat : bandeau fixe en haut (phases, À JOUER ostensible), fenêtre déplaçable à tout niveau de défilement
+
 ## 0.119.1 — 2026-12-21
 - Chat : sélection de plusieurs messages (bouton Choisir) et suppression en une fois
 
