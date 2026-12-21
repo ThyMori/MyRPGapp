@@ -1,7 +1,13 @@
 # Journal des versions
 
-## 0.120.0 — 2026-12-21
+## 0.121.0 — 2026-12-21
 - Écran joueur : seconde fenêtre pour les joueurs, envoi de copies de cartes, brouillard de guerre « Caviar » en direct (grisé pour le MJ, noir pour les joueurs)
+
+## 0.120.0 — 2026-12-21
+- Combat : bandeau fixe en haut (phases, À JOUER ostensible), fenêtre déplaçable à tout niveau de défilement
+
+## 0.119.1 — 2026-12-21
+- Chat : sélection de plusieurs messages (bouton Choisir) et suppression en une fois
 
 ## 0.119.0 — 2026-12-21
 - Combat : roue (qui est où, qui engage qui, qui attaque qui), attaques multiples et cibles parmi les engagés, attaque des PNJ, mains nues, fenêtre déplaçable

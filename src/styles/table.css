@@ -567,7 +567,7 @@ body.glisse-carte { cursor: grabbing; user-select: none; -webkit-user-select: no
 .oracle-theme { margin-left: 10px; }
 .oracle-theme > summary { color: var(--text-dim); cursor: pointer; padding: 4px 0; }
 .oracle-lignes { margin-left: 6px; }
-.oracle-feuille { display: flex; flex-direction: column; gap: 6px; padding: 10px; color: var(--text); background: var(--bg-raised); border: 1px solid var(--border); border-radius: 10px; min-height: 0; max-height: 100%; box-sizing: border-box; }
+.oracle-feuille { display: flex; flex-direction: column; gap: 6px; padding: 10px; color: var(--text); background: var(--bg-raised); border: 1px solid var(--line); border-radius: 10px; min-height: 0; max-height: 100%; box-sizing: border-box; }
 .oracle-feuille-tete { display: flex; align-items: flex-start; gap: 8px; justify-content: space-between; }
 .oracle-feuille-titres { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .oracle-glyphe { flex: none; width: 44px; height: 44px; font-size: 1.5rem; display: grid; place-items: center; padding: 0; cursor: grab; color: var(--accent-ink); background: var(--accent); border: 2px solid var(--accent-strong); border-radius: 10px; touch-action: none; }
@@ -583,22 +583,22 @@ body.glisse-carte { cursor: grabbing; user-select: none; -webkit-user-select: no
 .chat-suite > .chat-msg-menu { position: absolute; right: 0; top: 0; }
 
 /* Combat : panneau flottant de suivi (en haut à gauche, près du bouton du menu), et ses boîtes de choix. */
-.combat-panneau { position: absolute; top: 64px; right: 10px; z-index: 6; width: min(480px, calc(100% - 20px)); max-height: calc(100% - 140px); display: flex; flex-direction: column; gap: 6px; padding: 8px; overflow: auto; color: var(--text); background: var(--bg-raised); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 6px 24px var(--shade); }
+.combat-panneau { position: absolute; top: 64px; right: 10px; z-index: 6; width: min(480px, calc(100% - 20px)); max-height: calc(100% - 140px); display: flex; flex-direction: column; gap: 6px; padding: 8px; overflow: auto; color: var(--text); background: var(--bg-raised); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 6px 24px var(--shade); }
 .combat-panneau[hidden] { display: none; }
 .combat-entete { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
 .combat-outils { display: flex; gap: 4px; flex-wrap: wrap; }
-.combat-btn { min-height: 44px; min-width: 44px; padding: 2px 10px; font-size: 0.85rem; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 8px; cursor: pointer; }
+.combat-btn { min-height: 44px; min-width: 44px; padding: 2px 10px; font-size: 0.85rem; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; cursor: pointer; }
 .combat-btn.principal, .combat-btn[aria-pressed="true"] { color: var(--accent-ink); background: var(--accent); border-color: var(--accent-strong); }
 .combat-btn.retirer { color: var(--text-dim); }
 .combat-phases { display: flex; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: 0.75rem; }
-.combat-phases li { flex: 1; text-align: center; padding: 3px 2px; color: var(--text-dim); border-bottom: 2px solid var(--border); }
+.combat-phases li { flex: 1; text-align: center; padding: 3px 2px; color: var(--text-dim); border-bottom: 2px solid var(--line); }
 .combat-phases li.actif { color: var(--text); font-weight: 700; border-bottom-color: var(--accent); }
 .combat-indice, .combat-aide { margin: 0; font-size: 0.8rem; color: var(--text-dim); }
 .combat-surprise { font-size: 0.8rem; color: var(--text-dim); }
 .combat-surprise select { min-height: 44px; }
 .combat-avertissements { margin: 0; padding-left: 18px; font-size: 0.8rem; color: var(--accent); }
 .combat-liste { display: flex; flex-direction: column; gap: 6px; }
-.combat-ligne { --teinte: 210; display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; border: 1px solid var(--border); border-left: 5px solid hsl(var(--teinte) 55% 50%); border-radius: 8px; }
+.combat-ligne { --teinte: 210; display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; border: 1px solid var(--line); border-left: 5px solid hsl(var(--teinte) 55% 50%); border-radius: 8px; }
 .combat-ligne.adversaire { border-style: dashed; border-left-style: solid; }
 .combat-ligne.en-cours { outline: 2px solid var(--accent); }
 .combat-ligne.hors { opacity: 0.55; }
@@ -606,7 +606,7 @@ body.glisse-carte { cursor: grabbing; user-select: none; -webkit-user-select: no
 .combat-puce { width: 10px; height: 10px; border-radius: 50%; background: hsl(var(--teinte) 60% 55%); }
 .combat-nom { min-height: 44px; padding: 0 4px; font-weight: 700; color: var(--text); background: none; border: 0; cursor: pointer; }
 .combat-badge { padding: 1px 6px; font-size: 0.7rem; color: var(--accent-ink); background: var(--accent); border-radius: 8px; }
-.combat-badge.dim { color: var(--text-dim); background: var(--bg); border: 1px solid var(--border); }
+.combat-badge.dim { color: var(--text-dim); background: var(--bg); border: 1px solid var(--line); }
 .combat-corps { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .combat-jauge { display: inline-flex; align-items: center; gap: 4px; font-size: 0.85rem; }
 .combat-jauge-nom { color: var(--text-dim); font-size: 0.75rem; }
@@ -616,13 +616,13 @@ body.glisse-carte { cursor: grabbing; user-select: none; -webkit-user-select: no
 .combat-choix { display: flex; align-items: center; gap: 8px; min-height: 44px; }
 @media (min-width: 700px) { .app.chat-ouvert .combat-panneau { right: calc(var(--chat-largeur) + 10px); } }
 @media (max-width: 699px) { .app.chat-ouvert .combat-panneau { display: none; } }
-.combat-panneau select { padding: 0 8px; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 8px; }
+.combat-panneau select { padding: 0 8px; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; }
 .combat-ligne .combat-btn { min-height: 40px; }
 .combat-entete { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
-.combat-panneau { resize: both; min-width: 300px; min-height: 120px; scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
+.combat-panneau { resize: both; min-width: 300px; min-height: 120px; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
 .combat-panneau::-webkit-scrollbar { width: 8px; height: 8px; }
 .combat-panneau::-webkit-scrollbar-track { background: transparent; }
-.combat-panneau::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+.combat-panneau::-webkit-scrollbar-thumb { background: var(--line); border-radius: 4px; }
 .combat-panneau::-webkit-scrollbar-thumb:hover { background: var(--text-dim); }
 .combat-panneau::-webkit-scrollbar-corner { background: transparent; }
 .combat-roue { width: 100%; height: auto; max-height: 280px; flex: none; }
@@ -655,3 +655,22 @@ body.glisse-carte { cursor: grabbing; user-select: none; -webkit-user-select: no
 .caviar-curseur[hidden] { display: none; }
 .caviar-actif { cursor: crosshair; }
 .caviar-barre { bottom: calc(76px + var(--safe-bottom)); }
+/* Sélection multiple dans le chat */
+.chat-choix { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-bottom: 1px solid var(--line); background: var(--bg-raised); color: var(--text-dim); }
+.chat-choix span { flex: 1; }
+.chat-choix button { min-height: 44px; }
+.chat-choix [disabled] { opacity: 0.4; }
+.chat-liste.choix .chat-msg { cursor: pointer; }
+.chat-liste.choix .chat-msg-menu { display: none; }
+.chat-msg.chat-choisi { outline: 2px solid var(--accent); outline-offset: -2px; background: var(--bg-raised); }
+/* Bandeau fixe du combat : reste en haut de la fenêtre, quel que soit le défilement. */
+.combat-fixe { position: sticky; top: -8px; z-index: 3; margin: -8px -8px 0; padding: 8px 8px 6px; display: flex; flex-direction: column; gap: 6px; background: var(--bg-raised); border-bottom: 1px solid var(--border); }
+.combat-fixe .combat-entete { flex-wrap: nowrap; }
+.combat-fixe .combat-btn { min-width: 40px; min-height: 40px; padding: 2px 8px; }
+.combat-fixe .combat-titre { white-space: nowrap; }
+.combat-tour { --teinte: 210; display: flex; flex-direction: column; align-items: center; gap: 2px; width: 100%; padding: 8px 10px; color: var(--text); background: hsl(var(--teinte) 50% 24%); border: 3px solid var(--accent); border-radius: 10px; cursor: pointer; text-align: center; animation: combat-pouls 1.6s ease-in-out infinite; }
+.combat-tour.repos { background: var(--bg); border-color: var(--border); animation: none; }
+.combat-tour-titre { font-size: 0.7rem; letter-spacing: 0.18em; font-weight: 700; color: var(--accent); }
+.combat-tour-nom { font-size: 1.6rem; font-weight: 800; line-height: 1.1; }
+.combat-tour-suite { font-size: 0.78rem; color: var(--text-dim); }
+@keyframes combat-pouls { 0%, 100% { box-shadow: 0 0 0 0 hsl(var(--teinte) 80% 60% / 0.0); } 50% { box-shadow: 0 0 14px 2px hsl(var(--teinte) 80% 60% / 0.6); } }

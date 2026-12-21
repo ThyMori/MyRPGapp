@@ -129,6 +129,11 @@ export function supprimerMessage(messages: readonly MessageChat[], id: string): 
   return messages.filter((m) => m.id !== id);
 }
 
+// Retire plusieurs messages d'un coup (sélection multiple).
+export function supprimerMessages(messages: readonly MessageChat[], ids: ReadonlySet<string>): MessageChat[] {
+  return messages.filter((m) => !ids.has(m.id));
+}
+
 // Crée un message de jet de dés.
 export function messageJet(id: string, t: number, qui: Locuteur, lignes: readonly string[], total: number, des?: readonly PastilleDe[], verdict?: VerdictChat): MessageChat {
   const jet: JetChat = { lignes: lignes.slice(0, 12).map((l) => l.slice(0, 200)), total };

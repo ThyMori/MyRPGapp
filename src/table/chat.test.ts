@@ -84,3 +84,12 @@ describe('chat de la table', () => {
 
 import { nomSansDoublon } from './chat';
 describe('nomSansDoublon', () => { it('retire le numéro en double', () => { expect(nomSansDoublon('Larron #2 #2')).toBe('Larron #2'); expect(nomSansDoublon('Larron #2')).toBe('Larron #2'); expect(nomSansDoublon('Orque #1 #12')).toBe('Orque #1 #12'); }); });
+
+import { supprimerMessages } from './chat';
+describe('supprimerMessages', () => {
+  it('retire plusieurs messages en une fois et garde les autres dans l\'ordre', () => {
+    const l = ['a', 'b', 'c', 'd'].map((id, i) => messageTexte(id, i, mj, `m${id}`)!);
+    expect(supprimerMessages(l, new Set(['b', 'd'])).map((m) => m.id)).toEqual(['a', 'c']);
+    expect(supprimerMessages(l, new Set()).length).toBe(4);
+  });
+});

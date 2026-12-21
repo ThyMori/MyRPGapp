@@ -1,7 +1,7 @@
 // Chat de la table : fenêtre repliable en bas à droite, historique (paroles et jets de dés) et menu « qui parle ». Seul fichier qui touche au DOM du chat ; les données sont dans src/table/chat.ts.
 import { pastillesDes, ajouterMessage, choixLocuteurs, locuteurDe, messageJet, messageTexte, type Locuteur, type MessageChat, type PastilleDe, type VerdictChat, type PersoTable } from '../table/chat'; // données du chat
 import { redistribuerMJ, restreindreActeur } from '../table/acteurs'; // qui écrit @ pour qui
-import { largeurChatBornee, LARGEUR_CHAT_MIN, modifierMessage, supprimerMessage, TEXTE_MAX } from '../table/chat'; // largeur de la fenêtre, modifier et supprimer
+import { largeurChatBornee, LARGEUR_CHAT_MIN, modifierMessage, supprimerMessage, supprimerMessages, TEXTE_MAX } from '../table/chat'; // largeur de la fenêtre, modifier et supprimer
 import { avecSymbole, prochaineScene, TOUCHES_LONELOG } from '../table/lonelog'; // notation Lonelog
 import { brancherTeintes, creerMessage, pastille } from '../ui/messageChat'; // dessin d'un message
 import { calculerSuivi, completer, elementsDe, versBalise, type Suivi } from '../table/suivi'; // suivi des balises
@@ -86,8 +86,10 @@ export function initChat(f: FournituresChat): ChatTable {
     qui.value = locuteurDe(chat.quiCle, persos(), pnjs()).cle; // un personnage retiré de la table : retour au MJ
   };
 
+  // Sélection multiple : messages cochés (par id), actifs seulement en mode « Choisir ».
+  const choisis = new Set<string>();
   // Dessine un message à la fin de la liste.
-  const dessiner = (m: MessageChat): void => { const i = chat.messages.indexOf(m); liste.append(creerMessage(m, chat.lonelog, (x) => { void menuMessage(x); }, i > 0 ? chat.messages[i - 1] : undefined)); }; // le nom n'est pas répété pour deux messages de suite du même locuteur
+  const dessiner = (m: MessageChat): void => { const i = chat.messages.indexOf(m); const el = creerMessage(m, chat.lonelog, (x) => { void menuMessage(x); }, i > 0 ? chat.messages[i - 1] : undefined); el.dataset.id = m.id; if (choisis.has(m.id)) el.classList.add('chat-choisi'); liste.append(el); }; // le nom n'est pas répété pour deux messages de suite du même locuteur
   const enBas = (): void => { liste.scrollTop = liste.scrollHeight; };
   const toutDessiner = (): void => { liste.replaceChildren(); for (const m of chat.messages) dessiner(m); enBas(); };
 
@@ -220,6 +222,45 @@ export function initChat(f: FournituresChat): ChatTable {
     }
     const haut = liste.scrollTop; versionMessages++; toutDessiner(); liste.scrollTop = haut; if (suiviOuvert) dessinerSuivi(); f.sauver(); f.surSessions?.();
   };
+
+
+  // Mode « Choisir » : toucher des messages pour les cocher, puis les supprimer d'un coup.
+  const choixBouton = byId<HTMLButtonElement>('chat-choisir');
+  const choixBarre = byId('chat-choix');
+  const choixCompte = byId('chat-choix-compte');
+  const choixSuppr = byId<HTMLButtonElement>('chat-choix-suppr');
+  let choixActif = false;
+  const majChoix = (): void => {
+    choixCompte.textContent = choisis.size === 0 ? 'Touche les messages à supprimer' : `${choisis.size} choisi${choisis.size > 1 ? 's' : ''}`;
+    choixSuppr.disabled = choisis.size === 0;
+    for (const el of Array.from(liste.children) as HTMLElement[]) el.classList.toggle('chat-choisi', choisis.has(el.dataset.id ?? ''));
+  };
+  const reglerChoix = (actif: boolean): void => {
+    choixActif = actif; choisis.clear();
+    choixBarre.hidden = !actif; liste.classList.toggle('choix', actif); choixBouton.setAttribute('aria-pressed', String(actif));
+    majChoix();
+  };
+  choixBouton.addEventListener('click', () => reglerChoix(!choixActif));
+  byId('chat-choix-fin').addEventListener('click', () => reglerChoix(false));
+  byId('chat-choix-tout').addEventListener('click', () => { if (choisis.size === chat.messages.length) choisis.clear(); else for (const m of chat.messages) choisis.add(m.id); majChoix(); });
+  liste.addEventListener('click', (e) => { // en mode Choisir, un clic sur un message le coche ou le décoche
+    if (!choixActif) return;
+    const el = (e.target as HTMLElement).closest<HTMLElement>('.chat-msg'); const id = el?.dataset.id;
+    if (!id) return;
+    e.preventDefault(); e.stopPropagation();
+    if (choisis.has(id)) choisis.delete(id); else choisis.add(id);
+    majChoix();
+  }, true);
+  choixSuppr.addEventListener('click', () => {
+    void (async () => {
+      const n = choisis.size; if (n === 0) return;
+      if (!(await confirmer(n > 1 ? `Supprimer ces ${n} messages ?` : 'Supprimer ce message ?', 'Ils disparaissent du journal (le Suivi se met à jour). C\'est définitif.', 'Supprimer'))) return;
+      chat.messages = supprimerMessages(chat.messages, new Set(choisis));
+      reglerChoix(false);
+      const haut = liste.scrollTop; versionMessages++; toutDessiner(); liste.scrollTop = haut; if (suiviOuvert) dessinerSuivi(); f.sauver(); f.surSessions?.();
+      showToast(n > 1 ? `${n} messages supprimés.` : 'Message supprimé.', 'ok');
+    })();
+  });
 
   // Les noms des acteurs présents (personnages et PNJ posés, puis ceux déjà balisés dans le journal), pour compléter après @.
   const nomsActeurs = (): string[] => [...persos().map((p) => p.nom), ...pnjs().map((p) => p.nom), ...elementsDe(suiviActuel(), 'PJ', 'N', 'F').filter((e) => !e.ferme).map((e) => e.nom)].map((n) => n.trim()).filter((n) => n !== '');
