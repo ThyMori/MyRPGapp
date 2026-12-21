@@ -1,6 +1,7 @@
 // Objets posés sur la table : pour l'instant des cartes (image du menu Cartes). Pur, sans DOM, sérialisable : séparé de l'affichage pour une future synchro multi-joueurs.
 import { nettoyerGrille, type GrilleCarte } from './grilleCarte'; // grille d'hexagones de la carte
 import { COORD_MAX } from './vue'; // limite des coordonnées du canevas
+import { nettoyerBrouillard, type Brouillard } from './brouillard'; // brouillard de guerre
 
 export const OBJETS_MAX = 500; // plafond d'objets sur la table
 export const LARGEUR_MIN = 40; // largeur minimale affichée (unités du canevas)
@@ -30,6 +31,8 @@ export interface ObjetCarte {
   z: number; // ordre d'empilement (grand = devant)
   rogne: Rogne; // cadre visible
   grille?: GrilleCarte; // grille d'hexagones de la carte (copie, mise à jour quand on la règle)
+  brouillard?: Brouillard; // brouillard de guerre / caviardage (absent = rien de caché)
+  joueur?: boolean; // envoyée à l'écran joueur ?
 }
 
 // Les poignées : coins (redimensionner) et bords (rogner).
@@ -196,6 +199,7 @@ export function nettoyerObjets(brut: unknown): ObjetCarte[] {
       x: borne(fini(o.x, 0), -COORD_MAX, COORD_MAX), y: borne(fini(o.y, 0), -COORD_MAX, COORD_MAX),
       w: borne(fini(o.w, 400), LARGEUR_MIN, LARGEUR_MAX), z: borne(fini(o.z, 0), -1_000_000, 1_000_000),
       rogne: nettoyerRogne(o.rogne), ...(o.grille !== undefined ? { grille: nettoyerGrille(o.grille) } : {}),
+      ...(nettoyerBrouillard(o.brouillard) ? { brouillard: nettoyerBrouillard(o.brouillard) } : {}), ...(o.joueur === true ? { joueur: true } : {}),
     }); // objet propre
   }
   return res; // liste propre

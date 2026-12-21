@@ -14,6 +14,9 @@ import { brancherDepot, ecouter, ouvrirCarteDuVolet, type Glissee } from '../ui/
 import { ouvrirRadial, radialOuvert, type EntreeRadial } from '../ui/menuRadial'; // menu radial
 import { armerAppuiLong } from '../ui/appuiLong'; // appui long
 import { showToast } from '../ui/toast'; // messages
+import { estVide, majDernierTrait, annulerDernier, nouveauTrait, prolongerTrait, toutCacher, toutReveler, type Brouillard, type ModeTrait, type Trait } from '../table/brouillard'; // brouillard de guerre
+import { dessinerMasque, tailleMasque } from './brouillardImage'; // dessin du brouillard
+import { initEcranJoueurMj, type EcranJoueurMj } from './ecranJoueurMj'; // écran joueur
 import { ajouterPoint, cumuls, echelleDefinie, longueurEnTexte, longueursSegments, pointDeCarte, pointVersCanevas, retirerDernier, type PointMesure } from '../table/mesure'; // mesure de distances
 
 const NS = 'http://www.w3.org/2000/svg'; // espace de noms SVG
@@ -38,12 +41,15 @@ interface Dessin {
   chemin: SVGPathElement; // hexagones
   imageId: string; // image chargée
   cleGrille: string; // grille dessinée (pour ne pas recalculer)
+  fog: HTMLCanvasElement; // calque du brouillard (grisé pour le MJ)
+  fogRef: Brouillard | undefined | null; // brouillard dessiné (null = jamais dessiné)
 }
 
 // Ce que rend le module.
 export interface ObjetsTable {
   redessiner: () => void; // la vue a changé : replace les poignées
   deselectionner: () => void; // clic dans le vide
+  ecranJoueur: EcranJoueurMj; // seconde fenêtre pour les joueurs
 }
 
 // Branche les cartes posées.
@@ -56,6 +62,9 @@ export function initObjets(f: Fournitures): ObjetsTable {
   let rognage = false; // mode rognage ?
   let mesureId: string | null = null; // carte sur laquelle on mesure « à la volée » (null = pas de mesure)
   let mesure: PointMesure[] = []; // points posés, en largeurs de l'image (pas enregistrés)
+  let caviarId: string | null = null; // carte sur laquelle on passe le pinceau « Caviar » (null = pas de pinceau)
+  let caviarMode: ModeTrait = 'cacher'; // le pinceau cache ou révèle
+  let caviarPx = 30; // rayon du pinceau à l'écran, en pixels
 
   // Calque des poignées, en pixels d'écran (il ne grossit pas avec le zoom).
   const calque = document.createElement('div'); // calque
@@ -171,10 +180,12 @@ export function initObjets(f: Fournitures): ObjetsTable {
     chemin.setAttribute('vector-effect', 'non-scaling-stroke'); // trait de même épaisseur à tout zoom
     chemin.setAttribute('stroke-linejoin', 'round'); // coins arrondis
     svg.append(chemin); // dans le calque
-    clip.append(img, svg); // image + grille
+    const fog = document.createElement('canvas'); // brouillard de guerre
+    fog.className = 'objet-brouillard'; // style : noir, grisé pour le MJ
+    clip.append(img, fog, svg); // image + brouillard + grille
     el.append(ombre, clip); // assemble
     monde.append(el); // sur la table
-    const d: Dessin = { el, clip, img, ombre, svg, chemin, imageId: '', cleGrille: '' }; // dessin
+    const d: Dessin = { el, clip, img, ombre, svg, chemin, imageId: '', cleGrille: '', fog, fogRef: null }; // dessin
     brancherGestes(o.id, el); // gestes sur la carte
     return d; // prêt
   };
@@ -194,6 +205,14 @@ export function initObjets(f: Fournitures): ObjetsTable {
     d.ombre.hidden = !(rognage && o.id === choisi); // pâle seulement pendant le rognage de cet objet
     d.el.classList.toggle('en-rognage', rognage && o.id === choisi); // marque
     d.el.classList.toggle('en-edition', o.id === choisi); // la carte en édition seule réagit au doigt
+    d.el.classList.toggle('envoye-joueur', o.joueur === true); // marque : visible sur l'écran joueur
+    const mm = tailleMasque(o.iw, o.ih); // taille du masque
+    d.fog.style.cssText = geo; // même place que l'image
+    d.fog.hidden = estVide(o.brouillard); // rien de caché : pas de calque
+    if (d.fogRef !== o.brouillard || d.fog.width !== mm.w || d.fog.height !== mm.h) { // le brouillard a changé
+      d.fogRef = o.brouillard; d.fog.width = mm.w; d.fog.height = mm.h; // retenu
+      const cx = d.fog.getContext('2d'); if (cx) dessinerMasque(cx, mm.w, mm.h, o.brouillard); // redessine
+    }
     if (d.imageId !== o.imageId) { // nouvelle image
       d.imageId = o.imageId; // retenue
       d.el.classList.remove('manquante'); // on réessaie
@@ -222,6 +241,8 @@ export function initObjets(f: Fournitures): ObjetsTable {
     for (const [id, d] of dessins) if (!ids.has(id)) { d.el.remove(); dessins.delete(id); } // dessins sans objet
     for (const o of etat.objets) dessiner(o); // les autres
     if (choisi !== null && !ids.has(choisi)) { choisi = null; rognage = false; } // la sélection a disparu
+    if (caviarId !== null && !ids.has(caviarId)) finirCaviar(); // la carte au pinceau a disparu
+    for (const o of etat.objets) if (o.joueur) joueur.republier(o.id); // l'écran joueur suit les changements
     placer(); // poignées
     dessinerMesure(); // la mesure suit (carte retirée, grille changée)
   };
@@ -229,12 +250,88 @@ export function initObjets(f: Fournitures): ObjetsTable {
   // Retire l'objet choisi de la table.
   const retirer = (): void => {
     if (!choisi) return; // rien de choisi
+    joueur.retirer(choisi); // plus sur l'écran joueur
     etat.objets = retirerObjet(etat.objets, choisi); // sans lui
     choisi = null; rognage = false; // plus de sélection
     modifie(); // dessine et sauve
   };
   // Après un changement des données : redessine et sauvegarde.
   const modifie = (): void => { synchroniser(); f.sauver(); };
+  // Écran joueur : seconde fenêtre qui reçoit des copies masquées des cartes envoyées.
+  const joueur = initEcranJoueurMj({ etat, lire: lireImage, surChangement: modifie });
+
+  // ---- Pinceau « Caviar » : cacher ou révéler une partie de la carte (brouillard de guerre), en direct sur l'écran joueur ----
+  const barreCaviar = document.createElement('div'); // barre d'outils du pinceau
+  barreCaviar.className = 'mesure-volee caviar-barre'; // même emplacement que la barre de mesure
+  const btnCacher = bouton('Cacher', () => { caviarMode = 'cacher'; majBarreCaviar(); }); // le pinceau noircit
+  const btnReveler = bouton('Révéler', () => { caviarMode = 'reveler'; majBarreCaviar(); }); // le pinceau efface le noir
+  const taille = document.createElement('input'); // taille du pinceau
+  taille.type = 'range'; taille.min = '6'; taille.max = '160'; taille.value = String(caviarPx); // de 6 à 160 pixels
+  taille.setAttribute('aria-label', 'Taille du pinceau'); // accessibilité
+  taille.addEventListener('input', () => { caviarPx = Number(taille.value); }); // nouvelle taille
+  const changerBrouillard = (b: Brouillard | undefined): void => { // remplace le brouillard de la carte
+    const o = trouver(caviarId); if (!o) return; // plus de carte
+    const { brouillard: _b, ...reste } = o; // sans l'ancien brouillard
+    remplacer(b && !(b.base === 'clair' && b.traits.length === 0) ? { ...reste, brouillard: b } : reste); modifie(); // met à jour
+  };
+  barreCaviar.append(
+    btnCacher, btnReveler, taille,
+    bouton('Tout cacher', () => changerBrouillard(toutCacher())),
+    bouton('Tout révéler', () => changerBrouillard(toutReveler())),
+    bouton('Annuler le trait', () => changerBrouillard(annulerDernier(trouver(caviarId)?.brouillard))),
+    bouton('Terminer', () => finirCaviar()),
+  ); // assemble
+  barreCaviar.hidden = true; // cachée hors pinceau
+  barreCaviar.addEventListener('pointerdown', (e) => e.stopPropagation()); // la table ne déplace pas sa vue sous la barre
+  table.append(barreCaviar); // dans la table
+  const curseur = document.createElement('div'); // rond qui montre la taille du pinceau
+  curseur.className = 'caviar-curseur'; curseur.hidden = true; table.append(curseur); // dans la table
+  function majBarreCaviar(): void { btnCacher.classList.toggle('actif', caviarMode === 'cacher'); btnReveler.classList.toggle('actif', caviarMode === 'reveler'); } // mode en évidence
+  function demarrerCaviar(id: string): void { choisi = null; rognage = false; mesureId = null; caviarId = id; barreCaviar.hidden = false; table.classList.add('caviar-actif'); majBarreCaviar(); synchroniser(); } // lance le pinceau
+  function finirCaviar(): void { caviarId = null; trait = null; pointeurTrait = null; barreCaviar.hidden = true; curseur.hidden = true; table.classList.remove('caviar-actif'); } // quitte le pinceau
+  let trait: Trait | null = null; // trait en cours
+  let pointeurTrait: number | null = null; // doigt ou souris qui dessine
+  // Point de l'écran → fractions de l'image (x : de la largeur, y : de la hauteur), ou null hors de la carte.
+  const fraction = (o: ObjetCarte, e: PointerEvent): { x: number; y: number } | null => {
+    const r = table.getBoundingClientRect(); const v = vue(); // table et vue
+    const q = pointDeCarte(o, (e.clientX - r.left - v.tx) / v.zoom, (e.clientY - r.top - v.ty) / v.zoom); // en largeurs d'image
+    return q ? { x: q.x, y: q.y * (o.iw / o.ih) } : null; // y ramené à la hauteur de l'image
+  };
+  // Applique le trait en cours à la carte et prévient l'écran joueur.
+  const appliquerTrait = (o: ObjetCarte, t: Trait, enCours: boolean): boolean => {
+    const b = majDernierTrait(o.brouillard, t, enCours); // brouillard avec le trait
+    if (!b) { showToast('Trop de traits sur cette carte : utilise « Tout cacher » ou « Tout révéler » pour repartir.', 'error'); return false; } // plafond
+    const n = { ...o, brouillard: b }; remplacer(n); dessiner(n); // met à jour et dessine ce seul objet
+    if (n.joueur) joueur.republier(n.id); f.sauver(); // écran joueur et sauvegarde
+    return true; // fait
+  };
+  table.addEventListener('pointerdown', (e) => {
+    if (caviarId === null || e.button !== 0 || !e.isPrimary || trait) return; // pas de pinceau, mauvais bouton ou trait déjà en cours
+    if (e.target instanceof Element && e.target.closest('.caviar-barre, .tb-radial')) return; // un bouton de la barre ou le menu
+    const o = trouver(caviarId); if (!o) return; // plus de carte
+    const p = fraction(o, e); if (!p) return; // hors de la carte : la table se déplace comme d'habitude
+    e.stopImmediatePropagation(); e.preventDefault(); // la table ne bouge pas
+    table.setPointerCapture(e.pointerId); pointeurTrait = e.pointerId; // on suit ce doigt
+    const rayon = caviarPx / (vue().zoom * (o.w / o.rogne.w)); // rayon en fraction de la largeur de l'image
+    trait = nouveauTrait(caviarMode, rayon, p.x, p.y); // premier point
+    if (!appliquerTrait(o, trait, false)) { trait = null; pointeurTrait = null; } // plafond atteint
+  }, true);
+  table.addEventListener('pointermove', (e) => {
+    if (caviarId === null) return; // pas de pinceau
+    if (e.pointerType === 'mouse' || e.pointerType === 'pen') { // rond de visée
+      const r = table.getBoundingClientRect(); curseur.hidden = false; // montré
+      curseur.style.cssText = `left:${e.clientX - r.left}px;top:${e.clientY - r.top}px;width:${caviarPx * 2}px;height:${caviarPx * 2}px`; // place et taille
+    }
+    if (!trait || pointeurTrait !== e.pointerId) return; // pas en train de dessiner
+    const o = trouver(caviarId); if (!o) return; // plus de carte
+    const p = fraction(o, e); if (!p) return; // sorti de la carte : le trait s'arrête là
+    const n = prolongerTrait(trait, p.x, p.y); if (n === trait) return; // trop près du dernier point
+    trait = n; e.stopImmediatePropagation(); // trait prolongé
+    if (!appliquerTrait(o, n, true)) { trait = null; pointeurTrait = null; } // plafond atteint
+  }, true);
+  const finTrait = (e: PointerEvent): void => { if (pointeurTrait === e.pointerId) { trait = null; pointeurTrait = null; f.sauver(); } }; // fin du trait
+  table.addEventListener('pointerup', finTrait, true); table.addEventListener('pointercancel', finTrait, true); // levé ou interrompu
+  table.addEventListener('pointerleave', () => { curseur.hidden = true; }); // le rond disparaît hors de la table
 
   // Les poignées (créées à la demande).
   const poignees = new Map<Bord, HTMLElement>(); // poignée par position
@@ -294,6 +391,13 @@ export function initObjets(f: Fournitures): ObjetsTable {
       if (!echelleDefinie(o.grille)) { showToast("Pas d'échelle : ouvre la carte en grand et affiche la grille.", 'error'); return; } // sans échelle, pas de mesure
       choisi = null; rognage = false; mesureId = id; mesure = []; synchroniser(); // sort de l'édition et démarre
     } });
+    l.push({ libelle: 'Caviar', signe: '▨', action: () => demarrerCaviar(id) }); // pinceau de brouillard
+    l.push({ libelle: 'Joueur', signe: '📺', sous: [ // écran joueur
+      o.joueur ? { libelle: 'Enlever', signe: '✕', action: () => joueur.retirer(id) } : { libelle: 'Envoyer', signe: '➤', action: () => joueur.envoyer(id) },
+      { libelle: 'Écran', signe: '🖵', action: () => joueur.ouvrir() }, // ouvre la fenêtre joueur
+      { libelle: 'Tout cacher', signe: '■', action: () => { remplacer({ ...o, brouillard: toutCacher() }); modifie(); } },
+      { libelle: 'Tout révéler', signe: '□', action: () => { const { brouillard: _b, ...reste } = o; remplacer(reste); modifie(); } },
+    ] });
     l.push({ libelle: '1:1', signe: '⊡', action: () => { remplacer(tailleOrigine(o)); modifie(); } }); // taille d'origine
     l.push({ libelle: 'Devant', signe: '▲', action: () => { etat.objets = changerOrdre(etat.objets, id, 'devant'); modifie(); } }); // devant
     l.push({ libelle: 'Derrière', signe: '▼', action: () => { etat.objets = changerOrdre(etat.objets, id, 'derriere'); modifie(); } }); // derrière
@@ -366,7 +470,7 @@ export function initObjets(f: Fournitures): ObjetsTable {
       const n = rognage ? rogner(depart.o, b, dx, dy) : redimensionner(depart.o, b as Coin, dx, dy); // calcul
       remplacer(n); dessiner(n); placer(); f.sauver(); // redessine
     });
-    const fin = (): void => { depart = null; }; // fin du geste
+    const fin = (): void => { depart = null; for (const o of etat.objets) if (o.joueur) joueur.republier(o.id); }; // fin du geste (le rognage change ce que voit le joueur)
     p.addEventListener('pointerup', fin); p.addEventListener('pointercancel', fin); // levé ou interrompu
   }
 
@@ -394,10 +498,11 @@ export function initObjets(f: Fournitures): ObjetsTable {
     if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return; // on écrit : ne pas toucher
     if (document.querySelector('dialog[open]')) return; // une boîte est ouverte
     if ((e.key === 'Delete' || e.key === 'Backspace') && choisi) { e.preventDefault(); retirer(); } // retire
+    else if (e.key === 'Escape' && caviarId) finirCaviar(); // Échap quitte le pinceau
     else if (e.key === 'Escape' && mesureId) finirMesure(); // Échap quitte la mesure
     else if (e.key === 'Escape' && choisi) { if (rognage) rognage = false; else choisi = null; synchroniser(); } // quitte
   });
 
   synchroniser(); // premier dessin des cartes sauvegardées
-  return { redessiner: placer, deselectionner: () => choisir(null) }; // à la disposition de la table
+  return { redessiner: placer, deselectionner: () => choisir(null), ecranJoueur: joueur }; // à la disposition de la table
 }
