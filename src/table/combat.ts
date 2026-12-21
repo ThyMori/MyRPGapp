@@ -21,6 +21,11 @@ export const ENGAGES_MAX = 3; // un combattant de taille humaine : jusqu'à 3 ad
 export const COMBATTANTS_MAX = 60; // plafond
 export const ETATS_MAX = 8; // états libres par combattant
 
+// Une attaque du round : contre qui, avec quoi, et si elle est faite. Un combattant peut être engagé contre plusieurs adversaires mais n'en attaque qu'un par attaque (certains ont plusieurs attaques par round).
+export interface Attaque { cible: string | null; arme: string; faite: boolean }
+export const ATTAQUES_MAX = 6; // attaques par round au plus
+export const MAINS_NUES = 'mains-nues'; // arme de base de tout le monde
+
 export interface Combattant {
   id: string; // identifiant du combattant dans ce combat
   genre: Genre; // Héros ou adversaire
@@ -28,6 +33,7 @@ export interface Combattant {
   nom: string; // nom affiché (copie du moment : sert si la fiche disparaît)
   position: Position | null; // Héros seulement
   engages: string[]; // ids des combattants adverses engagés avec lui
+  attaques: Attaque[]; // attaques du round (une par emplacement : 1 pour un Héros, la Puissance pour un adversaire) ; complété à la demande
   etats: string[]; // états libres (Intimidé, Prêt…)
   arrive: number; // round d'arrivée (0 = dès le début)
   agi: boolean; // a déjà agi ce round
@@ -41,6 +47,7 @@ export interface Combat {
   surprise: Surprise; // effet de surprise
   combattants: Combattant[]; // tous les participants
   debut: number; // date de début (ms)
+  fenetre: { x: number; y: number } | null; // place du panneau (pixels), null = place d'origine
 }
 
 const borne = (n: number, min: number, max: number): number => Math.min(max, Math.max(min, n)); // borne
@@ -52,12 +59,12 @@ const ordrePosition = (p: Position | null): number => (p === null ? POSITIONS.le
 
 // Un combattant neuf (les Héros commencent en position exposée).
 export function nouveauCombattant(id: string, p: Participant, round: number): Combattant {
-  return { id, genre: p.genre, ref: p.ref, nom: p.nom.trim() || 'Sans nom', position: p.genre === 'pj' ? 'exposee' : null, engages: [], etats: [], arrive: round, agi: false, principale: false, secondaire: false, hors: false };
+  return { id, genre: p.genre, ref: p.ref, nom: p.nom.trim() || 'Sans nom', position: p.genre === 'pj' ? 'exposee' : null, engages: [], attaques: [], etats: [], arrive: round, agi: false, principale: false, secondaire: false, hors: false };
 }
 
 // Crée un combat avec ces participants (les doublons de `ref` sont ignorés). `nouvelId` fournit les identifiants.
 export function creerCombat(participants: readonly Participant[], nouvelId: () => string, maintenant: number, surprise: Surprise = 'aucune'): Combat {
-  let c: Combat = { round: 0, phase: 'volees', surprise, combattants: [], debut: maintenant };
+  let c: Combat = { round: 0, phase: 'volees', surprise, combattants: [], debut: maintenant, fenetre: null };
   for (const p of participants) c = ajouterCombattant(c, p, nouvelId());
   return c;
 }
@@ -72,7 +79,7 @@ export function ajouterCombattant(c: Combat, p: Participant, id: string): Combat
 
 // Retire un combattant (et les engagements qui le visaient).
 export function retirerCombattant(c: Combat, id: string): Combat {
-  return { ...c, combattants: c.combattants.filter((x) => x.id !== id).map((x) => ({ ...x, engages: x.engages.filter((e) => e !== id) })) };
+  return { ...c, combattants: c.combattants.filter((x) => x.id !== id).map((x) => ({ ...x, engages: x.engages.filter((e) => e !== id), attaques: x.attaques.map((a) => (a.cible === id ? { ...a, cible: null } : a)) })) };
 }
 
 // Modifie un combattant.
@@ -93,6 +100,17 @@ export function basculerEtat(c: Combat, id: string, etat: string): Combat {
   });
 }
 
+// Règle une attaque d'un combattant (emplacement `index`, créé au besoin). La cible doit être l'un de ses engagés, sinon elle est ignorée.
+export function definirAttaque(c: Combat, id: string, index: number, patch: Partial<Attaque>, armeParDefaut = MAINS_NUES): Combat {
+  if (!Number.isInteger(index) || index < 0 || index >= ATTAQUES_MAX) return c;
+  return modifier(c, id, (x) => {
+    const liste = [...x.attaques]; while (liste.length <= index) liste.push({ cible: null, arme: armeParDefaut, faite: false });
+    const n = { ...liste[index], ...patch };
+    if (n.cible !== null && !x.engages.includes(n.cible)) n.cible = null; // on n'attaque que qui l'on affronte
+    liste[index] = n; return { ...x, attaques: liste };
+  });
+}
+
 // Engage deux combattants de camps opposés (refusé au-delà de la limite, rendu sans changement).
 export function engager(c: Combat, a: string, b: string): Combat {
   const x = c.combattants.find((y) => y.id === a), y = c.combattants.find((z) => z.id === b);
@@ -103,7 +121,8 @@ export function engager(c: Combat, a: string, b: string): Combat {
 
 // Désengage deux combattants.
 export function desengager(c: Combat, a: string, b: string): Combat {
-  return { ...c, combattants: c.combattants.map((z) => (z.id === a ? { ...z, engages: z.engages.filter((e) => e !== b) } : z.id === b ? { ...z, engages: z.engages.filter((e) => e !== a) } : z)) };
+  const sans = (z: Combattant, autre: string): Combattant => ({ ...z, engages: z.engages.filter((e) => e !== autre), attaques: z.attaques.map((t) => (t.cible === autre ? { ...t, cible: null } : t)) }); // plus engagé : plus de cible
+  return { ...c, combattants: c.combattants.map((z) => (z.id === a ? sans(z, b) : z.id === b ? sans(z, a) : z)) };
 }
 
 // Les combattants encore en jeu.
@@ -128,7 +147,7 @@ export function phaseSuivante(c: Combat): Combat {
   if (c.phase === 'volees') return { ...c, round: 1, phase: 'position' };
   if (c.phase === 'position') return { ...c, phase: 'engagement' };
   if (c.phase === 'engagement') return { ...c, phase: 'resolution' };
-  return { ...c, round: c.round + 1, phase: 'position', combattants: c.combattants.map((x) => ({ ...x, agi: false, principale: false, secondaire: false })) }; // nouveau round
+  return { ...c, round: c.round + 1, phase: 'position', combattants: c.combattants.map((x) => ({ ...x, agi: false, principale: false, secondaire: false, attaques: x.attaques.map((t) => ({ ...t, faite: false })) })) }; // nouveau round
 }
 
 // Retour à la phase précédente (sans défaire les choix).
@@ -174,13 +193,14 @@ export function nettoyerCombat(brut: unknown): Combat | null {
     const position = k.genre === 'pj' ? (POSITIONS.includes(k.position as Position) ? (k.position as Position) : 'exposee') : null;
     res.push({
       id: k.id, genre: k.genre, ref: k.ref, nom: typeof k.nom === 'string' && k.nom.trim() !== '' ? k.nom.slice(0, 80) : 'Sans nom', position,
+      attaques: Array.isArray(k.attaques) ? k.attaques.slice(0, ATTAQUES_MAX).map((a): Attaque => { const t = (typeof a === 'object' && a !== null ? a : {}) as Record<string, unknown>; return { cible: typeof t.cible === 'string' && t.cible !== '' ? t.cible : null, arme: typeof t.arme === 'string' && t.arme !== '' ? t.arme.slice(0, 60) : MAINS_NUES, faite: t.faite === true }; }) : [],
       engages: Array.isArray(k.engages) ? k.engages.filter((e): e is string => typeof e === 'string').slice(0, ENGAGES_MAX) : [],
       etats: Array.isArray(k.etats) ? k.etats.filter((e): e is string => typeof e === 'string' && e !== '').map((e) => e.slice(0, 30)).slice(0, ETATS_MAX) : [],
       arrive: typeof k.arrive === 'number' && Number.isFinite(k.arrive) ? borne(Math.round(k.arrive), 0, 9999) : 0,
       agi: k.agi === true, principale: k.principale === true, secondaire: k.secondaire === true, hors: k.hors === true,
     });
   }
-  for (const x of res) x.engages = x.engages.filter((e) => vus.has(e) && e !== x.id); // engagements vers des combattants qui existent
+  for (const x of res) { x.engages = x.engages.filter((e) => vus.has(e) && e !== x.id); for (const a of x.attaques) if (a.cible !== null && !x.engages.includes(a.cible)) a.cible = null; } // engagements vers des combattants qui existent ; cible = un engagé
   const phases: Phase[] = ['volees', 'position', 'engagement', 'resolution'];
   const phase = phases.includes(o.phase as Phase) ? (o.phase as Phase) : 'volees';
   const round = typeof o.round === 'number' && Number.isFinite(o.round) ? borne(Math.round(o.round), 0, 9999) : 0;
@@ -188,6 +208,7 @@ export function nettoyerCombat(brut: unknown): Combat | null {
     round: phase === 'volees' ? 0 : Math.max(1, round), phase,
     surprise: o.surprise === 'heros' || o.surprise === 'adversaires' ? o.surprise : 'aucune',
     combattants: res, debut: typeof o.debut === 'number' && Number.isFinite(o.debut) ? o.debut : 0,
+    fenetre: typeof o.fenetre === 'object' && o.fenetre !== null && Number.isFinite((o.fenetre as { x?: number }).x) && Number.isFinite((o.fenetre as { y?: number }).y) ? { x: (o.fenetre as { x: number }).x, y: (o.fenetre as { y: number }).y } : null,
   };
 }
 

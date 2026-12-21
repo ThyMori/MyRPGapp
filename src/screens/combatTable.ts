@@ -1,11 +1,14 @@
 // Combat sur la table : le bouton d'outil « Combat », la boîte de création (choix des protagonistes parmi les PJ et PNJ posés) et le panneau de suivi (phases, positions, engagements, états, Endurance, ordre d'action).
 // Les données du combat sont dans l'état de la table (src/table/combat.ts, pur) ; ce fichier ne fait que le dessin et les gestes.
-import { ajouterCombattant, avertissements, basculerAgi, basculerEtat, basculerHors, courant, creerCombat, definirPosition, desengager, engager, enJeu, ENGAGES_MAX, marquerAction, NOM_PHASE, NOM_POSITION, ordreAction, phasePrecedente, phaseSuivante, POSITIONS, RAPPEL_POSITION, retirerCombattant, tireursVolees, type Combat, type Combattant, type Participant, type Phase, type Position, type Surprise } from '../table/combat'; // combat
+import { ajouterCombattant, ATTAQUES_MAX, definirAttaque, MAINS_NUES, type Attaque, avertissements, basculerAgi, basculerEtat, basculerHors, courant, creerCombat, definirPosition, desengager, engager, enJeu, ENGAGES_MAX, marquerAction, NOM_PHASE, NOM_POSITION, ordreAction, phasePrecedente, phaseSuivante, POSITIONS, RAPPEL_POSITION, retirerCombattant, tireursVolees, type Combat, type Combattant, type Participant, type Phase, type Position, type Surprise } from '../table/combat'; // combat
 import { ligneManche, ouvertureCombat, type ActeurCombat } from '../table/combatLonelog'; // lignes Lonelog du combat
 import { enregistrerFiche, ficheDe, surChangement, teinteDePerso } from '../state/pjAnneau'; // personnages
 import { adversaireDe, enregistrerAdversaire, surChangementPnj } from '../state/pnjAnneau'; // adversaires
 import { COMBAT } from '../pj/anneauDonnees'; // compétences de combat
-import { lancerCompetence } from '../ui/lancerFiche'; // jet d'une compétence
+import { parametresJet, type ParamsJet } from '../pj/jetAnneau'; // paramètres d'un jet
+import { srAttribut } from '../pj/anneau'; // seuil de réussite
+import { placerRoue, traitsRoue, ROUE_H, ROUE_L, CENTRE, RAYON, RAYON_ANNEAU, ANGLE_SECTEUR } from '../table/roueCombat'; // schéma de la roue
+import type { Locuteur } from '../table/chat'; // qui parle
 import { boite, bouton, choisirAction, confirmer, saisirTexte } from '../ui/dialogue'; // boîtes de dialogue
 import { showToast } from '../ui/toast'; // messages
 import type { EtatTable } from '../table/etat'; // état de la table
@@ -18,6 +21,7 @@ export interface FournituresCombat {
   sauver: () => void; // sauvegarde différée
   ecrireLignes: (lignes: readonly string[]) => void; // écrit des lignes Lonelog dans le chat
   voirFiche: (persoId: string) => void; // ouvre la fiche d'un personnage
+  lancer: (p: ParamsJet, qui: Locuteur) => void; // lance les dés de ce jet dans le chat, dits par ce personnage
 }
 
 // Ce que rend le module.
@@ -35,6 +39,7 @@ function petit(texte: string, titre: string, clic: () => void, classe = ''): HTM
 export function initCombat(f: FournituresCombat): CombatTable {
   const { etat } = f;
   let replie = false; // panneau réduit à son en-tête
+  let roueVisible = true; // schéma de la roue affiché
   const panneau = el('section', 'combat-panneau'); panneau.setAttribute('aria-label', 'Combat'); panneau.hidden = true;
   f.hote.append(panneau);
 
@@ -142,14 +147,44 @@ export function initCombat(f: FournituresCombat): CombatTable {
     d.showModal();
   };
 
-  const attaquer = async (x: Combattant): Promise<void> => {
-    const fi = ficheDe(x.ref); if (!fi) return;
-    const armes = COMBAT.filter((k) => (fi.combat[k.id] ?? 0) > 0);
-    if (armes.length === 0) { showToast(`${x.nom} n'a aucun rang de compétence de combat.`, 'ok'); return; }
-    const i = armes.length === 1 ? 0 : await choisirAction(`${x.nom} : attaque avec…`, armes.map((k) => `${k.nom} (rang ${fi.combat[k.id]})`));
-    if (i === null) return;
-    lancerCompetence(fi, armes[i].id);
-    const c = etat.combat; if (c && !x.principale) changer(marquerAction(c, x.id, 'principale'));
+  // ---------- Attaques : armes, cibles, jets ----------
+  const rangMax = (fi: { combat: Record<string, number> }): number => Math.max(0, ...COMBAT.map((k) => fi.combat[k.id] ?? 0)); // meilleur rang de combat
+  const nbAttaques = (x: Combattant): number => {
+    if (x.genre === 'pj') return 1;
+    const c = copieDe(x); const fi = c ? adversaireDe(c) : undefined; return Math.min(ATTAQUES_MAX, Math.max(1, fi?.puissance ?? 1)); // une attaque par point de Puissance
+  };
+  // Les armes proposées : celles de la fiche, puis toujours les mains nues.
+  const armesDe = (x: Combattant): { id: string; nom: string }[] => {
+    const res: { id: string; nom: string }[] = [];
+    if (x.genre === 'pj') { const fi = ficheDe(x.ref); if (fi) for (const k of COMBAT) if ((fi.combat[k.id] ?? 0) > 0) res.push({ id: k.id, nom: `${k.nom} (rang ${fi.combat[k.id]})` }); }
+    else { const c = copieDe(x); const fi = c ? adversaireDe(c) : undefined; if (fi) for (const a of fi.attaques) if (a.arme.trim() !== '' && !res.some((r) => r.id === a.arme)) res.push({ id: a.arme, nom: `${a.arme} (${a.niveau})` }); }
+    res.push({ id: MAINS_NUES, nom: 'Mains nues' }); return res;
+  };
+  const attaqueDe = (x: Combattant, i: number): Attaque => x.attaques[i] ?? { cible: null, arme: armesDe(x)[0]?.id ?? MAINS_NUES, faite: false };
+  // Les paramètres du jet d'une attaque (null : impossible).
+  const paramsAttaque = (x: Combattant, a: Attaque, cible: Combattant | undefined): ParamsJet | null => {
+    const nomCible = cible ? ` → ${cible.nom}` : '';
+    if (x.genre === 'pj') {
+      const fi = ficheDe(x.ref); if (!fi) return null;
+      if (a.arme === MAINS_NUES) return { nom: `Mains nues${nomCible}`, rang: Math.max(0, rangMax(fi) - 1), favorite: false, sr: srAttribut(fi, 'corps'), epuise: fi.epuise, melancolique: fi.melancolique }; // le meilleur rang de combat, moins un dé
+      const p = parametresJet(fi, a.arme); return p ? { ...p, nom: `${p.nom}${nomCible}` } : null;
+    }
+    const c = copieDe(x); const fi = c ? adversaireDe(c) : undefined; if (!fi) return null;
+    const ligne = fi.attaques.find((t) => t.arme === a.arme);
+    const niveau = ligne ? ligne.niveau : Math.max(0, Math.max(0, ...fi.attaques.map((t) => t.niveau)) - 1); // mains nues : le meilleur niveau, moins un dé
+    const parade = cible?.genre === 'pj' ? (ficheDe(cible.ref)?.parade ?? 0) : 0; // la Parade du Héros visé est le seuil à atteindre
+    return { nom: `${ligne ? ligne.arme : 'Mains nues'}${nomCible}`, rang: Math.min(12, niveau), favorite: false, sr: parade > 0 ? parade : 10, epuise: x.etats.some((e) => e.toLowerCase() === 'épuisé'), melancolique: false };
+  };
+  const attaquer = (x: Combattant, i: number): void => {
+    const c = etat.combat; if (!c) return;
+    const a = attaqueDe(x, i); const cible = c.combattants.find((y) => y.id === a.cible);
+    if (!cible && x.engages.length > 0) { showToast(`${x.nom} : choisis d'abord qui il attaque.`, 'ok'); return; }
+    const p = paramsAttaque(x, a, cible); if (!p) { showToast('Attaque impossible : fiche introuvable.', 'ok'); return; }
+    const qui: Locuteur = x.genre === 'pj' ? { type: 'perso', persoId: x.ref, nom: x.nom } : { type: 'pnj', persoId: x.ref, nom: x.nom };
+    f.lancer(p, qui);
+    let n = definirAttaque(c, x.id, i, { faite: true }, a.arme);
+    const moi = n.combattants.find((y) => y.id === x.id); if (moi && !moi.principale) n = marquerAction(n, x.id, 'principale');
+    changer(n);
   };
 
   const etatLibre = async (x: Combattant): Promise<void> => {
@@ -172,7 +207,7 @@ export function initCombat(f: FournituresCombat): CombatTable {
     if (surpris) tete.append(el('span', 'combat-badge', 'surpris'));
     if (x.arrive > 0) tete.append(el('span', 'combat-badge dim', `arrivé au round ${x.arrive}`));
     if (x.hors) tete.append(el('span', 'combat-badge', 'hors de combat'));
-    r.append(tete);
+    r.id = `combat-ligne-${x.id}`; r.append(tete);
     const corps = el('div', 'combat-corps');
     // Position (Héros) : liste, avec le rappel de ses effets en infobulle.
     if (x.genre === 'pj' && c.round > 0) {
@@ -204,7 +239,22 @@ export function initCombat(f: FournituresCombat): CombatTable {
     // Engagement.
     if (c.round > 0 || x.engages.length > 0) {
       const noms = x.engages.map((id) => c.combattants.find((y) => y.id === id)?.nom).filter((n): n is string => !!n);
-      corps.append(petit(`⚔ ${noms.length > 0 ? noms.join(', ') : 'engager…'}`, 'Choisir contre qui il est engagé', () => choisirEngages(x), 'engage'));
+      corps.append(petit(`⚔ engagé : ${noms.length > 0 ? noms.join(', ') : 'personne (toucher pour engager)'}`, 'Choisir contre qui il est engagé', () => choisirEngages(x), 'engage'));
+    }
+    // Attaques du round : contre qui (parmi les engagés), avec quoi ; on peut en avoir plusieurs.
+    const armes = armesDe(x); const adverses = c.combattants.filter((y) => x.engages.includes(y.id) && !y.hors);
+    for (let i = 0; i < nbAttaques(x); i++) {
+      const a = attaqueDe(x, i); const li = el('div', 'combat-attaque');
+      li.append(el('span', 'combat-jauge-nom', nbAttaques(x) > 1 ? `Attaque ${i + 1}` : 'Attaque'));
+      const sa = el('select', ''); sa.setAttribute('aria-label', `Arme de l'attaque ${i + 1} de ${x.nom}`);
+      for (const w of armes) { const o = el('option', '', w.nom); o.value = w.id; o.selected = w.id === a.arme; sa.append(o); }
+      sa.addEventListener('change', () => changer(definirAttaque(etat.combat ?? c, x.id, i, { arme: sa.value }, a.arme)));
+      const sc = el('select', ''); sc.setAttribute('aria-label', `Cible de l'attaque ${i + 1} de ${x.nom}`);
+      const o0 = el('option', '', adverses.length > 0 ? '→ cible…' : '→ (engage d\'abord)'); o0.value = ''; sc.append(o0);
+      for (const y of adverses) { const o = el('option', '', `→ ${y.nom}`); o.value = y.id; o.selected = y.id === a.cible; sc.append(o); }
+      sc.addEventListener('change', () => changer(definirAttaque(etat.combat ?? c, x.id, i, { cible: sc.value === '' ? null : sc.value }, a.arme)));
+      const b = petit('🎲', `Lancer l'attaque${a.faite ? ' (déjà faite ce round)' : ''}`, () => attaquer(x, i), 'etat'); b.setAttribute('aria-pressed', String(a.faite));
+      li.append(sa, sc, b); corps.append(li);
     }
     // Actions du round et outils.
     const actions = el('div', 'combat-actions');
@@ -214,10 +264,45 @@ export function initCombat(f: FournituresCombat): CombatTable {
       const a = petit('A agi', 'Marquer comme ayant agi ce round', () => changer(basculerAgi(etat.combat ?? c, x.id)), 'etat'); a.setAttribute('aria-pressed', String(x.agi));
       actions.append(p, s, a);
     }
-    if (x.genre === 'pj' && ficheDe(x.ref)) actions.append(petit('🎲 Attaquer', 'Lancer une attaque dans le chat', () => { void attaquer(x); }));
     actions.append(petit(x.hors ? 'Remettre en jeu' : 'Hors de combat', 'Mort, en fuite ou inconscient', () => changer(basculerHors(etat.combat ?? c, x.id))), petit('×', 'Retirer du combat', () => changer(retirerCombattant(etat.combat ?? c, x.id)), 'retirer'));
     corps.append(actions); r.append(corps);
     return r;
+  };
+
+  // ---------- La roue : qui est où, qui engage qui, qui attaque qui ----------
+  const NS = 'http://www.w3.org/2000/svg';
+  const sv = <K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string, string | number> = {}, texte = ''): SVGElementTagNameMap[K] => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, String(v)); if (texte !== '') e.textContent = texte; return e; };
+  const teinteDe = (x: Combattant): number => (x.genre === 'pj' ? teinteDePerso(x.ref) : (adversaireDe(copieDe(x) ?? '')?.teinte ?? 0));
+  const abrege = (nom: string): string => { const n = /#(\d+)/.exec(nom); const m = nom.replace(/#\d+/, '').trim().split(/[\s,]+/)[0] ?? ''; return n ? `${m.slice(0, 1).toUpperCase()}${n[1]}` : m.slice(0, 2); };
+  const polaire = (angle: number, r: number): { x: number; y: number } => ({ x: CENTRE.x + r * Math.cos((angle * Math.PI) / 180), y: CENTRE.y - r * Math.sin((angle * Math.PI) / 180) });
+  const roue = (c: Combat): SVGSVGElement => {
+    const svg = sv('svg', { viewBox: `0 0 ${ROUE_L} ${ROUE_H}`, class: 'combat-roue', role: 'img', 'aria-label': 'Roue de combat : positions, engagements et attaques' });
+    const defs = sv('defs'); const marque = sv('marker', { id: 'combat-fleche', viewBox: '0 0 10 10', refX: 8, refY: 5, markerWidth: 6, markerHeight: 6, orient: 'auto-start-reverse' }); marque.append(sv('path', { d: 'M0 0L10 5L0 10z', class: 'roue-fleche' })); defs.append(marque); svg.append(defs);
+    svg.append(sv('circle', { cx: CENTRE.x, cy: CENTRE.y, r: RAYON_ANNEAU, class: 'roue-anneau' }), sv('circle', { cx: CENTRE.x, cy: CENTRE.y, r: RAYON, class: 'roue-cercle' }));
+    for (const a of [90, 210, 330]) { const q = polaire(a, RAYON); svg.append(sv('line', { x1: CENTRE.x, y1: CENTRE.y, x2: q.x, y2: q.y, class: 'roue-trait' })); }
+    for (const [pos, nom] of [['avancee', 'Avancée'], ['defensive', 'Défensive'], ['exposee', 'Exposée']] as const) { const q = polaire(ANGLE_SECTEUR[pos], RAYON - 10); svg.append(sv('text', { x: q.x, y: q.y, class: 'roue-texte', 'text-anchor': 'middle' }, nom)); }
+    svg.append(sv('text', { x: CENTRE.x, y: CENTRE.y + RAYON_ANNEAU - 3, class: 'roue-texte dim', 'text-anchor': 'middle' }, 'terrain cédé'));
+    svg.append(sv('rect', { x: 30, y: 12, width: ROUE_L - 60, height: 112, rx: 36, class: 'roue-adv' }), sv('text', { x: CENTRE.x, y: 30, class: 'roue-texte', 'text-anchor': 'middle' }, 'ADVERSAIRES'));
+    for (const x0 of [10, ROUE_L - 110]) svg.append(sv('rect', { x: x0, y: 308, width: 100, height: 60, rx: 12, class: 'roue-zone' }), sv('text', { x: x0 + 50, y: 322, class: 'roue-texte', 'text-anchor': 'middle' }, 'Arrière'));
+    svg.append(sv('rect', { x: CENTRE.x - 75, y: 322, width: 150, height: 52, rx: 12, class: 'roue-zone' }), sv('text', { x: CENTRE.x, y: 336, class: 'roue-texte', 'text-anchor': 'middle' }, 'Volées initiales'));
+    const pts = new Map(placerRoue(c).map((p) => [p.id, p]));
+    const R = 15; // rayon d'un jeton
+    for (const t of traitsRoue(c)) {
+      const a = pts.get(t.de), b = pts.get(t.vers); if (!a || !b) continue;
+      const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1; const dec = t.genre === 'attaque' ? 4 : 0; // l'attaque est légèrement décalée pour ne pas cacher l'engagement
+      const nx = (-dy / d) * dec, ny = (dx / d) * dec;
+      svg.append(sv('line', { x1: a.x + (dx / d) * R + nx, y1: a.y + (dy / d) * R + ny, x2: b.x - (dx / d) * (R + (t.genre === 'attaque' ? 4 : 0)) + nx, y2: b.y - (dy / d) * (R + (t.genre === 'attaque' ? 4 : 0)) + ny, class: `roue-lien ${t.genre}${t.faite ? ' faite' : ''}`, ...(t.genre === 'attaque' ? { 'marker-end': 'url(#combat-fleche)' } : {}) }));
+    }
+    const auCour = courant(c);
+    for (const x of c.combattants) {
+      const p = pts.get(x.id); if (!p) continue;
+      const g = sv('g', { class: `roue-jeton ${x.genre}${x.hors ? ' hors' : ''}${auCour?.id === x.id ? ' en-cours' : ''}`, transform: `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})`, tabindex: 0, role: 'button' });
+      g.append(sv('title', {}, x.nom), sv('circle', { r: R, style: `fill: hsl(${teinteDe(x)} 55% 42%)` }), sv('text', { class: 'roue-initiales', 'text-anchor': 'middle', y: 4 }, abrege(x.nom)));
+      const voir = (): void => { const l = panneau.querySelector(`#combat-ligne-${CSS.escape(x.id)}`); l?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); };
+      g.addEventListener('click', voir); g.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') voir(); });
+      svg.append(g);
+    }
+    return svg;
   };
 
   const indice = (c: Combat): string => {
@@ -231,16 +316,18 @@ export function initCombat(f: FournituresCombat): CombatTable {
   };
 
   function dessiner(): void {
-    const c = etat.combat; panneau.replaceChildren(); panneau.hidden = !c; f.bouton.setAttribute('aria-pressed', String(!!c));
+    const c = etat.combat; const defile = panneau.scrollTop; panneau.replaceChildren(); panneau.hidden = !c; f.bouton.setAttribute('aria-pressed', String(!!c));
     if (!c) return;
+    if (c.fenetre) { panneau.style.left = `${c.fenetre.x}px`; panneau.style.top = `${c.fenetre.y}px`; panneau.style.right = 'auto'; } else { panneau.style.left = ''; panneau.style.top = ''; panneau.style.right = ''; }
     // En-tête : titre, retour / phase suivante, ajout, fin, réduction.
-    const tete = el('div', 'combat-entete');
+    const tete = el('div', 'combat-entete'); tete.title = 'Glisser pour déplacer la fenêtre';
     tete.append(el('strong', 'combat-titre', c.round === 0 ? 'Combat · volées' : `Combat · round ${c.round}`));
     const suivante: string = c.phase === 'resolution' ? `Round ${c.round + 1}` : NOM_PHASE[phaseSuivante(c).phase]; // nom de l'étape d'après
     const outils = el('div', 'combat-outils');
     outils.append(
       petit('◂', 'Phase précédente', () => changer(phasePrecedente(etat.combat ?? c))),
       petit(`${suivante} ▸`, `Passer à : ${suivante}`, () => { const n = phaseSuivante(etat.combat ?? c); changer(n); if (c.phase === 'resolution') lonelog([ligneManche(n.round, acteurs(n))]); else if (c.phase === 'volees') lonelog(['Rd1']); }, 'principal'),
+      petit('◎', roueVisible ? 'Masquer la roue' : 'Montrer la roue', () => { roueVisible = !roueVisible; dessiner(); }),
       petit('+', 'Ajouter un PJ ou un PNJ au combat', () => { void ajouter(); }),
       petit('Fin', 'Terminer le combat', () => { void finDeCombat(); }),
       petit(replie ? '▾' : '▴', replie ? 'Déplier' : 'Réduire', () => { replie = !replie; dessiner(); }),
@@ -251,6 +338,7 @@ export function initCombat(f: FournituresCombat): CombatTable {
     const phases = el('ol', 'combat-phases');
     for (const p of ['volees', 'position', 'engagement', 'resolution'] as Phase[]) { const li = el('li', p === c.phase ? 'actif' : '', NOM_PHASE[p]); phases.append(li); }
     panneau.append(phases, el('p', 'combat-indice', indice(c)));
+    if (roueVisible) panneau.append(roue(c));
     if (c.round <= 1 && (c.phase === 'volees' || c.phase === 'position')) { // surprise : décidée avant le premier round
       const s = el('label', 'combat-surprise', 'Surprise : '); const sel = el('select', ''); sel.setAttribute('aria-label', 'Surprise');
       for (const [v, t] of [['aucune', 'personne'], ['heros', 'les Héros sont surpris'], ['adversaires', 'les adversaires sont surpris']] as [Surprise, string][]) { const o = el('option', '', t); o.value = v; o.selected = c.surprise === v; sel.append(o); }
@@ -262,8 +350,24 @@ export function initCombat(f: FournituresCombat): CombatTable {
     for (const x of ordre) liste.append(ligne(x, c, auCour?.id === x.id, false));
     for (const x of c.combattants.filter((y) => !ordre.includes(y))) liste.append(ligne(x, c, false, !x.hors));
     panneau.append(liste);
+    panneau.scrollTop = defile; // on reste où l'on était
   }
 
+  // La fenêtre se déplace en tirant sur son en-tête (souris, doigt ou stylet).
+  panneau.addEventListener('pointerdown', (e) => {
+    const t = e.target as HTMLElement; if (!t.closest('.combat-entete') || t.closest('button, select, input')) return;
+    const h = f.hote.getBoundingClientRect(), r = panneau.getBoundingClientRect(); const dx = e.clientX - r.left, dy = e.clientY - r.top;
+    panneau.setPointerCapture(e.pointerId); e.preventDefault();
+    const bouger = (ev: PointerEvent): void => {
+      const x = Math.min(Math.max(0, ev.clientX - dx - h.left), Math.max(0, h.width - 80)), y = Math.min(Math.max(0, ev.clientY - dy - h.top), Math.max(0, h.height - 40));
+      panneau.style.left = `${x}px`; panneau.style.top = `${y}px`; panneau.style.right = 'auto';
+    };
+    const fin = (): void => {
+      panneau.removeEventListener('pointermove', bouger); panneau.removeEventListener('pointerup', fin); panneau.removeEventListener('pointercancel', fin);
+      const c = etat.combat; if (c) { etat.combat = { ...c, fenetre: { x: parseFloat(panneau.style.left) || 0, y: parseFloat(panneau.style.top) || 0 } }; f.sauver(); }
+    };
+    panneau.addEventListener('pointermove', bouger); panneau.addEventListener('pointerup', fin); panneau.addEventListener('pointercancel', fin);
+  });
   const montrer = (): void => { replie = false; dessiner(); panneau.scrollIntoView?.({ block: 'nearest' }); };
   f.bouton.addEventListener('click', () => { if (etat.combat) { replie = !replie; dessiner(); } else void nouveauCombat(); }); // un toucher : crée le combat, ou replie / déplie le panneau
   surChangement(() => { if (etat.combat) dessiner(); }); surChangementPnj(() => { if (etat.combat) dessiner(); }); // les fiches ont changé (jauges)
