@@ -5,6 +5,11 @@ import { deplacer, facteurMolette, pincer, vueDepart, zoomerAutour, versCanevas,
 import { loadJson, saveJson } from '../state/storage'; // stockage local
 import { el } from '../ui/dom'; // création d'éléments
 import { creerChatJoueur } from './chatJoueur'; // chat et dés
+import { ouvrirFiche } from '../ui/ficheAnneau'; // fiche en grand
+import { surLancerCompetence } from '../ui/lancerFiche'; // jet d'une compétence depuis la fiche
+import { desJetAnneau, evaluerJetAnneau, modeAutomatique, parametresJet } from '../pj/jetAnneau'; // règles du jet
+import { rngSur } from '../table/des'; // hasard sûr
+import type { FicheAnneau } from '../pj/anneau'; // fiche
 import type { MsgJoueur } from '../table/ecranJoueur'; // messages vers le MJ
 
 const CLE_PLACES = 'joueur-places'; // clé de la disposition
@@ -23,8 +28,29 @@ export function initEcranJoueur(): void {
   const btnPlein = el('button', 'btn', 'Plein écran'); btnPlein.type = 'button'; // plein écran
   const canal = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel(CANAL); // canal entre fenêtres
   const chat = creerChatJoueur((m: MsgJoueur) => canal?.postMessage(m)); // chat et dés
-  barre.append(btnTout, btnPlein, chat.bouton); table.append(monde); racine.append(table, etatLigne, barre, chat.panneau, chat.des); document.body.append(racine); // assemble
+  const zoneFiches = el('div', 'joueur-fiches'); // un bouton par PJ autorisé : sa fiche
+  barre.append(zoneFiches, btnTout, btnPlein, chat.bouton); table.append(monde); racine.append(table, etatLigne, barre, chat.panneau, chat.des); document.body.append(racine); // assemble
 
+  let fiches: FicheAnneau[] = []; // les fiches des PJ autorisés
+  let ficheOuverte: string | null = null; // fiche ouverte en grand (le MJ ne l'écrase pas pendant qu'on la modifie)
+  const boutonsFiches = (): void => {
+    zoneFiches.replaceChildren(...fiches.map((fi) => { // un bouton par PJ
+      const b = el('button', 'btn', `Fiche · ${fi.nom.trim() || 'Sans nom'}`); b.type = 'button'; // texte sûr
+      b.addEventListener('click', () => {
+        if (ficheOuverte !== null) return; // déjà une fiche ouverte
+        ficheOuverte = fi.id; const copie = structuredClone(fi); // on travaille sur une copie
+        void ouvrirFiche({ fiche: copie, enregistrer: (m) => canal?.postMessage({ t: 'fiche', fiche: m } satisfies MsgJoueur) }).then(() => { ficheOuverte = null; }); // chaque changement part chez le MJ
+      });
+      return b;
+    }));
+  };
+  surLancerCompetence((fiche, id) => { // clic sur une compétence : le jet va dans le chat, dit par ce PJ
+    const p = parametresJet(fiche, id); if (!p) return;
+    const auto = modeAutomatique(p.favorite, 'normal'); // dé du Destin favorisé si compétence favorite
+    const note = [auto.note, ...(p.notes ?? [])].filter((n): n is string => !!n).join(' · ') || null; // explications
+    const lances = desJetAnneau(p.rang + (p.desEnPlus ?? 0), auto.mode, rngSur); const r = evaluerJetAnneau(lances, p, auto.mode, 0, note, p.desEnPlus ?? 0); // le jet
+    canal?.postMessage({ t: 'jet', persoId: fiche.id, dest: 'chat', lignes: r.lignes, total: r.total, des: r.des, verdict: r.verdict } satisfies MsgJoueur); // le MJ l'écrit dans le chat
+  });
   let elements: ElementJoueur[] = []; // ce que le MJ a envoyé
   let places: Record<string, Place> = nettoyerDisposition(loadJson(CLE_PLACES)); // où le joueur a posé chaque élément
   const v0 = loadJson(CLE_VUE) as Partial<Vue> | undefined; // vue mémorisée
@@ -126,6 +152,7 @@ export function initEcranJoueur(): void {
   if (!canal) { etatLigne.textContent = "Ce navigateur ne permet pas l'écran joueur."; } else {
     canal?.addEventListener('message', (ev) => {
       const m = nettoyerMsgMj(ev.data); if (!m) return; // message incompris : ignoré
+      if (m.t === 'fiches') { fiches = ficheOuverte === null ? m.fiches : m.fiches.map((x) => (x.id === ficheOuverte ? (fiches.find((y) => y.id === x.id) ?? x) : x)); boutonsFiches(); return; } // les fiches de mes PJ
       if (m.t === 'chat') { chat.recevoir(m.messages, m.pj, m.actif); return; } // le chat
       elements = appliquerMsg(elements, m); // met à jour la liste
       dessiner(); sauver(); // redessine

@@ -2,7 +2,7 @@
 // Le MJ garde tout ; le joueur ne reçoit que des images déjà noircies (voir brouillardImage.ts).
 import { CANAL, CHAT_JOUEUR_MAX, jetonsParElement, nettoyerMsgJoueur, type ElementJoueur, type JetonJoueur, type MsgMj, type PjJoueur } from '../table/ecranJoueur'; // protocole
 import type { Locuteur, PastilleDe } from '../table/chat'; // chat
-import { ficheDe, teinteDePerso } from '../state/pjAnneau'; // PJ
+import { enregistrerFiche, ficheDe, surChangement, teinteDePerso } from '../state/pjAnneau'; // PJ
 import { adversaireDe } from '../state/pnjAnneau'; // copies de PNJ
 import type { ObjetCarte } from '../table/objets'; // carte posée
 import type { EtatTable } from '../table/etat'; // état de la table
@@ -19,7 +19,7 @@ export interface FournituresMj {
 // Ce que le chat de la table offre au module (une partie de ChatTable).
 export interface PontChat {
   ecrireTexte: (qui: Locuteur, texte: string) => void; // parole
-  ecrireResultat: (qui: Locuteur, lignes: readonly string[], total: number, des?: readonly PastilleDe[]) => void; // jet visible de tous
+  ecrireResultat: (qui: Locuteur, lignes: readonly string[], total: number, des?: readonly PastilleDe[], verdict?: { texte: string; ok: boolean }) => void; // jet visible de tous
   ecrirePrive: (qui: Locuteur, lignes: readonly string[], total: number, des?: readonly PastilleDe[]) => void; // jet vu du MJ seul
 }
 
@@ -29,6 +29,7 @@ export interface EcranJoueurMj {
   envoyer: (id: string) => void; // envoie une carte
   retirer: (id: string) => void; // retire une carte de l'écran joueur
   brancherChat: (c: PontChat) => void; // le chat est créé après : on le branche ici
+  republierFiches: () => void; // les PJ autorisés ou leurs fiches ont changé : renvoie les fiches
   republierChat: () => void; // le chat ou les PJ autorisés ont changé : renvoie le chat aux joueurs s'il a changé
   republierJetons: () => void; // un jeton a bougé, changé de visibilité ou un PJ a été autorisé : renvoie les jetons qui ont changé
   republier: (id: string) => void; // la carte a changé : renvoie si elle est sur l'écran joueur (léger délai)
@@ -98,15 +99,29 @@ export function initEcranJoueurMj(f: FournituresMj): EcranJoueurMj {
     if (!force && sig === dernierChat) return; // inchangé
     dernierChat = sig; canal.postMessage({ t: 'chat', messages, pj, actif } satisfies MsgMj); // envoi
   };
+  let dernieresFiches = ''; // signature des dernières fiches envoyées
+  const envoyerFiches = (force: boolean): void => {
+    if (!canal) return; // pas de canal
+    const fiches = f.etat.joueur.pj.flatMap((id) => { const fi = ficheDe(id); return fi ? [fi] : []; }); // les fiches des PJ autorisés
+    const sig = JSON.stringify(fiches.map((x) => [x.id, x.modifie])); // ce que voit le joueur
+    if (!force && sig === dernieresFiches) return; // inchangé
+    dernieresFiches = sig; canal.postMessage({ t: 'fiches', fiches } satisfies MsgMj); // envoi
+  };
+  surChangement(() => envoyerFiches(false)); // une fiche a changé (le MJ ou ailleurs)
   const locuteurPj = (id: string | null): Locuteur | null => { const fi = id !== null && f.etat.joueur.pj.includes(id) ? ficheDe(id) : undefined; return fi ? { type: 'perso', persoId: fi.id, nom: fi.nom } : null; }; // un PJ autorisé
 
   canal?.addEventListener('message', (ev) => {
     const m = nettoyerMsgJoueur(ev.data); if (!m) return; // message incompris
-    if (m.t === 'bonjour') { void toutEnvoyer(); envoyerChat(true); return; } // le joueur vient d'ouvrir : on envoie tout
+    if (m.t === 'bonjour') { void toutEnvoyer(); envoyerChat(true); envoyerFiches(true); return; } // le joueur vient d'ouvrir : on envoie tout
+    if (m.t === 'fiche') { // un joueur a modifié sa fiche : seulement celle d'un PJ autorisé
+      if (!f.etat.joueur.pj.includes(m.fiche.id) || !ficheDe(m.fiche.id)) return; // pas son PJ
+      if (enregistrerFiche(m.fiche, 'joueur')) dernieresFiches = JSON.stringify(f.etat.joueur.pj.flatMap((id) => { const fi = ficheDe(id); return fi ? [[fi.id, fi.modifie]] : []; })); // enregistrée ; on ne la lui renvoie pas
+      return;
+    }
     if (!pont) return; // pas de chat
     const loc = locuteurPj(m.persoId); // le PJ doit être autorisé
     if (m.t === 'dit') { if (loc && f.etat.joueur.chat) pont.ecrireTexte(loc, m.texte); return; } // parole
-    if (m.dest === 'chat') { if (loc && f.etat.joueur.chat) pont.ecrireResultat(loc, m.lignes, m.total, m.des); return; } // jet dans le chat : vu de tous
+    if (m.dest === 'chat') { if (loc && f.etat.joueur.chat) pont.ecrireResultat(loc, m.lignes, m.total, m.des, m.verdict); return; } // jet dans le chat : vu de tous
     if (m.persoId !== null && !loc) return; // PJ non autorisé : ignoré
     pont.ecrirePrive(loc ?? { type: 'meta', nom: 'Joueur' }, m.lignes, m.total, m.des); // jet sur la table des joueurs : le MJ seul le voit
   });
@@ -132,6 +147,7 @@ export function initEcranJoueurMj(f: FournituresMj): EcranJoueurMj {
       canal?.postMessage({ t: 'retire', id } satisfies MsgMj); // le joueur la retire
     },
     brancherChat: (c) => { pont = c; },
+    republierFiches: () => envoyerFiches(false),
     republierChat: () => envoyerChat(false),
     republierJetons: () => {
       if (!canal) return; // pas de canal

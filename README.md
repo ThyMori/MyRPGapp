@@ -287,3 +287,8 @@ Chaque message de la **session en cours** a un petit **⋯** à droite de son en
 - **Chat côté joueur** (bouton « Chat » en haut à droite de la fenêtre joueur) : les joueurs lisent le chat de la table (les 100 derniers messages, jamais ceux marqués privés). Ils ne peuvent **écrire ou jeter des dés dans le chat qu'avec un PJ autorisé** (menu « Parler en tant que »). Leurs paroles et jets arrivent dans ton chat sous le nom du PJ. Case « Les joueurs voient le chat » dans le menu Écran joueur pour le couper.
 - **Dés** : les dés jetés **dans le chat** (joueur ou MJ) sont visibles de tous. Les dés jetés **sur ta table** restent à toi (comme avant). Les joueurs ont aussi un outil « Dés » sur leur écran : le jet n'est vu que d'eux et de toi ; il arrive dans ton chat marqué « (table joueur : toi seul) » et n'est jamais renvoyé aux joueurs. Tu vois donc tous les lancers.
 - Les dés des joueurs s'affichent en pastilles (pas en 3D). Code : `src/screens/chatJoueur.ts`, `ecranJoueurMj.ts`, messages dans `src/table/ecranJoueur.ts` (purs, testés) ; `MessageChat.prive`.
+
+### Écran joueur : la fiche de chaque PJ autorisé (0.125.0)
+- Dans la fenêtre joueur, un bouton **« Fiche · Nom »** par PJ autorisé ouvre sa fiche en grand. Le joueur la modifie comme toi : les changements sont enregistrés chez toi (une fiche non autorisée est refusée). Pendant qu'une fiche est ouverte, tes propres modifications ne l'écrasent pas.
+- **Toucher une compétence lance le jet** (règles de L'Anneau Unique, comme sur ta table) : le résultat est écrit dans le chat, dit par ce PJ, avec Réussite ou Échec.
+- Seules les fiches des PJ autorisés quittent ta fenêtre. Code : `republierFiches` dans `src/screens/ecranJoueurMj.ts`, `src/screens/ecranJoueur.ts`.

@@ -71,7 +71,7 @@ export function initTable(): void {
     minuteur = window.setTimeout(() => void saveJson(CLE, etat), 300); // écrit dans 0,3 s
     traces?.rafraichir(); // les tracés de voyage suivent les cartes déplacées
     objets?.ecranJoueur.republierJetons(); // les jetons visibles suivent chez les joueurs
-    objets?.ecranJoueur.republierChat(); // et le chat
+    objets?.ecranJoueur.republierChat(); objets?.ecranJoueur.republierFiches(); // et le chat, les fiches
     rafraichirPjJoueur?.(); // la liste des PJ autorisés suit les PJ posés
     chat?.rafraichirQui(); // des personnages ont pu être posés ou retirés
   };
@@ -160,7 +160,7 @@ export function initTable(): void {
   // « Voir tout » : une seule logique pour le bouton du volet et le glyphe de la table.
   const voirTout = (): void => { const r = table.getBoundingClientRect(); regler(vueTout(etat.objets, r.width, r.height, 0.08, [...etat.fiches.map((o) => ({ x: o.x, y: o.y, w: o.w, h: hauteurFiche(o) })), ...etat.voyages.map((o) => ({ x: o.x, y: o.y, w: o.w, h: hauteurFiche(o) })), ...etat.adversaires.map((o) => ({ x: o.x, y: o.y, w: o.w, h: hauteurFiche(o) })), ...etat.feuilles.map(rectFeuille), ...etat.jetons.map((o) => ({ x: o.x, y: o.y, w: o.w, h: o.w })), ...etat.jets.map(rectJet), ...etat.oracles.map((o) => ({ x: o.x, y: o.y, w: o.w, h: hauteurOracle(o) }))])); };
   byId('btn-recentrer').addEventListener('click', voirTout);
-  rafraichirPjJoueur = initVoletEcranJoueur({ etat, sauver, surChangement: () => { objets?.ecranJoueur.republierJetons(); objets?.ecranJoueur.republierChat(); } }); // PJ autorisés (parmi ceux posés sur la table)
+  rafraichirPjJoueur = initVoletEcranJoueur({ etat, sauver, surChangement: () => { objets?.ecranJoueur.republierJetons(); objets?.ecranJoueur.republierChat(); objets?.ecranJoueur.republierFiches(); } }); // PJ autorisés (parmi ceux posés sur la table)
   byId('btn-ecran-joueur').addEventListener('click', () => objets?.ecranJoueur.ouvrir()); // ouvre la seconde fenêtre pour les joueurs
   byId('btn-voir-tout').addEventListener('click', voirTout);
   marquer(); // état initial
