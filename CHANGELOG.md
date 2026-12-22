@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.123.0 — 2026-12-22
+- Écran joueur : PJ autorisés, option jeton visible par jeton, tactile (un doigt déplace l'élément, deux doigts déplacent et zooment la table)
+
 ## 0.122.0 — 2026-12-22
 - Chat : lancer des dés en écrivant d: (dés, compétences, fav/defav, +1D, dés forcés, résultat donné), bouton ?
 

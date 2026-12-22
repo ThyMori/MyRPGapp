@@ -2,7 +2,7 @@
 // Glisser un médaillon vers la table pose un jeton. Un jeton est verrouillé par défaut ; appui long ou clic droit : menu radial.
 import { bibliotheque, ficheDe, remplacerBibliotheque, surChangement, teinteDePerso as teinteDeFiche } from '../state/pjAnneau'; // bibliothèque partagée
 import { adversaireDe, bibliothequePnj, surChangementPnj } from '../state/pnjAnneau'; // copies de PNJ posées
-import { jetonDeplacable, associerJetons, dissocierJeton, jetonSous, persosDe, angleVers, largeurJeton, orienterJeton, abrege, deplacerJeton, garderJetons, ordreJeton, pincerJeton, poserJeton, redimensionnerJeton, retirerJeton, type ObjetJeton } from '../table/jetons'; // données des jetons
+import { basculerVisible, jetonDeplacable, associerJetons, dissocierJeton, jetonSous, persosDe, angleVers, largeurJeton, orienterJeton, abrege, deplacerJeton, garderJetons, ordreJeton, pincerJeton, poserJeton, redimensionnerJeton, retirerJeton, type ObjetJeton } from '../table/jetons'; // données des jetons
 import type { EtatTable } from '../table/etat'; // état de la table
 import { versCanevas } from '../table/vue'; // géométrie de la vue
 import { armerGlisser, brancherDepot, type Glissee } from '../ui/pontCartes'; // glisser depuis un médaillon
@@ -11,6 +11,7 @@ import { colorerFiche } from '../pj/anneau'; // changer une couleur
 import { COULEURS_PERSO } from '../pj/couleurs'; // couleurs au choix
 import { choisirAction, confirmer } from '../ui/dialogue'; // choix dans une liste
 import { showToast } from '../ui/toast'; // messages
+import { jetonVisible } from '../table/ecranJoueur'; // jeton visible chez les joueurs ?
 
 // Ce que la table fournit.
 export interface FournituresJetons {
@@ -101,6 +102,7 @@ export function initJetons(f: FournituresJetons): JetonsTable {
     if (choisi === id) l.push({ libelle: 'Terminer', signe: '✓', action: () => choisir(null) });
     else l.push({ libelle: 'Taille', signe: '⤢', action: () => choisir(id) }); // poignées et pincement
     l.push({ libelle: 'Couleur', signe: '●', action: () => { void (async () => { const p = await choisirPerso('Quelle couleur changer ?', ids); if (!p) return; const c = await choisirAction(`Couleur de « ${nomDe(p)} »`, COULEURS_PERSO.map((x) => x.nom)); if (c !== null) remplacerBibliotheque(colorerFiche(bibliotheque(), p, COULEURS_PERSO[c].teinte), 'table:jetons'); })(); } }); // couleur du personnage (partout)
+    l.push({ libelle: o.visible ? 'Masquer' : 'Montrer', signe: '👁', action: () => { etat.jetons = basculerVisible(etat.jetons, id); modifie(); const nouveau = etat.jetons.find((j) => j.id === id); if (nouveau?.visible) showToast('Ce jeton est visible sur l’écran joueur (si une carte envoyée est dessous).', 'info'); else if (nouveau && jetonVisible(nouveau, etat.joueur.pj)) showToast('Ce jeton reste visible : il représente un PJ autorisé.', 'info'); } }); // visible ou non sur l'écran joueur
     l.push({ libelle: 'Orientation', signe: '➤', action: () => orienter(id) }); // la flèche suit la souris, un clic valide
     if (o.angle !== null) l.push({ libelle: 'Sans flèche', signe: '○', action: () => { remplacer(orienterJeton(o, null)); modifie(); } });
     l.push({ libelle: 'Ordre', signe: '⇅', sous: [

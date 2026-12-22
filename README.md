@@ -277,3 +277,8 @@ Chaque message de la **session en cours** a un petit **⋯** à droite de son en
 - Pinceau « Caviar » (appui long › Caviar) : « Cacher » / « Révéler » avec une taille réglable, « Tout cacher », « Tout révéler », « Annuler le trait ». En direct : grisé sur ta table (tu vois dessous), noir opaque chez les joueurs. Le noir est dessiné côté MJ et seule l'image déjà masquée est envoyée : le contenu caché ne voyage jamais.
 - Fichiers : `src/table/brouillard.ts`, `src/table/ecranJoueur.ts` (purs, testés), `src/screens/brouillardImage.ts`, `ecranJoueurMj.ts`, `ecranJoueur.ts`.
 - Pas encore : fiches de PJ caviardées, choix des PJ autorisés, dés et chat côté joueur. Pinceau pensé pour la souris ou le stylet (un doigt dessine ; pas de pincement pendant le pinceau).
+
+### Écran joueur : PJ autorisés, jetons visibles, tactile (0.123.0)
+- Menu « Écran joueur » › « PJ autorisés » : tu coches les PJ admis dans la fenêtre joueur (réglage gardé dans la table ; le chat joueur s'appuiera dessus).
+- Jetons : les jetons des PJ autorisés sont toujours visibles chez les joueurs ; les autres sont cachés de base. Appui long sur un jeton › « Montrer » / « Masquer » pour un jeton précis. Un jeton se pose chez les joueurs SUR la carte envoyée qui est sous lui : il suit la carte quand le joueur la déplace ou la zoome. Un jeton hors de toute carte envoyée n'est pas montré.
+- Tactile de la fenêtre joueur : un doigt sur un élément le déplace (poignée : le redimensionne) ; un doigt dans le vide déplace la table ; deux doigts, où qu'ils soient, déplacent et zooment la table (pincement).
