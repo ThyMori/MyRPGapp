@@ -23,6 +23,7 @@ export interface ObjetJeton {
   w: number; // diamètre
   angle: number | null; // direction « regardée » en degrés (0 = haut de la table, sens horaire) ; null = pas de flèche
   z: number; // ordre d'empilement (grand = devant)
+  visible?: boolean; // montré sur l'écran joueur (les jetons des PJ autorisés le sont toujours ; absent = caché)
 }
 
 const borne = (n: number, min: number, max: number): number => Math.min(max, Math.max(min, n)); // borne un nombre
@@ -173,8 +174,13 @@ export function nettoyerJetons(brut: unknown): ObjetJeton[] {
       id: o.id, type: 'jeton', persoId: o.persoId,
       liens: (Array.isArray(o.liens) ? o.liens : []).filter((x): x is string => typeof x === 'string' && x !== '' && x !== o.persoId).filter((x, i, a) => a.indexOf(x) === i).slice(0, 11),
       x: borne(fini(o.x, 0), -COORD_MAX, COORD_MAX), y: borne(fini(o.y, 0), -COORD_MAX, COORD_MAX),
-      w: borne(fini(o.w, 64), JETON_W_MIN, JETON_W_MAX), angle: typeof o.angle === 'number' && Number.isFinite(o.angle) ? ((o.angle % 360) + 360) % 360 : null, z: borne(fini(o.z, 0), -1_000_000, 1_000_000),
+      w: borne(fini(o.w, 64), JETON_W_MIN, JETON_W_MAX), angle: typeof o.angle === 'number' && Number.isFinite(o.angle) ? ((o.angle % 360) + 360) % 360 : null, z: borne(fini(o.z, 0), -1_000_000, 1_000_000), ...(o.visible === true ? { visible: true } : {}),
     }); // jeton propre
   }
   return res; // liste propre
+}
+
+// Montre ou cache un jeton sur l'écran joueur.
+export function basculerVisible(jetons: readonly ObjetJeton[], id: string): ObjetJeton[] {
+  return jetons.map((j) => { if (j.id !== id) return j; const { visible, ...reste } = j; return visible ? reste : { ...reste, visible: true }; }); // inverse
 }

@@ -676,3 +676,5 @@ body.glisse-carte { cursor: grabbing; user-select: none; -webkit-user-select: no
 .combat-tour-nom { font-size: 1.6rem; font-weight: 800; line-height: 1.1; }
 .combat-tour-suite { font-size: 0.78rem; color: var(--text-dim); }
 @keyframes combat-pouls { 0%, 100% { box-shadow: 0 0 0 0 hsl(var(--teinte) 80% 60% / 0.0); } 50% { box-shadow: 0 0 14px 2px hsl(var(--teinte) 80% 60% / 0.6); } }
+.joueur-pj-ligne { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 6px; }
+.joueur-pj-ligne input { width: 20px; height: 20px; }

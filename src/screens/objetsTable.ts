@@ -243,6 +243,7 @@ export function initObjets(f: Fournitures): ObjetsTable {
     if (choisi !== null && !ids.has(choisi)) { choisi = null; rognage = false; } // la sélection a disparu
     if (caviarId !== null && !ids.has(caviarId)) finirCaviar(); // la carte au pinceau a disparu
     for (const o of etat.objets) if (o.joueur) joueur.republier(o.id); // l'écran joueur suit les changements
+    joueur.republierJetons(); // et les jetons posés dessus
     placer(); // poignées
     dessinerMesure(); // la mesure suit (carte retirée, grille changée)
   };

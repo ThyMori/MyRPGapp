@@ -1,6 +1,6 @@
 // La fenêtre joueur : une table à elle, où arrivent les copies masquées envoyées par le MJ. Les joueurs la déplacent, la zooment et réarrangent les éléments
 // sans jamais toucher à la table du MJ (rien ne repart vers lui, sauf « bonjour » à l'ouverture).
-import { CANAL, appliquerMsg, nettoyerDisposition, nettoyerMsgMj, placeDepart, redimensionnerPlace, type ElementJoueur, type Place } from '../table/ecranJoueur'; // protocole et places
+import { CANAL, appliquerMsg, nettoyerDisposition, nettoyerMsgMj, placeDepart, redimensionnerPlace, type ElementJoueur, type JetonJoueur, type Place } from '../table/ecranJoueur'; // protocole et places
 import { deplacer, facteurMolette, pincer, vueDepart, zoomerAutour, versCanevas, type Pt, type Vue } from '../table/vue'; // géométrie de la vue
 import { loadJson, saveJson } from '../state/storage'; // stockage local
 import { el } from '../ui/dom'; // création d'éléments
@@ -25,7 +25,7 @@ export function initEcranJoueur(): void {
   let places: Record<string, Place> = nettoyerDisposition(loadJson(CLE_PLACES)); // où le joueur a posé chaque élément
   const v0 = loadJson(CLE_VUE) as Partial<Vue> | undefined; // vue mémorisée
   let vue: Vue = v0 && Number.isFinite(v0.zoom) && Number.isFinite(v0.tx) && Number.isFinite(v0.ty) ? { tx: Number(v0.tx), ty: Number(v0.ty), zoom: Number(v0.zoom) } : vueDepart(); // vue de départ
-  const dessins = new Map<string, { div: HTMLElement; img: HTMLImageElement; maj: number }>(); // éléments dessinés
+  const dessins = new Map<string, { div: HTMLElement; img: HTMLImageElement; jetons: HTMLElement; cleJetons: string; maj: number }>(); // éléments dessinés
   let minuteur: number | undefined; // sauvegarde différée
   const sauver = (): void => { window.clearTimeout(minuteur); minuteur = window.setTimeout(() => { void saveJson(CLE_PLACES, places); void saveJson(CLE_VUE, vue); }, 300); }; // mémorise un peu plus tard
   const zMax = (): number => Object.values(places).reduce((m, p) => Math.max(m, p.z), 0) + 1; // un z devant tout
@@ -44,34 +44,25 @@ export function initEcranJoueur(): void {
       if (!d) {
         const div = el('div', 'joueur-el'); div.dataset.id = e.id; // conteneur
         const img = el('img', 'joueur-img'); img.draggable = false; img.alt = e.nom; // image
+        const calqueJetons = el('div', 'joueur-jetons'); // jetons posés dessus
         const poignee = el('div', 'joueur-poignee'); poignee.setAttribute('aria-label', 'Agrandir ou réduire'); // coin pour redimensionner
-        div.append(img, poignee); monde.append(div); d = { div, img, maj: -1 }; dessins.set(e.id, d); brancherElement(e.id, div, poignee); // gestes
+        div.append(img, calqueJetons, poignee); monde.append(div); d = { div, img, jetons: calqueJetons, cleJetons: '', maj: -1 }; dessins.set(e.id, d); // dessin
       }
+      const cle = JSON.stringify(e.jetons); // jetons à montrer
+      if (cle !== d.cleJetons) { d.cleJetons = cle; d.jetons.replaceChildren(...e.jetons.map(dessinerJeton)); } // refait les jetons seulement s'ils ont changé
       if (d.maj !== e.maj) { d.img.src = e.image; d.img.alt = e.nom; d.maj = e.maj; } // nouvelle image (brouillard changé…)
       d.div.style.cssText = `left:${p.x}px;top:${p.y}px;width:${p.w}px;height:${(p.w * e.h) / e.w}px;z-index:${p.z}`; // place
     });
     etatLigne.hidden = elements.length > 0; // le message disparaît dès qu'il y a quelque chose
   };
 
-  // Gestes d'un élément : glisser = le déplacer ; poignée = redimensionner ; double-clic = devant.
-  function brancherElement(id: string, div: HTMLElement, poignee: HTMLElement): void {
-    let depart: { px: number; py: number; p: Place } | null = null; // début du geste
-    let mode: 'deplacer' | 'taille' | null = null; // quel geste
-    const debut = (m: 'deplacer' | 'taille') => (e: PointerEvent): void => {
-      if (e.button !== 0 || !e.isPrimary) return; // un seul doigt : un second doigt pince la table
-      e.stopPropagation(); // la table ne bouge pas
-      (m === 'taille' ? poignee : div).setPointerCapture(e.pointerId); // on suit le doigt
-      mode = m; depart = { px: e.clientX, py: e.clientY, p: places[id] }; // départ
-      if (m === 'deplacer') { places[id] = { ...places[id], z: zMax() }; dessiner(); } // passe devant
-    };
-    div.addEventListener('pointerdown', debut('deplacer')); poignee.addEventListener('pointerdown', (e) => { e.stopPropagation(); debut('taille')(e); });
-    const bouge = (e: PointerEvent): void => {
-      if (!depart || !mode) return; // pas de geste
-      const dx = (e.clientX - depart.px) / vue.zoom, dy = (e.clientY - depart.py) / vue.zoom; // déplacement en repère du canevas
-      places[id] = mode === 'deplacer' ? { ...depart.p, x: depart.p.x + dx, y: depart.p.y + dy } : redimensionnerPlace(depart.p, depart.p.w + dx); // nouvelle place
-      dessiner(); sauver(); // redessine et mémorise
-    };
-    for (const cible of [div, poignee]) { cible.addEventListener('pointermove', bouge); cible.addEventListener('pointerup', () => { depart = null; mode = null; }); cible.addEventListener('pointercancel', () => { depart = null; mode = null; }); } // fin
+  // Un jeton : rond coloré avec le nom abrégé, flèche de direction si le MJ en a mis une. Tout est en pourcentages de l'élément qui le porte.
+  function dessinerJeton(j: JetonJoueur): HTMLElement {
+    const d = el('div', 'joueur-jeton'); // rond
+    d.style.cssText = `left:${j.x * 100}%;top:${j.y * 100}%;width:${j.d * 100}%;--d:${j.d};--teinte:${j.teinte}`; // place et couleur
+    d.append(el('span', 'joueur-jeton-nom', j.nom)); // nom (texte sûr)
+    if (j.angle !== null) { const f = el('span', 'joueur-jeton-fleche'); f.style.transform = `rotate(${j.angle}deg)`; d.append(f); } // direction
+    return d; // prêt
   }
 
   // Cadre tous les éléments dans la fenêtre.
@@ -88,21 +79,40 @@ export function initEcranJoueur(): void {
   btnTout.addEventListener('click', toutVoir); // bouton « Tout voir »
   btnPlein.addEventListener('click', () => { if (document.fullscreenElement) void document.exitFullscreen(); else void document.documentElement.requestFullscreen?.(); }); // plein écran
 
-  // La table : glisser = déplacer la vue ; molette = zoom ; deux doigts = pincer.
-  const pointeurs = new Map<number, Pt>(); // doigts posés
-  let pince: { v: Vue; a: Pt; b: Pt } | null = null; // pincement en cours
+  // Gestes (tactile et souris) : un doigt sur un élément le déplace (sur sa poignée : le redimensionne) ; un doigt dans le vide déplace la table ;
+  // DEUX doigts, où qu'ils soient, déplacent et zooment la table (pincement). La molette zoome.
+  const pointeurs = new Map<number, Pt>(); // doigts posés (écran, dans la table)
+  type Geste = { type: 'element' | 'taille'; id: string; px: number; py: number; p: Place; devant: boolean } | { type: 'pan' } | { type: 'pince'; v: Vue; a: Pt; b: Pt } | null;
+  let geste: Geste = null; // geste en cours
+  const dansTable = (e: PointerEvent): Pt => { const r = table.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }; // position dans la table
   table.addEventListener('pointerdown', (e) => {
-    table.setPointerCapture(e.pointerId); pointeurs.set(e.pointerId, { x: e.clientX, y: e.clientY }); // retient
-    if (pointeurs.size === 2) { const [a, b] = [...pointeurs.values()]; pince = { v: vue, a, b }; } // début de pincement
+    if (e.pointerType === 'mouse' && e.button !== 0) return; // clic droit, milieu : rien
+    try { table.setPointerCapture(e.pointerId); } catch { /* pointeur déjà levé */ } // on suit ce doigt partout
+    pointeurs.set(e.pointerId, dansTable(e)); // retient
+    if (pointeurs.size === 1) {
+      const cible = e.target instanceof Element ? e.target : null; // ce qu'on touche
+      const div = cible?.closest<HTMLElement>('.joueur-el'); const id = div?.dataset.id; // l'élément touché
+      if (id && places[id]) { // un élément : déplacer (ou redimensionner par la poignée)
+        geste = { type: cible?.closest('.joueur-poignee') ? 'taille' : 'element', id, px: e.clientX, py: e.clientY, p: places[id], devant: false }; // départ (il passe devant au premier mouvement)
+      } else geste = { type: 'pan' }; // le vide : la table suit le doigt
+    } else if (pointeurs.size === 2) { const [a, b] = [...pointeurs.values()]; geste = { type: 'pince', v: vue, a, b }; } // deux doigts : table
   });
   table.addEventListener('pointermove', (e) => {
-    const avant = pointeurs.get(e.pointerId); if (!avant) return; // pas posé
-    const ici = { x: e.clientX, y: e.clientY }; pointeurs.set(e.pointerId, ici); // nouvelle position
-    if (pointeurs.size >= 2 && pince) { const [a, b] = [...pointeurs.values()]; vue = pincer(pince.v, pince.a, pince.b, a, b); } // pincement
-    else if (pointeurs.size === 1) vue = deplacer(vue, ici.x - avant.x, ici.y - avant.y); // glisse
-    appliquerVue(); sauver(); // applique
+    const avant = pointeurs.get(e.pointerId); if (!avant || !geste) return; // pas posé
+    const ici = dansTable(e); pointeurs.set(e.pointerId, ici); // nouvelle position
+    if (geste.type === 'pince') { if (pointeurs.size >= 2) { const [a, b] = [...pointeurs.values()]; vue = pincer(geste.v, geste.a, geste.b, a, b); appliquerVue(); sauver(); } return; } // pincement
+    if (geste.type === 'pan') { vue = deplacer(vue, ici.x - avant.x, ici.y - avant.y); appliquerVue(); sauver(); return; } // glisse la table
+    if (geste.type === 'element' && !geste.devant) { geste.devant = true; geste.p = { ...geste.p, z: zMax() }; } // passe devant dès qu'on le déplace (un pincement n'y touche pas)
+    const dx = (e.clientX - geste.px) / vue.zoom, dy = (e.clientY - geste.py) / vue.zoom; // déplacement en repère du canevas
+    places[geste.id] = geste.type === 'element' ? { ...geste.p, x: geste.p.x + dx, y: geste.p.y + dy } : redimensionnerPlace(geste.p, geste.p.w + dx); // nouvelle place
+    dessiner(); sauver(); // redessine et mémorise
   });
-  const lever = (e: PointerEvent): void => { pointeurs.delete(e.pointerId); pince = null; }; // doigt levé
+  const lever = (e: PointerEvent): void => {
+    pointeurs.delete(e.pointerId); // doigt levé
+    if (pointeurs.size === 0) geste = null; // plus rien
+    else if (geste?.type === 'pince' && pointeurs.size === 1) geste = { type: 'pan' }; // il reste un doigt : il fait glisser la table
+    else if (geste && geste.type !== 'pan' && geste.type !== 'pince') geste = null; // le doigt de l'élément est levé
+  };
   table.addEventListener('pointerup', lever); table.addEventListener('pointercancel', lever); // levé ou interrompu
   table.addEventListener('wheel', (e) => { e.preventDefault(); const r = table.getBoundingClientRect(); vue = zoomerAutour(vue, facteurMolette(e.deltaY, e.deltaMode, e.ctrlKey), e.clientX - r.left, e.clientY - r.top); appliquerVue(); sauver(); }, { passive: false }); // zoom
   table.addEventListener('contextmenu', (e) => e.preventDefault()); // pas de menu du navigateur

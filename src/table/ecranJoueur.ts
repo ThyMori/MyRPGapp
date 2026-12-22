@@ -1,11 +1,26 @@
 // Écran joueur : ce que le MJ envoie à la seconde fenêtre et ce que la fenêtre joueur en fait. Pur, sans DOM : données sérialisables.
 // RÈGLE : le joueur ne reçoit JAMAIS que des images déjà masquées (brouillard et caviardage noircis côté MJ) ; le contenu caché ne voyage pas.
 import { estImageSure } from './images'; // contrôle des images reçues
+import { abrege, persosDe, type ObjetJeton } from './jetons'; // jetons
+import { hauteur, type ObjetCarte } from './objets'; // cartes posées
 
 export const CANAL = 'myrpgapp-ecran-joueur-1'; // nom du canal entre les deux fenêtres
 export const ELEMENTS_MAX = 40; // plafond d'éléments sur l'écran joueur
 export const NOM_MAX = 80; // longueur maximale d'un nom
 export const COTE_JOUEUR_MAX = 1600; // plus grand côté d'une image envoyée au joueur, en pixels
+
+export const JETONS_MAX = 60; // jetons visibles au plus par élément
+
+// Un jeton montré au joueur, posé SUR un élément (il suit l'élément quand le joueur le déplace ou le zoome).
+export interface JetonJoueur {
+  id: string; // identifiant du jeton
+  nom: string; // nom abrégé
+  teinte: number; // couleur (0 à 359)
+  x: number; // centre, en fraction de la largeur de l'élément
+  y: number; // centre, en fraction de sa hauteur
+  d: number; // diamètre, en fraction de la largeur
+  angle: number | null; // direction regardée (degrés, 0 = haut, sens horaire) ; null = aucune
+}
 
 // Un élément montré au joueur : une image déjà masquée.
 export interface ElementJoueur {
@@ -15,12 +30,14 @@ export interface ElementJoueur {
   w: number; // largeur en pixels
   h: number; // hauteur en pixels
   maj: number; // numéro de version (le plus grand gagne)
+  jetons: JetonJoueur[]; // jetons visibles posés dessus
 }
 
 // Messages du MJ vers le joueur.
 export type MsgMj =
   | { t: 'tout'; elements: ElementJoueur[] } // l'état complet (réponse à « bonjour » ou à l'ouverture)
   | { t: 'maj'; element: ElementJoueur } // un élément ajouté ou changé
+  | { t: 'jetons'; id: string; jetons: JetonJoueur[] } // les jetons d'un élément ont changé (l'image non)
   | { t: 'retire'; id: string }; // un élément retiré
 
 // Messages du joueur vers le MJ.
@@ -32,6 +49,21 @@ function dim(v: unknown, repli: number): number {
   return Number.isFinite(n) && n >= 1 ? Math.min(n, 20000) : repli; // sûr
 }
 
+// Nettoie les jetons reçus.
+export function nettoyerJetonsJoueur(brut: unknown): JetonJoueur[] {
+  if (!Array.isArray(brut)) return []; // rien
+  const res: JetonJoueur[] = []; // résultat
+  for (const x of brut.slice(0, JETONS_MAX)) {
+    if (typeof x !== 'object' || x === null) continue; // pas un jeton
+    const o = x as Record<string, unknown>; // champs
+    const [px, py, d, t] = [Number(o.x), Number(o.y), Number(o.d), Number(o.teinte)]; // nombres
+    if (typeof o.id !== 'string' || o.id === '' || ![px, py, d, t].every(Number.isFinite)) continue; // illisible
+    const a = o.angle === null || o.angle === undefined ? null : Number(o.angle); // direction
+    res.push({ id: o.id.slice(0, 100), nom: typeof o.nom === 'string' ? o.nom.slice(0, 12) : '?', teinte: ((Math.round(t) % 360) + 360) % 360, x: Math.min(2, Math.max(-1, px)), y: Math.min(2, Math.max(-1, py)), d: Math.min(1, Math.max(0.005, d)), angle: a !== null && Number.isFinite(a) ? ((a % 360) + 360) % 360 : null }); // jeton propre
+  }
+  return res; // propre
+}
+
 // Nettoie un élément reçu ; null s'il est inutilisable (identifiant vide, image douteuse).
 export function nettoyerElement(brut: unknown): ElementJoueur | null {
   if (typeof brut !== 'object' || brut === null) return null; // pas un objet
@@ -39,7 +71,7 @@ export function nettoyerElement(brut: unknown): ElementJoueur | null {
   if (typeof o.id !== 'string' || o.id === '' || o.id.length > 100 || !estImageSure(o.image)) return null; // identifiant ou image refusés
   return {
     id: o.id, nom: typeof o.nom === 'string' && o.nom.trim() !== '' ? o.nom.trim().slice(0, NOM_MAX) : 'Image',
-    image: o.image, w: dim(o.w, 1), h: dim(o.h, 1), maj: Number.isFinite(Number(o.maj)) ? Number(o.maj) : 0,
+    image: o.image, w: dim(o.w, 1), h: dim(o.h, 1), maj: Number.isFinite(Number(o.maj)) ? Number(o.maj) : 0, jetons: nettoyerJetonsJoueur(o.jetons),
   }; // élément propre
 }
 
@@ -49,6 +81,7 @@ export function nettoyerMsgMj(brut: unknown): MsgMj | null {
   const o = brut as Record<string, unknown>; // champs
   if (o.t === 'tout' && Array.isArray(o.elements)) return { t: 'tout', elements: o.elements.slice(0, ELEMENTS_MAX).map(nettoyerElement).filter((e): e is ElementJoueur => e !== null) }; // état complet
   if (o.t === 'maj') { const e = nettoyerElement(o.element); return e ? { t: 'maj', element: e } : null; } // un élément
+  if (o.t === 'jetons' && typeof o.id === 'string') return { t: 'jetons', id: o.id, jetons: nettoyerJetonsJoueur(o.jetons) }; // jetons d'un élément
   if (o.t === 'retire' && typeof o.id === 'string') return { t: 'retire', id: o.id }; // retrait
   return null; // inconnu
 }
@@ -63,6 +96,7 @@ export function nettoyerMsgJoueur(brut: unknown): MsgJoueur | null {
 export function appliquerMsg(liste: readonly ElementJoueur[], m: MsgMj): ElementJoueur[] {
   if (m.t === 'tout') return m.elements.slice(0, ELEMENTS_MAX); // remplace tout
   if (m.t === 'retire') return liste.filter((e) => e.id !== m.id); // sans lui
+  if (m.t === 'jetons') return liste.map((e) => (e.id === m.id ? { ...e, jetons: m.jetons } : e)); // jetons à jour
   const i = liste.findIndex((e) => e.id === m.element.id); // déjà là ?
   if (i < 0) return liste.length >= ELEMENTS_MAX ? [...liste] : [...liste, m.element]; // nouveau (sous le plafond)
   if (m.element.maj < liste[i].maj) return [...liste]; // ancienne version : ignorée
@@ -109,4 +143,61 @@ export function nettoyerDisposition(brut: unknown): Record<string, Place> {
 // Redimensionne par le coin bas droit en gardant le coin haut gauche (ratio gardé : on ne donne que la nouvelle largeur).
 export function redimensionnerPlace(p: Place, largeur: number): Place {
   return { ...p, w: Math.min(LARGEUR_MAX, Math.max(LARGEUR_MIN, Number.isFinite(largeur) ? largeur : p.w)) }; // largeur bornée
+}
+
+// Les PJ que le MJ laisse entrer dans la fenêtre joueur (et qui peuvent parler au chat).
+export interface EtatEcranJoueur {
+  pj: string[]; // identifiants des PJ autorisés
+}
+
+export const PJ_AUTORISES_MAX = 20; // plafond
+
+// Réglages de départ : aucun PJ autorisé.
+export function etatJoueurDepart(): EtatEcranJoueur {
+  return { pj: [] };
+}
+
+// Nettoie les réglages lus du stockage.
+export function nettoyerEtatJoueur(brut: unknown): EtatEcranJoueur {
+  if (typeof brut !== 'object' || brut === null) return etatJoueurDepart(); // rien
+  const l = (brut as Record<string, unknown>).pj; // liste brute
+  const pj = (Array.isArray(l) ? l : []).filter((x): x is string => typeof x === 'string' && x !== '').filter((x, i, a) => a.indexOf(x) === i).slice(0, PJ_AUTORISES_MAX); // sans doublon
+  return { pj }; // propre
+}
+
+// Autorise ou retire un PJ.
+export function basculerPj(e: EtatEcranJoueur, persoId: string): EtatEcranJoueur {
+  if (e.pj.includes(persoId)) return { pj: e.pj.filter((x) => x !== persoId) }; // retiré
+  return e.pj.length >= PJ_AUTORISES_MAX ? e : { pj: [...e.pj, persoId] }; // ajouté
+}
+
+// Ce jeton doit-il apparaître chez les joueurs ? Oui s'il est marqué visible, ou s'il représente un PJ autorisé.
+export function jetonVisible(j: ObjetJeton, autorises: readonly string[]): boolean {
+  return j.visible === true || persosDe(j).some((p) => autorises.includes(p)); // marqué ou PJ autorisé
+}
+
+// Les jetons visibles, rangés par élément envoyé : chaque jeton se pose sur l'élément le plus en avant sous son centre (sinon il n'est pas montré).
+export function jetonsParElement(
+  cartes: readonly ObjetCarte[], jetons: readonly ObjetJeton[], autorises: readonly string[],
+  nomDe: (persoId: string) => string, teinteDe: (persoId: string) => number,
+): Map<string, JetonJoueur[]> {
+  const res = new Map<string, JetonJoueur[]>(); // résultat
+  const envoyees = cartes.filter((c) => c.joueur === true); // éléments sur l'écran joueur
+  for (const c of envoyees) res.set(c.id, []); // chacun a sa liste (même vide)
+  for (const j of jetons) {
+    if (!jetonVisible(j, autorises)) continue; // caché
+    const cx = j.x + j.w / 2, cy = j.y + j.w / 2; // centre du jeton
+    let cible: ObjetCarte | null = null; // élément sous le centre
+    for (const c of envoyees) {
+      const h = hauteur(c); // hauteur affichée
+      if (cx < c.x || cx > c.x + c.w || cy < c.y || cy > c.y + h) continue; // hors de l'élément
+      if (!cible || c.z >= cible.z) cible = c; // le plus en avant
+    }
+    if (!cible) continue; // posé hors de tout élément
+    const liste = res.get(cible.id) ?? []; // sa liste
+    if (liste.length >= JETONS_MAX) continue; // plafond
+    liste.push({ id: j.id, nom: abrege(nomDe(j.persoId)), teinte: teinteDe(j.persoId), x: (cx - cible.x) / cible.w, y: (cy - cible.y) / hauteur(cible), d: j.w / cible.w, angle: j.angle }); // jeton relatif
+    res.set(cible.id, liste); // rangé
+  }
+  return res; // par élément
 }

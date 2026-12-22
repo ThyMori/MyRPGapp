@@ -6,7 +6,7 @@ import {
 } from './ecranJoueur'; // fonctions testées
 
 const IMG = 'data:image/jpeg;base64,AAAA'; // petite image valide
-const el = (id: string, maj = 1): ElementJoueur => ({ id, nom: id, image: IMG, w: 100, h: 50, maj }); // un élément
+const el = (id: string, maj = 1): ElementJoueur => ({ id, nom: id, image: IMG, w: 100, h: 50, maj, jetons: [] }); // un élément
 
 describe('messages', () => {
   it('refuse une image douteuse (svg, autre type, texte)', () => {
@@ -53,5 +53,47 @@ describe('places', () => {
     const d = nettoyerDisposition({ a: { x: 1, y: 2, w: 1, z: 3 }, b: { x: 'x' }, c: 4 }); // abîmée
     expect(Object.keys(d)).toEqual(['a']); expect(d.a.w).toBe(LARGEUR_MIN); // seule « a » reste, largeur relevée
     expect(redimensionnerPlace(d.a, NaN).w).toBe(LARGEUR_MIN); expect(redimensionnerPlace(d.a, 500).w).toBe(500); // redimensionnement sûr
+  });
+});
+
+import { basculerPj, etatJoueurDepart, jetonVisible, jetonsParElement, nettoyerEtatJoueur, nettoyerJetonsJoueur } from './ecranJoueur'; // écran joueur : PJ et jetons
+import { basculerVisible, nettoyerJetons, poserJeton } from './jetons'; // jetons
+import { poserCarte } from './objets'; // cartes
+
+describe('PJ autorisés', () => {
+  it('autorise, retire, nettoie', () => {
+    let e = basculerPj(etatJoueurDepart(), 'a'); e = basculerPj(e, 'b'); // deux PJ
+    expect(e.pj).toEqual(['a', 'b']); expect(basculerPj(e, 'a').pj).toEqual(['b']); // retiré
+    expect(nettoyerEtatJoueur({ pj: ['a', 'a', 3, '', 'c'] }).pj).toEqual(['a', 'c']); expect(nettoyerEtatJoueur(null).pj).toEqual([]); // doublons et valeurs fausses
+  });
+});
+
+describe('jetons visibles chez les joueurs', () => {
+  const carte = { ...poserCarte([], 'c1', { carteId: 'x', imageId: 'i', nom: 'Carte', w: 1000, h: 500 }, { x: 0, y: 0 }, 1000)[0], x: 0, y: 0, w: 1000, joueur: true }; // carte 1000×500 envoyée
+  const jeton = (id: string, persoId: string, x: number, y: number) => poserJeton([], id, persoId, { x, y }, 100, 0)[0]; // jeton de 100 centré
+  const nom = (p: string): string => `Perso ${p}`; const teinte = (): number => 120; // aides
+  it('cachés par défaut, visibles si marqués ou si le PJ est autorisé', () => {
+    const j = jeton('j1', 'pnj', 500, 250); // un PNJ
+    expect(jetonVisible(j, [])).toBe(false); // caché de base
+    expect(jetonVisible(basculerVisible([j], 'j1')[0], [])).toBe(true); // marqué visible
+    expect(jetonVisible(j, ['pnj'])).toBe(true); // PJ autorisé : toujours visible
+    expect(jetonVisible({ ...j, persoId: 'x', liens: ['pnj'] }, ['pnj'])).toBe(true); // jeton associé à un PJ autorisé
+    expect(basculerVisible(basculerVisible([j], 'j1'), 'j1')[0].visible).toBeUndefined(); // re-bascule
+  });
+  it("pose les jetons visibles sur la carte envoyée, en fractions, et pas les autres", () => {
+    const l = [jeton('a', 'pj', 500, 250), jeton('b', 'pnj', 250, 125), jeton('c', 'pj', 5000, 5000)]; // dedans, dedans (caché), dehors
+    const m = jetonsParElement([carte], l, ['pj'], nom, teinte); // pj autorisé
+    expect(m.get('c1')).toEqual([{ id: 'a', nom: 'PP', teinte: 120, x: 0.5, y: 0.5, d: 0.1, angle: null }]); // un seul jeton : relatif à la carte
+  });
+  it("n'envoie rien pour une carte qui n'est pas sur l'écran joueur", () => {
+    const m = jetonsParElement([{ ...carte, joueur: undefined }], [jeton('a', 'pj', 500, 250)], ['pj'], nom, teinte); // carte non envoyée
+    expect(m.size).toBe(0); // rien
+  });
+  it('nettoie et borne les jetons reçus', () => {
+    const r = nettoyerJetonsJoueur([{ id: 'a', nom: 'x'.repeat(40), teinte: 400, x: 9, y: -9, d: 0, angle: 725 }, { id: '' }, 3]); // abîmés
+    expect(r.length).toBe(1); expect(r[0]).toMatchObject({ nom: 'xxxxxxxxxxxx', teinte: 40, x: 2, y: -1, d: 0.005, angle: 5 }); // bornés
+  });
+  it('un jeton garde son drapeau visible au stockage', () => {
+    const [j] = nettoyerJetons(JSON.parse(JSON.stringify(basculerVisible([jeton('a', 'p', 0, 0)], 'a')))); expect(j.visible).toBe(true); // conservé
   });
 });

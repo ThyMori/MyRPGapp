@@ -9,3 +9,9 @@
 .joueur-etat[hidden] { display: none; }
 .joueur-barre { position: absolute; right: 10px; top: 10px; display: flex; gap: 6px; opacity: 0.35; transition: opacity 0.2s; }
 .joueur-barre:hover, .joueur-barre:focus-within { opacity: 1; }
+.joueur-el { container-type: inline-size; }
+.joueur-jetons { position: absolute; inset: 0; pointer-events: none; overflow: visible; }
+.joueur-jeton { position: absolute; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; background: hsl(var(--teinte) 55% 38%); border: 2px solid var(--text); box-shadow: 0 1px 6px var(--shade); display: grid; place-items: center; color: var(--text); font-weight: 700; }
+.joueur-jeton-nom { font-size: calc(var(--d) * 100cqw * 0.34); line-height: 1; }
+.joueur-jeton-fleche { position: absolute; inset: 0; }
+.joueur-jeton-fleche::before { content: ''; position: absolute; left: 50%; top: -12%; transform: translateX(-50%); border: calc(var(--d) * 100cqw * 0.12) solid transparent; border-bottom-color: var(--text); border-top: 0; }
