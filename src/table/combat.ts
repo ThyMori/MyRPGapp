@@ -2,19 +2,20 @@
 // Reprend la structure des rounds de L'Anneau Unique (volées initiales, puis position, engagement, résolution). Seuls des intitulés et des valeurs de jeu : aucun texte du livre.
 // Le combat ne copie pas les fiches : un combattant DÉSIGNE un personnage (fiche de PJ) ou une photocopie d'adversaire posée sur la table (`ref`).
 
-export type Position = 'avancee' | 'exposee' | 'defensive' | 'arriere'; // positions des Héros
+export type Position = 'avancee' | 'exposee' | 'defensive' | 'arriere' | 'escarmouche'; // positions des Héros (l'escarmouche vient du mode Arpenteur : combat à distance en mouvement)
 export type Phase = 'volees' | 'position' | 'engagement' | 'resolution'; // phases : volées initiales (avant le round 1), puis les trois phases d'un round
 export type Surprise = 'aucune' | 'heros' | 'adversaires'; // qui est pris par surprise (ne tire pas de volée et n'agit pas au round 1)
 export type Genre = 'pj' | 'adversaire'; // camp
 
-export const POSITIONS: readonly Position[] = ['avancee', 'exposee', 'defensive', 'arriere']; // dans l'ordre d'action
-export const NOM_POSITION: Record<Position, string> = { avancee: 'Avancée', exposee: 'Exposée', defensive: 'Défensive', arriere: 'Arrière' }; // libellés
+export const POSITIONS: readonly Position[] = ['avancee', 'exposee', 'defensive', 'arriere', 'escarmouche']; // dans l'ordre d'action
+export const NOM_POSITION: Record<Position, string> = { avancee: 'Avancée', exposee: 'Exposée', defensive: 'Défensive', arriere: 'Arrière', escarmouche: 'Escarmouche (Arpenteur)' }; // libellés
 // Rappel court de ce que change chaque position (reformulé).
 export const RAPPEL_POSITION: Record<Position, string> = {
   avancee: 'Attaque +1d ; les attaques de mêlée contre toi aussi +1d. Manœuvre : Intimider.',
   exposee: 'Ni bonus ni malus. Manœuvre : Rallier (un seul Héros par round).',
   defensive: 'Les attaques de mêlée contre toi perdent 1d ; tes attaques perdent 1d par adversaire engagé. Manœuvre : Protéger.',
   arriere: 'Armes à distance seulement, pour attaquer comme pour être visé. Manœuvre : Mettre en joue.',
+  escarmouche: 'Arpenteur, armes à distance en mouvement : tes attaques perdent 1d ; les attaques de mêlée contre toi perdent 1d (pas celles à distance). Fuir : jet normal, sans −1d. Manœuvre : Gagner du terrain.',
 };
 export const NOM_PHASE: Record<Phase, string> = { volees: 'Volées initiales', position: 'Position', engagement: 'Engagement', resolution: 'Résolution' }; // libellés
 export const ENGAGES_MAX = 3; // un combattant de taille humaine : jusqu'à 3 adversaires, et inversement
@@ -33,6 +34,9 @@ export interface Combattant {
   nom: string; // nom affiché (copie du moment : sert si la fiche disparaît)
   position: Position | null; // Héros seulement
   engages: string[]; // ids des combattants adverses engagés avec lui
+  desAttaque: number; // dés de Maîtrise gagnés (ou perdus) par sa prochaine attaque, venus d'une manœuvre
+  desSubie: number; // dés en plus ou en moins pour la prochaine attaque qui le vise (Protéger un compagnon…)
+  blessures: number; // Blessures subies (adversaires : il meurt à sa Puissance)
   attaques: Attaque[]; // attaques du round (une par emplacement : 1 pour un Héros, la Puissance pour un adversaire) ; complété à la demande
   etats: string[]; // états libres (Intimidé, Prêt…)
   arrive: number; // round d'arrivée (0 = dès le début)
@@ -59,7 +63,7 @@ const ordrePosition = (p: Position | null): number => (p === null ? POSITIONS.le
 
 // Un combattant neuf (les Héros commencent en position exposée).
 export function nouveauCombattant(id: string, p: Participant, round: number): Combattant {
-  return { id, genre: p.genre, ref: p.ref, nom: p.nom.trim() || 'Sans nom', position: p.genre === 'pj' ? 'exposee' : null, engages: [], attaques: [], etats: [], arrive: round, agi: false, principale: false, secondaire: false, hors: false };
+  return { id, genre: p.genre, ref: p.ref, nom: p.nom.trim() || 'Sans nom', position: p.genre === 'pj' ? 'exposee' : null, engages: [], desAttaque: 0, desSubie: 0, blessures: 0, attaques: [], etats: [], arrive: round, agi: false, principale: false, secondaire: false, hors: false };
 }
 
 // Crée un combat avec ces participants (les doublons de `ref` sont ignorés). `nouvelId` fournit les identifiants.
@@ -147,7 +151,7 @@ export function phaseSuivante(c: Combat): Combat {
   if (c.phase === 'volees') return { ...c, round: 1, phase: 'position' };
   if (c.phase === 'position') return { ...c, phase: 'engagement' };
   if (c.phase === 'engagement') return { ...c, phase: 'resolution' };
-  return { ...c, round: c.round + 1, phase: 'position', combattants: c.combattants.map((x) => ({ ...x, agi: false, principale: false, secondaire: false, attaques: x.attaques.map((t) => ({ ...t, faite: false })) })) }; // nouveau round
+  return { ...c, round: c.round + 1, phase: 'position', combattants: c.combattants.map((x) => ({ ...x, agi: false, principale: false, secondaire: false, desSubie: 0, etats: x.etats.filter((e) => !/\(round\)$/i.test(e)), attaques: x.attaques.map((t) => ({ ...t, faite: false })) })) }; // nouveau round : les effets « jusqu'à la fin du round » tombent
 }
 
 // Retour à la phase précédente (sans défaire les choix).
@@ -168,11 +172,11 @@ export function tireursVolees(c: Combat): Combattant[] {
 export function avertissements(c: Combat): string[] {
   const res: string[] = [];
   const heros = enJeu(c).filter((x) => x.genre === 'pj'), advs = enJeu(c).filter((x) => x.genre === 'adversaire');
-  const arriere = heros.filter((x) => x.position === 'arriere').length, melee = heros.filter((x) => x.position !== 'arriere').length;
+  const arriere = heros.filter((x) => x.position === 'arriere').length, melee = heros.filter((x) => x.position !== 'arriere' && x.position !== 'escarmouche').length;
   if (arriere > 0 && advs.length > 2 * heros.length) res.push(`Position arrière : il y a plus de deux fois plus d'adversaires (${advs.length}) que de Héros (${heros.length}).`);
   if (arriere > 0 && melee < 2 * arriere) res.push(`Position arrière : il faut au moins deux Héros en mêlée par Héros à l'arrière (${melee} en mêlée, ${arriere} à l'arrière).`);
   if (c.phase === 'resolution' || c.phase === 'engagement') {
-    for (const h of heros.filter((x) => x.position !== 'arriere' && x.engages.length === 0)) res.push(`${h.nom} n'est engagé contre personne (mêlée).`);
+    for (const h of heros.filter((x) => x.position !== 'arriere' && x.position !== 'escarmouche' && x.engages.length === 0)) res.push(`${h.nom} n'est engagé contre personne (mêlée).`);
     for (const a of advs.filter((x) => x.engages.length === 0)) res.push(`${a.nom} n'est engagé contre personne.`);
   }
   return res;
@@ -197,6 +201,7 @@ export function nettoyerCombat(brut: unknown): Combat | null {
       engages: Array.isArray(k.engages) ? k.engages.filter((e): e is string => typeof e === 'string').slice(0, ENGAGES_MAX) : [],
       etats: Array.isArray(k.etats) ? k.etats.filter((e): e is string => typeof e === 'string' && e !== '').map((e) => e.slice(0, 30)).slice(0, ETATS_MAX) : [],
       arrive: typeof k.arrive === 'number' && Number.isFinite(k.arrive) ? borne(Math.round(k.arrive), 0, 9999) : 0,
+      desAttaque: typeof k.desAttaque === 'number' && Number.isFinite(k.desAttaque) ? borne(Math.round(k.desAttaque), -9, 9) : 0, desSubie: typeof k.desSubie === 'number' && Number.isFinite(k.desSubie) ? borne(Math.round(k.desSubie), -9, 9) : 0, blessures: typeof k.blessures === 'number' && Number.isFinite(k.blessures) ? borne(Math.round(k.blessures), 0, 99) : 0,
       agi: k.agi === true, principale: k.principale === true, secondaire: k.secondaire === true, hors: k.hors === true,
     });
   }
@@ -218,19 +223,46 @@ export function bilanCombat(c: Combat, detail: (x: Combattant) => string): Bilan
   return c.combattants.map((x) => ({ nom: x.nom, genre: x.genre, hors: x.hors, detail: detail(x) }));
 }
 
-// Les dés de Maîtrise en plus ou en moins qu'apportent les positions à une attaque de mêlée (reformulé d'après les règles de position).
-// Avancée : l'attaquant gagne 1d, et les attaques qui le visent aussi. Défensive : l'attaquant perd 1d par adversaire engagé contre lui, et les attaques qui le visent perdent 1d. Exposée et arrière : rien.
+// Les dés de Maîtrise en plus ou en moins d'une attaque : positions, puis effets de manœuvres en attente (reformulé d'après les règles).
+// Avancée : l'attaquant gagne 1d, et les attaques qui le visent aussi. Défensive : l'attaquant perd 1d par adversaire engagé contre lui, et les attaques qui le visent perdent 1d.
+// Escarmouche (Arpenteur) : ses attaques à distance perdent 1d ; les attaques de mêlée qui le visent perdent 1d. Exposée et arrière : rien.
+// `distance` : l'arme de l'attaquant est une arme à distance. `fuite` : l'attaque sert à fuir (pas de −1d en escarmouche).
 export interface ModifPosition { des: number; notes: string[] }
-export function modifsPosition(attaquant: Combattant, cible: Combattant | undefined): ModifPosition {
+export function modifsPosition(attaquant: Combattant, cible: Combattant | undefined, distance = false, fuite = false): ModifPosition {
   let des = 0; const notes: string[] = [];
-  const melee = (x: Combattant): boolean => x.position !== 'arriere';
+  const melee = (x: Combattant): boolean => x.position !== 'arriere' && x.position !== 'escarmouche';
   if (attaquant.genre === 'pj' && melee(attaquant)) {
     if (attaquant.position === 'avancee') { des += 1; notes.push('Position avancée : +1d'); }
     if (attaquant.position === 'defensive') { const n = Math.max(1, attaquant.engages.length); des -= n; notes.push(`Position défensive : −${n}d (${n} adversaire${n > 1 ? 's' : ''} engagé${n > 1 ? 's' : ''})`); }
   }
-  if (cible && cible.genre === 'pj' && melee(cible) && attaquant.position !== 'arriere') {
-    if (cible.position === 'avancee') { des += 1; notes.push(`${cible.nom} en position avancée : +1d`); }
-    if (cible.position === 'defensive') { des -= 1; notes.push(`${cible.nom} en position défensive : −1d`); }
+  if (attaquant.genre === 'pj' && attaquant.position === 'escarmouche' && !fuite) { des -= 1; notes.push('Position d\'escarmouche : −1d'); }
+  if (cible && cible.genre === 'pj') {
+    if (melee(cible) && !distance) { // les attaques de mêlée qui le visent
+      if (cible.position === 'avancee') { des += 1; notes.push(`${cible.nom} en position avancée : +1d`); }
+      if (cible.position === 'defensive') { des -= 1; notes.push(`${cible.nom} en position défensive : −1d`); }
+    }
+    if (cible.position === 'escarmouche' && !distance) { des -= 1; notes.push(`${cible.nom} en escarmouche, attaque de mêlée : −1d`); }
   }
+  if (attaquant.desAttaque !== 0) { des += attaquant.desAttaque; notes.push(`Manœuvre en attente : ${attaquant.desAttaque > 0 ? '+' : '−'}${Math.abs(attaquant.desAttaque)}d`); }
+  if (cible && cible.desSubie !== 0) { des += cible.desSubie; notes.push(`${cible.nom} protégé : ${cible.desSubie > 0 ? '+' : '−'}${Math.abs(cible.desSubie)}d`); }
   return { des, notes };
+}
+
+// Après une attaque : les dés de manœuvre en attente sont consommés.
+export function consommerDes(c: Combat, attaquantId: string, cibleId: string | null): Combat {
+  return { ...c, combattants: c.combattants.map((x) => (x.id === attaquantId ? { ...x, desAttaque: 0 } : x.id === cibleId ? { ...x, desSubie: 0 } : x)) };
+}
+
+// Ajoute des dés d'attaque en attente (manœuvres Rallier, Mettre en joue, Gagner du terrain) ou des dés subis (Protéger).
+export const ajouterDesAttaque = (c: Combat, id: string, n: number): Combat => modifier(c, id, (x) => ({ ...x, desAttaque: x.desAttaque + n }));
+export const ajouterDesSubie = (c: Combat, id: string, n: number): Combat => modifier(c, id, (x) => ({ ...x, desSubie: x.desSubie + n }));
+
+// Une Blessure de plus (adversaire) ; il est hors de combat quand elles atteignent sa Puissance.
+export function blesser(c: Combat, id: string, puissance: number): Combat {
+  return modifier(c, id, (x) => { const b = x.blessures + 1; return { ...x, blessures: b, hors: x.hors || (x.genre === 'adversaire' && b >= Math.max(1, puissance)) }; });
+}
+
+// Pose un état (sans le retirer s'il y est déjà).
+export function poserEtat(c: Combat, id: string, etat: string): Combat {
+  return modifier(c, id, (x) => (x.etats.some((e) => e.toLowerCase() === etat.toLowerCase()) || x.etats.length >= ETATS_MAX ? x : { ...x, etats: [...x.etats, etat] }));
 }

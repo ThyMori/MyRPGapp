@@ -54,7 +54,7 @@ export function desJetAnneau(rang: number, mode: ModeJet, rng: () => number): De
 }
 
 // Lecture d'un jet.
-export interface ResultatJet { lignes: string[]; total: number; reussi: boolean; niveau: 'echec' | 'reussite' | 'grande' | 'extraordinaire'; des: PastilleDe[]; verdict: VerdictChat }
+export interface ResultatJet { lignes: string[]; total: number; reussi: boolean; niveau: 'echec' | 'reussite' | 'grande' | 'extraordinaire'; des: PastilleDe[]; verdict: VerdictChat; runes: number; faceDestin: number | null }
 
 
 // Lit les dés tirés par desJetAnneau : total, runes, réussite contre le SR.
@@ -80,5 +80,5 @@ export function evaluerJetAnneau(des: readonly DeTire[], p: ParamsJet, _mode: Mo
     ...destins.map((d) => ({ texte: d.face === 11 ? 'Œil' : d.face === 12 ? 'Gandalf' : String(d.face), genre: 'destin' as const, ...(d.ecarte ? { ecarte: true } : {}) })),
     ...maitrise.map((d, i) => ({ texte: d.face === FACE_RUNE ? '6ᚱ' : String(d.face), ...(valeurs[i] !== d.face ? { ecarte: true } : {}) })),
   ];
-  return { lignes, total, reussi, niveau, des: pastilles, verdict: { texte: mot, ok: reussi } };
+  return { lignes, total, reussi, niveau, runes: reussi ? runes : 0, faceDestin: garde ? garde.face : null, des: pastilles, verdict: { texte: mot, ok: reussi } };
 }

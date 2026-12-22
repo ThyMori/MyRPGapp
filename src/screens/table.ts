@@ -33,7 +33,7 @@ import { initVoletOracles } from '../ui/voletOracles'; // menu Oracles du volet
 import { initOraclesTable, type OraclesTable } from './oraclesTable'; // feuilles d'oracle posées
 import { hauteurOracle } from '../table/oraclesPoses'; // hauteur d'une feuille d'oracle
 import { surLancerCompetence } from '../ui/lancerFiche'; // jet d'une compétence depuis une fiche
-import { desJetAnneau, evaluerJetAnneau, modeAutomatique, parametresJet, type ParamsJet } from '../pj/jetAnneau'; // règles du jet
+import { desJetAnneau, evaluerJetAnneau, modeAutomatique, parametresJet, type ParamsJet, type ResultatJet } from '../pj/jetAnneau'; // règles du jet
 import { rngSur, tirerUn } from '../table/des'; // hasard sûr, dé du Destin de l'oracle
 import { showToast } from '../ui/toast'; // messages
 import { initSelection, type SelectionTable } from './selectionTable'; // sélection multiple et alignement
@@ -229,7 +229,7 @@ export function initTable(): void {
   const sessions = initSessions({ etat, sauver }); // menu « Sessions » : les sessions archivées du chat
   chat = initChat({ etat, sauver, surSessions: sessions.rafraichir, lancerDes: (lances, fin) => { chat?.ouvrir(); void des.lancerDansBac(() => ({ des: lances, fin }), { garder: true }); } }); // chat : historique et menu « qui parle »
   objets?.ecranJoueur.brancherChat(chat); // les joueurs écrivent et jettent des dés dans ce chat
-  initCombat({ hote: byId('table').parentElement ?? table, bouton: byId('btn-combat'), etat, sauver, ecrireLignes: (l) => chat?.ecrireLignes(l), voirFiche, lancer: (p, qui) => lancerJet(p, qui) }); // combat : outil rapide et panneau de suivi
+  initCombat({ hote: byId('table').parentElement ?? table, bouton: byId('btn-combat'), etat, sauver, ecrireLignes: (l) => chat?.ecrireLignes(l), voirFiche, lancer: (p, qui, apres) => lancerJet(p, qui, apres) }); // combat : outil rapide et panneau de suivi
   const des = initDes({ table, monde, barre: byId('barre-des'), resultat: byId('des-resultat'), surJetBac: (j) => chat?.ecrireJet(j), bac: byId('chat-bac'), panneauChat: byId('chat-fenetre'), chatOuvert: () => etat.chat.ouvert, etat, sauver, zExtremes, zoom: () => etat.vue.zoom, pointCanevas: (cx, cy) => { const t = table.getBoundingClientRect(); return versCanevas(etat.vue, cx - t.left, cy - t.top); }, centreVisible: () => {
     const t = table.getBoundingClientRect(); const volet = byId('volet').getBoundingClientRect(); // partie libre : le volet vient sur la table
     const cache = etat.volet ? Math.max(0, Math.min(t.width * 0.7, volet.right - t.left)) : 0;
@@ -328,13 +328,13 @@ export function initTable(): void {
   initGestesPanneaux({ voletOuvert: () => etat.volet, regleVolet, chatOuvert: () => etat.chat.ouvert, regleChat: (o) => { if (o) chat?.ouvrir(); else chat?.fermer(); } });
   // Toucher une compétence sur une fiche : le personnage lance ses dés dans le bac du chat, l'étiquette est dite par lui.
   // Lance les dés d'un jet de L'Anneau Unique dans le bac du chat, le résultat étant dit par `qui` (un personnage ou un PNJ).
-  const lancerJet = (p: ParamsJet, qui: Locuteur): void => {
+  const lancerJet = (p: ParamsJet, qui: Locuteur, apres?: (r: ResultatJet) => void): void => {
     chat?.ouvrir(); // le bac doit être visible pour que les dés y roulent
     void des.lancerDansBac((mode, modif, modifDes) => {
       const auto = modeAutomatique(p.favorite, mode); // favorite : dé du Destin favorisé
       const md = modifDes + (p.desEnPlus ?? 0); const note = [auto.note, ...(p.notes ?? [])].filter((n): n is string => !!n).join(' · ') || null; // dés du contexte (positions) en plus de la boîte « Modifier »
       const lances = desJetAnneau(p.rang + md, auto.mode, rngSur); const r = evaluerJetAnneau(lances, p, auto.mode, modif, note, md);
-      return { des: lances, fin: () => chat?.ecrireResultat(qui, r.lignes, r.total, r.des, r.verdict) };
+      return { des: lances, fin: () => { chat?.ecrireResultat(qui, r.lignes, r.total, r.des, r.verdict); apres?.(r); } };
     });
     if (document.querySelector('dialog[open]')) showToast(`${p.nom} : dés lancés dans le chat de la table.`, 'ok'); // fiche ouverte en grand : le chat est derrière
   };

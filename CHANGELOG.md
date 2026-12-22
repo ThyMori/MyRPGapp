@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.126.0 — 2026-12-22
+- Combat : règles intégrées (dégâts, Coup perforant, Protection, Blessures, Gravité), manœuvres par position, position d'escarmouche (Arpenteur), rappel des règles
+
 ## 0.125.0 — 2026-12-22
 - Écran joueur : chaque PJ autorisé a sa fiche dans la fenêtre joueur (modifiable, jets de compétence dans le chat)
 
