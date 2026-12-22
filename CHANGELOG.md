@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.124.0 — 2026-12-22
+- Écran joueur : chat côté joueur (réservé aux PJ autorisés), dés dans le chat visibles de tous, outil dé des joueurs (jets vus du MJ seul)
+
 ## 0.123.1 — 2026-12-22
 - Écran joueur : la liste des PJ autorisés ne propose que les PJ posés sur la table du MJ
 

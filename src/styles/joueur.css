@@ -15,3 +15,23 @@
 .joueur-jeton-nom { font-size: calc(var(--d) * 100cqw * 0.34); line-height: 1; }
 .joueur-jeton-fleche { position: absolute; inset: 0; }
 .joueur-jeton-fleche::before { content: ''; position: absolute; left: 50%; top: -12%; transform: translateX(-50%); border: calc(var(--d) * 100cqw * 0.12) solid transparent; border-bottom-color: var(--text); border-top: 0; }
+
+/* Chat et dés de la fenêtre joueur. */
+.joueur-chat { position: absolute; top: 0; right: 0; bottom: 0; width: min(360px, 92vw); background: var(--bg-raised); border-left: 1px solid var(--line); display: flex; flex-direction: column; z-index: 20; }
+.joueur-chat[hidden] { display: none; }
+.joueur-chat-tete { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+.joueur-chat-qui { flex: 1; min-height: 44px; }
+.joueur-chat-avis { margin: 0; padding: 6px 10px; color: var(--text-dim); font-size: 0.85rem; }
+.joueur-chat-avis[hidden] { display: none; }
+.joueur-chat-bac { padding: 0 10px; min-height: 1.2em; color: var(--bad); font-size: 0.85rem; }
+.joueur-chat-saisie { display: flex; gap: 6px; padding: 8px 10px; border-top: 1px solid var(--line); }
+.joueur-chat-saisie .champ { flex: 1; min-height: 44px; }
+.joueur-lanceur { display: flex; flex-wrap: wrap; gap: 4px; padding: 6px 10px; }
+.joueur-de, .joueur-nombre { min-height: 44px; min-width: 44px; }
+.joueur-des { position: absolute; left: 10px; bottom: 10px; z-index: 10; max-width: calc(100vw - 20px); }
+.joueur-des-corps { margin-top: 6px; background: var(--bg-raised); border: 1px solid var(--line); border-radius: var(--radius); padding: 6px; max-width: 420px; }
+.joueur-des-corps[hidden] { display: none; }
+.joueur-plateau { display: flex; flex-direction: column; gap: 4px; padding: 4px 10px; }
+.joueur-jet { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.joueur-jet-nom { color: var(--text-dim); font-size: 0.85rem; min-width: 3em; }
+.joueur-chat-qui, .joueur-nombre { background: var(--bg-raised); color: var(--text); border: 1px solid var(--line); border-radius: var(--radius); }

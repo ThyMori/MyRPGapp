@@ -3,12 +3,14 @@
 import { estImageSure } from './images'; // contrôle des images reçues
 import { abrege, persosDe, type ObjetJeton } from './jetons'; // jetons
 import { hauteur, type ObjetCarte } from './objets'; // cartes posées
+import { nettoyerMessages, TEXTE_MAX, type MessageChat, type PastilleDe } from './chat'; // chat
 
 export const CANAL = 'myrpgapp-ecran-joueur-1'; // nom du canal entre les deux fenêtres
 export const ELEMENTS_MAX = 40; // plafond d'éléments sur l'écran joueur
 export const NOM_MAX = 80; // longueur maximale d'un nom
 export const COTE_JOUEUR_MAX = 1600; // plus grand côté d'une image envoyée au joueur, en pixels
 
+export const CHAT_JOUEUR_MAX = 100; // messages envoyés à la fenêtre joueur
 export const JETONS_MAX = 60; // jetons visibles au plus par élément
 
 // Un jeton montré au joueur, posé SUR un élément (il suit l'élément quand le joueur le déplace ou le zoome).
@@ -37,11 +39,31 @@ export interface ElementJoueur {
 export type MsgMj =
   | { t: 'tout'; elements: ElementJoueur[] } // l'état complet (réponse à « bonjour » ou à l'ouverture)
   | { t: 'maj'; element: ElementJoueur } // un élément ajouté ou changé
+  | { t: 'chat'; messages: MessageChat[]; pj: PjJoueur[]; actif: boolean } // le chat (messages publics seulement) et les PJ autorisés
   | { t: 'jetons'; id: string; jetons: JetonJoueur[] } // les jetons d'un élément ont changé (l'image non)
   | { t: 'retire'; id: string }; // un élément retiré
 
 // Messages du joueur vers le MJ.
-export type MsgJoueur = { t: 'bonjour' }; // « je viens d'ouvrir ma fenêtre, envoie-moi tout »
+export type MsgJoueur =
+  | { t: 'bonjour' } // « je viens d'ouvrir ma fenêtre, envoie-moi tout »
+  | { t: 'dit'; persoId: string; texte: string } // une parole dite au chat par un PJ
+  | { t: 'jet'; persoId: string | null; dest: 'chat' | 'table'; lignes: string[]; total: number; des: PastilleDe[] }; // un jet : dans le chat (vu de tous) ou sur la table (vu du MJ seul)
+
+// Un PJ autorisé, tel que la fenêtre joueur le connaît.
+export interface PjJoueur { id: string; nom: string; teinte: number }
+
+// Nettoie la liste des PJ reçus.
+export function nettoyerPjJoueur(brut: unknown): PjJoueur[] {
+  if (!Array.isArray(brut)) return []; // rien
+  const res: PjJoueur[] = []; // résultat
+  for (const x of brut.slice(0, PJ_AUTORISES_MAX)) {
+    if (typeof x !== 'object' || x === null) continue; // pas un PJ
+    const o = x as Record<string, unknown>; // champs
+    if (typeof o.id !== 'string' || o.id === '' || o.id.length > 100) continue; // identifiant invalide
+    res.push({ id: o.id, nom: typeof o.nom === 'string' && o.nom !== '' ? o.nom.slice(0, NOM_MAX) : 'Sans nom', teinte: Number.isFinite(Number(o.teinte)) ? ((Math.round(Number(o.teinte)) % 360) + 360) % 360 : 0 }); // PJ propre
+  }
+  return res; // propre
+}
 
 // Un nombre fini ≥ 1, sinon le repli.
 function dim(v: unknown, repli: number): number {
@@ -81,6 +103,7 @@ export function nettoyerMsgMj(brut: unknown): MsgMj | null {
   const o = brut as Record<string, unknown>; // champs
   if (o.t === 'tout' && Array.isArray(o.elements)) return { t: 'tout', elements: o.elements.slice(0, ELEMENTS_MAX).map(nettoyerElement).filter((e): e is ElementJoueur => e !== null) }; // état complet
   if (o.t === 'maj') { const e = nettoyerElement(o.element); return e ? { t: 'maj', element: e } : null; } // un élément
+  if (o.t === 'chat') return { t: 'chat', messages: nettoyerMessages(o.messages).filter((m) => m.prive !== true).slice(-CHAT_JOUEUR_MAX), pj: nettoyerPjJoueur(o.pj), actif: o.actif !== false }; // chat (jamais de message privé)
   if (o.t === 'jetons' && typeof o.id === 'string') return { t: 'jetons', id: o.id, jetons: nettoyerJetonsJoueur(o.jetons) }; // jetons d'un élément
   if (o.t === 'retire' && typeof o.id === 'string') return { t: 'retire', id: o.id }; // retrait
   return null; // inconnu
@@ -89,13 +112,26 @@ export function nettoyerMsgMj(brut: unknown): MsgMj | null {
 // Nettoie un message du joueur ; null si on ne le comprend pas.
 export function nettoyerMsgJoueur(brut: unknown): MsgJoueur | null {
   if (typeof brut !== 'object' || brut === null) return null; // pas un message
-  return (brut as Record<string, unknown>).t === 'bonjour' ? { t: 'bonjour' } : null; // seul message connu
+  const o = brut as Record<string, unknown>; // champs
+  if (o.t === 'bonjour') return { t: 'bonjour' }; // ouverture
+  const pid = typeof o.persoId === 'string' && o.persoId !== '' && o.persoId.length <= 100 ? o.persoId : null; // PJ qui agit
+  if (o.t === 'dit') { const texte = typeof o.texte === 'string' ? o.texte.trim().slice(0, TEXTE_MAX) : ''; return pid && texte !== '' ? { t: 'dit', persoId: pid, texte } : null; } // parole
+  if (o.t === 'jet' && (o.dest === 'chat' || o.dest === 'table')) {
+    const lignes = (Array.isArray(o.lignes) ? o.lignes : []).filter((l): l is string => typeof l === 'string').slice(0, 12).map((l) => l.slice(0, 200)); // détail
+    const total = Number(o.total); if (!Number.isFinite(total)) return null; // total illisible
+    const des = (Array.isArray(o.des) ? o.des : []).slice(0, 40).filter((x): x is Record<string, unknown> => typeof x === 'object' && x !== null && typeof (x as Record<string, unknown>).texte === 'string')
+      .map((x) => ({ texte: String(x.texte).slice(0, 12), ...(x.genre === 'destin' ? { genre: 'destin' as const } : {}), ...(x.ecarte === true ? { ecarte: true } : {}) })); // pastilles
+    if (o.dest === 'chat' && !pid) return null; // le chat exige un PJ
+    return { t: 'jet', persoId: pid, dest: o.dest, lignes, total, des }; // jet propre
+  }
+  return null; // inconnu
 }
 
 // Applique un message du MJ à la liste d'éléments du joueur (une version plus ancienne n'écrase pas une plus récente).
 export function appliquerMsg(liste: readonly ElementJoueur[], m: MsgMj): ElementJoueur[] {
   if (m.t === 'tout') return m.elements.slice(0, ELEMENTS_MAX); // remplace tout
   if (m.t === 'retire') return liste.filter((e) => e.id !== m.id); // sans lui
+  if (m.t === 'chat') return [...liste]; // le chat ne touche pas aux éléments
   if (m.t === 'jetons') return liste.map((e) => (e.id === m.id ? { ...e, jetons: m.jetons } : e)); // jetons à jour
   const i = liste.findIndex((e) => e.id === m.element.id); // déjà là ?
   if (i < 0) return liste.length >= ELEMENTS_MAX ? [...liste] : [...liste, m.element]; // nouveau (sous le plafond)
@@ -148,13 +184,14 @@ export function redimensionnerPlace(p: Place, largeur: number): Place {
 // Les PJ que le MJ laisse entrer dans la fenêtre joueur (et qui peuvent parler au chat).
 export interface EtatEcranJoueur {
   pj: string[]; // identifiants des PJ autorisés
+  chat: boolean; // les joueurs voient le chat de la table
 }
 
 export const PJ_AUTORISES_MAX = 20; // plafond
 
 // Réglages de départ : aucun PJ autorisé.
 export function etatJoueurDepart(): EtatEcranJoueur {
-  return { pj: [] };
+  return { pj: [], chat: true };
 }
 
 // Nettoie les réglages lus du stockage.
@@ -162,13 +199,13 @@ export function nettoyerEtatJoueur(brut: unknown): EtatEcranJoueur {
   if (typeof brut !== 'object' || brut === null) return etatJoueurDepart(); // rien
   const l = (brut as Record<string, unknown>).pj; // liste brute
   const pj = (Array.isArray(l) ? l : []).filter((x): x is string => typeof x === 'string' && x !== '').filter((x, i, a) => a.indexOf(x) === i).slice(0, PJ_AUTORISES_MAX); // sans doublon
-  return { pj }; // propre
+  return { pj, chat: (brut as Record<string, unknown>).chat !== false }; // propre
 }
 
 // Autorise ou retire un PJ.
 export function basculerPj(e: EtatEcranJoueur, persoId: string): EtatEcranJoueur {
-  if (e.pj.includes(persoId)) return { pj: e.pj.filter((x) => x !== persoId) }; // retiré
-  return e.pj.length >= PJ_AUTORISES_MAX ? e : { pj: [...e.pj, persoId] }; // ajouté
+  if (e.pj.includes(persoId)) return { ...e, pj: e.pj.filter((x) => x !== persoId) }; // retiré
+  return e.pj.length >= PJ_AUTORISES_MAX ? e : { ...e, pj: [...e.pj, persoId] }; // ajouté
 }
 
 // Ce jeton doit-il apparaître chez les joueurs ? Oui s'il est marqué visible, ou s'il représente un PJ autorisé.

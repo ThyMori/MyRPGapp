@@ -31,6 +31,8 @@ export interface FournituresChat {
 // Ce que le chat rend à la table.
 export interface ChatTable {
   ecrireResultat: (qui: Locuteur, lignes: readonly string[], total: number, des?: readonly PastilleDe[], verdict?: VerdictChat) => void; // écrit une étiquette de jet dite par ce locuteur (ex. une compétence de fiche)
+  ecrireTexte: (qui: Locuteur, texte: string) => void; // écrit une parole dite par ce locuteur (un joueur depuis sa fenêtre)
+  ecrirePrive: (qui: Locuteur, lignes: readonly string[], total: number, des?: readonly PastilleDe[]) => void; // écrit un jet que seul le MJ voit
   ouvrir: () => void; // déplie la fenêtre
   fermer: () => void; // replie la fenêtre
   ecrireJet: (jet: ObjetJet) => void; // écrit un jet de dés dans l'historique, sous le locuteur choisi
@@ -391,6 +393,8 @@ export function initChat(f: FournituresChat): ChatTable {
 
   return {
     ecrireResultat: (q, lignes, total, des, verdict) => poser(messageJet(crypto.randomUUID(), Date.now(), q, lignes, total, des, verdict)),
+    ecrireTexte: (q, texte) => { const m = messageTexte(crypto.randomUUID(), Date.now(), q, texte); if (m) poser(m); },
+    ecrirePrive: (q, lignes, total, des) => poser({ ...messageJet(crypto.randomUUID(), Date.now(), q, lignes, total, des), prive: true }),
     ouvrir: () => { if (!chat.ouvert) ouvrir(true); },
     fermer: () => { if (chat.ouvert) ouvrir(false); },
     ecrireJet: (jet) => { const r = resumer(jet.des, jet.modif, jet.mode); poser(messageJet(crypto.randomUUID(), Date.now(), locuteurDe(chat.quiCle, persos(), pnjs()).locuteur, r.lignes, r.total, pastillesDes(jet.des))); },

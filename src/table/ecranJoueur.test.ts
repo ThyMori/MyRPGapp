@@ -97,3 +97,31 @@ describe('jetons visibles chez les joueurs', () => {
     const [j] = nettoyerJetons(JSON.parse(JSON.stringify(basculerVisible([jeton('a', 'p', 0, 0)], 'a')))); expect(j.visible).toBe(true); // conservé
   });
 });
+
+import { CHAT_JOUEUR_MAX, nettoyerPjJoueur } from './ecranJoueur'; // chat joueur
+import { messageJet, messageTexte } from './chat'; // messages
+
+describe('chat et dés du joueur', () => {
+  const qui = { type: 'perso' as const, persoId: 'pj1', nom: 'Torwald' }; // un PJ
+  it('refuse un jet dans le chat sans PJ, accepte un jet de table sans PJ', () => {
+    const base = { t: 'jet', lignes: ['D20 : 7'], total: 7, des: [{ texte: '7' }] }; // jet de base
+    expect(nettoyerMsgJoueur({ ...base, persoId: null, dest: 'chat' })).toBeNull(); // le chat exige un PJ
+    expect(nettoyerMsgJoueur({ ...base, persoId: 'pj1', dest: 'chat' })).toMatchObject({ t: 'jet', dest: 'chat', persoId: 'pj1', total: 7 }); // avec PJ
+    expect(nettoyerMsgJoueur({ ...base, persoId: null, dest: 'table' })).toMatchObject({ dest: 'table', persoId: null }); // sur la table : anonyme possible
+    expect(nettoyerMsgJoueur({ ...base, persoId: 'pj1', dest: 'ailleurs' })).toBeNull(); expect(nettoyerMsgJoueur({ ...base, total: 'x', persoId: 'a', dest: 'chat' })).toBeNull(); // incompris
+  });
+  it('nettoie les paroles : texte vide ou sans PJ refusé, texte borné', () => {
+    expect(nettoyerMsgJoueur({ t: 'dit', persoId: 'pj1', texte: '  ' })).toBeNull(); expect(nettoyerMsgJoueur({ t: 'dit', texte: 'salut' })).toBeNull(); // rien à dire / pas de PJ
+    expect((nettoyerMsgJoueur({ t: 'dit', persoId: 'pj1', texte: 'x'.repeat(5000) }) as { texte: string }).texte.length).toBe(2000); // borné
+  });
+  it("n'envoie jamais un message privé au joueur", () => {
+    const pub = messageTexte('a', 1, qui, 'bonjour')!; const priv = { ...messageJet('b', 2, qui, ['D20 : 20'], 20), prive: true }; // un public, un privé
+    const m = nettoyerMsgMj({ t: 'chat', messages: [pub, priv], pj: [{ id: 'pj1', nom: 'Torwald', teinte: 10 }], actif: true }); // reçu par le joueur
+    expect(m).toMatchObject({ t: 'chat', actif: true }); expect((m as { messages: { id: string }[] }).messages.map((x) => x.id)).toEqual(['a']); // le privé est filtré
+    expect(nettoyerPjJoueur([{ id: 'p', nom: '' }, 3])).toEqual([{ id: 'p', nom: 'Sans nom', teinte: 0 }]); // PJ propre
+  });
+  it('plafonne le chat envoyé', () => {
+    const msgs = Array.from({ length: CHAT_JOUEUR_MAX + 30 }, (_, i) => messageTexte(`m${i}`, i, qui, `t${i}`)!); // trop de messages
+    expect((nettoyerMsgMj({ t: 'chat', messages: msgs, pj: [], actif: true }) as { messages: unknown[] }).messages.length).toBe(CHAT_JOUEUR_MAX); // les derniers seulement
+  });
+});
