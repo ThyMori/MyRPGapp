@@ -279,6 +279,6 @@ Chaque message de la **session en cours** a un petit **⋯** à droite de son en
 - Pas encore : fiches de PJ caviardées, choix des PJ autorisés, dés et chat côté joueur. Pinceau pensé pour la souris ou le stylet (un doigt dessine ; pas de pincement pendant le pinceau).
 
 ### Écran joueur : PJ autorisés, jetons visibles, tactile (0.123.0)
-- Menu « Écran joueur » › « PJ autorisés » : tu coches les PJ admis dans la fenêtre joueur (réglage gardé dans la table ; le chat joueur s'appuiera dessus).
+- Menu « Écran joueur » › « PJ autorisés » (seulement les PJ posés sur ta table, en fiche ou en jeton) : tu coches les PJ admis dans la fenêtre joueur (réglage gardé dans la table ; le chat joueur s'appuiera dessus).
 - Jetons : les jetons des PJ autorisés sont toujours visibles chez les joueurs ; les autres sont cachés de base. Appui long sur un jeton › « Montrer » / « Masquer » pour un jeton précis. Un jeton se pose chez les joueurs SUR la carte envoyée qui est sous lui : il suit la carte quand le joueur la déplace ou la zoome. Un jeton hors de toute carte envoyée n'est pas montré.
 - Tactile de la fenêtre joueur : un doigt sur un élément le déplace (poignée : le redimensionne) ; un doigt dans le vide déplace la table ; deux doigts, où qu'ils soient, déplacent et zooment la table (pincement).

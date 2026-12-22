@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.123.1 — 2026-12-22
+- Écran joueur : la liste des PJ autorisés ne propose que les PJ posés sur la table du MJ
+
 ## 0.123.0 — 2026-12-22
 - Écran joueur : PJ autorisés, option jeton visible par jeton, tactile (un doigt déplace l'élément, deux doigts déplacent et zooment la table)
 
