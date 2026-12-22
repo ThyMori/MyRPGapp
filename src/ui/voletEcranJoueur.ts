@@ -1,5 +1,6 @@
 // Menu « Écran joueur » : le MJ coche les PJ autorisés dans la fenêtre joueur (leur jeton y est toujours visible, ils peuvent écrire au chat).
 import { bibliotheque, surChangement } from '../state/pjAnneau'; // bibliothèque des PJ
+import { persosDe } from '../table/jetons'; // personnages d'un jeton
 import { basculerPj } from '../table/ecranJoueur'; // réglages (purs)
 import type { EtatTable } from '../table/etat'; // état de la table
 import { byId, el } from './dom'; // éléments
@@ -12,12 +13,13 @@ export interface FournituresVoletJoueur {
 }
 
 // Branche la liste des PJ autorisés.
-export function initVoletEcranJoueur(f: FournituresVoletJoueur): void {
+export function initVoletEcranJoueur(f: FournituresVoletJoueur): () => void {
   const liste = byId('joueur-pj'); // zone de la liste
   const dessiner = (): void => {
     liste.replaceChildren(); // vide
-    const fiches = bibliotheque().fiches; // tous les PJ
-    if (fiches.length === 0) liste.append(el('p', 'section-titre', "Aucun PJ : crée-en dans le menu Personnages.")); // rien à cocher
+    const surTable = new Set<string>([...f.etat.fiches.map((o) => o.persoId), ...f.etat.jetons.flatMap((j) => persosDe(j))]); // personnages présents sur la table (fiche ou jeton)
+    const fiches = bibliotheque().fiches.filter((fi) => surTable.has(fi.id)); // seulement les PJ posés sur la table du MJ
+    if (fiches.length === 0) liste.append(el('p', 'section-titre', "Aucun PJ sur la table : pose une fiche ou un jeton de PJ.")); // rien à cocher
     for (const fi of fiches) {
       const ligne = el('label', 'joueur-pj-ligne'); // une ligne par PJ
       const c = el('input', ''); c.type = 'checkbox'; c.checked = f.etat.joueur.pj.includes(fi.id); // case
@@ -27,4 +29,5 @@ export function initVoletEcranJoueur(f: FournituresVoletJoueur): void {
   };
   surChangement(() => dessiner()); // la liste suit les PJ créés ou renommés
   dessiner(); // premier dessin
+  return dessiner; // à rappeler quand la table change (fiche ou jeton posé ou retiré)
 }
