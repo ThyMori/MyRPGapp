@@ -4,6 +4,8 @@ import { CANAL, appliquerMsg, nettoyerDisposition, nettoyerMsgMj, placeDepart, r
 import { deplacer, facteurMolette, pincer, vueDepart, zoomerAutour, versCanevas, type Pt, type Vue } from '../table/vue'; // géométrie de la vue
 import { loadJson, saveJson } from '../state/storage'; // stockage local
 import { el } from '../ui/dom'; // création d'éléments
+import { creerChatJoueur } from './chatJoueur'; // chat et dés
+import type { MsgJoueur } from '../table/ecranJoueur'; // messages vers le MJ
 
 const CLE_PLACES = 'joueur-places'; // clé de la disposition
 const CLE_VUE = 'joueur-vue'; // clé de la vue
@@ -19,7 +21,9 @@ export function initEcranJoueur(): void {
   const barre = el('div', 'joueur-barre'); // petits boutons
   const btnTout = el('button', 'btn', 'Tout voir'); btnTout.type = 'button'; // cadre tous les éléments
   const btnPlein = el('button', 'btn', 'Plein écran'); btnPlein.type = 'button'; // plein écran
-  barre.append(btnTout, btnPlein); table.append(monde); racine.append(table, etatLigne, barre); document.body.append(racine); // assemble
+  const canal = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel(CANAL); // canal entre fenêtres
+  const chat = creerChatJoueur((m: MsgJoueur) => canal?.postMessage(m)); // chat et dés
+  barre.append(btnTout, btnPlein, chat.bouton); table.append(monde); racine.append(table, etatLigne, barre, chat.panneau, chat.des); document.body.append(racine); // assemble
 
   let elements: ElementJoueur[] = []; // ce que le MJ a envoyé
   let places: Record<string, Place> = nettoyerDisposition(loadJson(CLE_PLACES)); // où le joueur a posé chaque élément
@@ -119,14 +123,14 @@ export function initEcranJoueur(): void {
   document.addEventListener('gesturestart', (e) => e.preventDefault()); // pas de zoom de page
 
   // Le canal : on dit bonjour, le MJ renvoie tout ; ensuite il envoie les changements.
-  if (typeof BroadcastChannel === 'undefined') { etatLigne.textContent = "Ce navigateur ne permet pas l'écran joueur."; } else {
-    const canal = new BroadcastChannel(CANAL); // canal entre fenêtres
-    canal.addEventListener('message', (ev) => {
+  if (!canal) { etatLigne.textContent = "Ce navigateur ne permet pas l'écran joueur."; } else {
+    canal?.addEventListener('message', (ev) => {
       const m = nettoyerMsgMj(ev.data); if (!m) return; // message incompris : ignoré
+      if (m.t === 'chat') { chat.recevoir(m.messages, m.pj, m.actif); return; } // le chat
       elements = appliquerMsg(elements, m); // met à jour la liste
       dessiner(); sauver(); // redessine
     });
-    canal.postMessage({ t: 'bonjour' }); // « envoie-moi tout »
+    canal?.postMessage({ t: 'bonjour' }); // « envoie-moi tout »
   }
   appliquerVue(); dessiner(); // premier dessin
 }

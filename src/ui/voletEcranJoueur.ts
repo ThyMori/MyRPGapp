@@ -27,6 +27,9 @@ export function initVoletEcranJoueur(f: FournituresVoletJoueur): () => void {
       ligne.append(c, el('span', '', fi.nom === '' ? 'Sans nom' : fi.nom)); liste.append(ligne); // nom en texte sûr
     }
   };
+  const chatCase = byId<HTMLInputElement>('joueur-chat'); // « les joueurs voient le chat »
+  chatCase.checked = f.etat.joueur.chat; // état actuel
+  chatCase.addEventListener('change', () => { f.etat.joueur = { ...f.etat.joueur, chat: chatCase.checked }; f.sauver(); f.surChangement(); }); // le chat est montré ou caché aux joueurs
   surChangement(() => dessiner()); // la liste suit les PJ créés ou renommés
   dessiner(); // premier dessin
   return dessiner; // à rappeler quand la table change (fiche ou jeton posé ou retiré)

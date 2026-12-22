@@ -42,6 +42,7 @@ export interface MessageChat {
   texte: string; // le texte (vide pour un jet)
   modifie?: number; // date de la dernière modification (ms), absent = jamais modifié
   jet?: JetChat; // présent pour un jet de dés
+  prive?: boolean; // vu du MJ seul (jet lancé sur la table des joueurs) : jamais envoyé à la fenêtre joueur
 }
 
 // L'état du chat sauvegardé avec la table.
@@ -184,7 +185,7 @@ export function nettoyerMessages(brut: unknown): MessageChat[] {
         .map((x) => pastilleSure({ texte: String(x.texte), genre: x.genre === 'destin' ? 'destin' : undefined, ecarte: x.ecarte === true }));
       if (ds.length > 0) jet.des = ds;
       const v = jj.verdict; if (typeof v === 'object' && v !== null && typeof (v as Record<string, unknown>).texte === 'string') jet.verdict = { texte: String((v as Record<string, unknown>).texte).slice(0, 80), ok: (v as Record<string, unknown>).ok === true };
-      vus.add(o.id); res.push({ id: o.id, t, qui, texte: '', jet });
+      vus.add(o.id); res.push({ id: o.id, t, qui, texte: '', jet, ...(o.prive === true ? { prive: true } : {}) });
       continue;
     }
     const texte = typeof o.texte === 'string' ? o.texte.trim().slice(0, TEXTE_MAX) : '';
