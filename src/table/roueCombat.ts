@@ -8,7 +8,7 @@ export const CENTRE = { x: 220, y: 205 }; // centre du cercle des Héros
 export const RAYON = 90; // rayon du cercle
 export const RAYON_ANNEAU = 115; // rayon extérieur du « terrain cédé »
 // Angle (degrés, sens trigonométrique, 0 = droite, 90 = haut) du milieu de chaque secteur de mêlée.
-export const ANGLE_SECTEUR: Record<Exclude<Position, 'arriere'>, number> = { avancee: 150, defensive: 30, exposee: 270 };
+export const ANGLE_SECTEUR: Record<Exclude<Position, 'arriere' | 'escarmouche'>, number> = { avancee: 150, defensive: 30, exposee: 270 };
 
 export interface PointRoue { id: string; x: number; y: number }
 
@@ -37,7 +37,7 @@ export function placerRoue(c: Combat): PointRoue[] {
   for (const pos of ['avancee', 'exposee', 'defensive'] as const) {
     dans(heros.filter((h) => h.position === pos), (_x, i, n) => { const anneau = Math.floor(i / 3), restant = Math.min(3, n - anneau * 3); return polaire(ANGLE_SECTEUR[pos] + decale(i % 3, restant, 30), 48 + anneau * 24); });
   }
-  const arriere = heros.filter((h) => h.position === 'arriere');
+  const arriere = heros.filter((h) => h.position === 'arriere' || h.position === 'escarmouche');
   dans(arriere, (_x, i) => ({ x: i % 2 === 0 ? 56 + Math.floor(i / 2) * 36 : ROUE_L - 56 - Math.floor(i / 2) * 36, y: 335 }));
   return res;
 }

@@ -1,12 +1,12 @@
 // Combat sur la table : le bouton d'outil « Combat », la boîte de création (choix des protagonistes parmi les PJ et PNJ posés) et le panneau de suivi (phases, positions, engagements, états, Endurance, ordre d'action).
 // Les données du combat sont dans l'état de la table (src/table/combat.ts, pur) ; ce fichier ne fait que le dessin et les gestes.
-import { modifsPosition, ajouterCombattant, ATTAQUES_MAX, definirAttaque, MAINS_NUES, type Attaque, avertissements, basculerAgi, basculerEtat, basculerHors, courant, creerCombat, definirPosition, desengager, engager, enJeu, ENGAGES_MAX, marquerAction, NOM_PHASE, NOM_POSITION, ordreAction, phasePrecedente, phaseSuivante, POSITIONS, RAPPEL_POSITION, retirerCombattant, tireursVolees, type Combat, type Combattant, type Participant, type Phase, type Position, type Surprise } from '../table/combat'; // combat
+import { ajouterCombattant, definirAttaque, avertissements, basculerAgi, basculerEtat, basculerHors, courant, creerCombat, definirPosition, desengager, engager, enJeu, ENGAGES_MAX, marquerAction, NOM_PHASE, NOM_POSITION, ordreAction, phasePrecedente, phaseSuivante, POSITIONS, RAPPEL_POSITION, retirerCombattant, tireursVolees, type Combat, type Combattant, type Participant, type Phase, type Position, type Surprise } from '../table/combat'; // combat
 import { ligneManche, ouvertureCombat, type ActeurCombat } from '../table/combatLonelog'; // lignes Lonelog du combat
 import { enregistrerFiche, ficheDe, surChangement, teinteDePerso } from '../state/pjAnneau'; // personnages
 import { adversaireDe, enregistrerAdversaire, surChangementPnj } from '../state/pnjAnneau'; // adversaires
-import { COMBAT } from '../pj/anneauDonnees'; // compétences de combat
-import { parametresJet, type ParamsJet } from '../pj/jetAnneau'; // paramètres d'un jet
-import { srAttribut } from '../pj/anneau'; // seuil de réussite
+import type { ParamsJet, ResultatJet } from '../pj/jetAnneau'; // paramètres et résultat d'un jet
+import { MANOEUVRES } from '../table/reglesCombat'; // manœuvres par position
+import { creerActions } from './combatActions'; // attaques, dégâts, manœuvres
 import { placerRoue, traitsRoue, ROUE_H, ROUE_L, CENTRE, RAYON, RAYON_ANNEAU, ANGLE_SECTEUR } from '../table/roueCombat'; // schéma de la roue
 import type { Locuteur } from '../table/chat'; // qui parle
 import { boite, bouton, choisirAction, confirmer, saisirTexte } from '../ui/dialogue'; // boîtes de dialogue
@@ -21,7 +21,7 @@ export interface FournituresCombat {
   sauver: () => void; // sauvegarde différée
   ecrireLignes: (lignes: readonly string[]) => void; // écrit des lignes Lonelog dans le chat
   voirFiche: (persoId: string) => void; // ouvre la fiche d'un personnage
-  lancer: (p: ParamsJet, qui: Locuteur) => void; // lance les dés de ce jet dans le chat, dits par ce personnage
+  lancer: (p: ParamsJet, qui: Locuteur, apres?: (r: ResultatJet) => void) => void; // lance les dés de ce jet dans le chat, dits par ce personnage ; `apres` reçoit le résultat
 }
 
 // Ce que rend le module.
@@ -147,45 +147,8 @@ export function initCombat(f: FournituresCombat): CombatTable {
     d.showModal();
   };
 
-  // ---------- Attaques : armes, cibles, jets ----------
-  const rangMax = (fi: { combat: Record<string, number> }): number => Math.max(0, ...COMBAT.map((k) => fi.combat[k.id] ?? 0)); // meilleur rang de combat
-  const nbAttaques = (x: Combattant): number => {
-    if (x.genre === 'pj') return 1;
-    const c = copieDe(x); const fi = c ? adversaireDe(c) : undefined; return Math.min(ATTAQUES_MAX, Math.max(1, fi?.puissance ?? 1)); // une attaque par point de Puissance
-  };
-  // Les armes proposées : celles de la fiche, puis toujours les mains nues.
-  const armesDe = (x: Combattant): { id: string; nom: string }[] => {
-    const res: { id: string; nom: string }[] = [];
-    if (x.genre === 'pj') { const fi = ficheDe(x.ref); if (fi) for (const k of COMBAT) if ((fi.combat[k.id] ?? 0) > 0) res.push({ id: k.id, nom: `${k.nom} (rang ${fi.combat[k.id]})` }); }
-    else { const c = copieDe(x); const fi = c ? adversaireDe(c) : undefined; if (fi) for (const a of fi.attaques) if (a.arme.trim() !== '' && !res.some((r) => r.id === a.arme)) res.push({ id: a.arme, nom: `${a.arme} (${a.niveau})` }); }
-    res.push({ id: MAINS_NUES, nom: 'Mains nues' }); return res;
-  };
-  const attaqueDe = (x: Combattant, i: number): Attaque => x.attaques[i] ?? { cible: null, arme: armesDe(x)[0]?.id ?? MAINS_NUES, faite: false };
-  // Les paramètres du jet d'une attaque (null : impossible).
-  const paramsAttaque = (x: Combattant, a: Attaque, cible: Combattant | undefined): ParamsJet | null => {
-    const nomCible = cible ? ` → ${cible.nom}` : '';
-    if (x.genre === 'pj') {
-      const fi = ficheDe(x.ref); if (!fi) return null;
-      if (a.arme === MAINS_NUES) return { nom: `Mains nues${nomCible}`, rang: Math.max(0, rangMax(fi) - 1), favorite: false, sr: srAttribut(fi, 'corps'), epuise: fi.epuise, melancolique: fi.melancolique }; // le meilleur rang de combat, moins un dé
-      const p = parametresJet(fi, a.arme); return p ? { ...p, nom: `${p.nom}${nomCible}` } : null;
-    }
-    const c = copieDe(x); const fi = c ? adversaireDe(c) : undefined; if (!fi) return null;
-    const ligne = fi.attaques.find((t) => t.arme === a.arme);
-    const niveau = ligne ? ligne.niveau : Math.max(0, Math.max(0, ...fi.attaques.map((t) => t.niveau)) - 1); // mains nues : le meilleur niveau, moins un dé
-    const parade = cible?.genre === 'pj' ? (ficheDe(cible.ref)?.parade ?? 0) : 0; // la Parade du Héros visé est le seuil à atteindre
-    return { nom: `${ligne ? ligne.arme : 'Mains nues'}${nomCible}`, rang: Math.min(12, niveau), favorite: false, sr: parade > 0 ? parade : 10, epuise: x.etats.some((e) => e.toLowerCase() === 'épuisé'), melancolique: false };
-  };
-  const attaquer = (x: Combattant, i: number): void => {
-    const c = etat.combat; if (!c) return;
-    const a = attaqueDe(x, i); const cible = c.combattants.find((y) => y.id === a.cible);
-    if (!cible && x.engages.length > 0) { showToast(`${x.nom} : choisis d'abord qui il attaque.`, 'ok'); return; }
-    const p0 = paramsAttaque(x, a, cible); const p = p0 ? { ...p0, desEnPlus: modifsPosition(x, cible).des, notes: modifsPosition(x, cible).notes } : null; if (!p) { showToast('Attaque impossible : fiche introuvable.', 'ok'); return; }
-    const qui: Locuteur = x.genre === 'pj' ? { type: 'perso', persoId: x.ref, nom: x.nom } : { type: 'pnj', persoId: x.ref, nom: x.nom };
-    f.lancer(p, qui);
-    let n = definirAttaque(c, x.id, i, { faite: true }, a.arme);
-    const moi = n.combattants.find((y) => y.id === x.id); if (moi && !moi.principale) n = marquerAction(n, x.id, 'principale');
-    changer(n);
-  };
+  // ---------- Attaques, dégâts, manœuvres, règles (src/screens/combatActions.ts) ----------
+  const act = creerActions({ etat, lancer: (p, qui, apres) => f.lancer(p, qui, apres), changer, copieDe });
 
   const etatLibre = async (x: Combattant): Promise<void> => {
     const c = etat.combat; if (!c) return;
@@ -207,6 +170,9 @@ export function initCombat(f: FournituresCombat): CombatTable {
     if (surpris) tete.append(el('span', 'combat-badge', 'surpris'));
     if (x.arrive > 0) tete.append(el('span', 'combat-badge dim', `arrivé au round ${x.arrive}`));
     if (x.hors) tete.append(el('span', 'combat-badge', 'hors de combat'));
+    if (x.desAttaque !== 0) tete.append(el('span', 'combat-badge', `prochaine attaque ${x.desAttaque > 0 ? '+' : '−'}${Math.abs(x.desAttaque)}d`));
+    if (x.desSubie !== 0) tete.append(el('span', 'combat-badge', `prochaine attaque contre lui ${x.desSubie > 0 ? '+' : '−'}${Math.abs(x.desSubie)}d`));
+    if (x.blessures > 0 && x.genre === 'adversaire') tete.append(el('span', 'combat-badge', `Blessé ×${x.blessures}`));
     r.id = `combat-ligne-${x.id}`; r.append(tete);
     const corps = el('div', 'combat-corps');
     // Position (Héros) : liste, avec le rappel de ses effets en infobulle.
@@ -242,20 +208,22 @@ export function initCombat(f: FournituresCombat): CombatTable {
       corps.append(petit(`⚔ engagé : ${noms.length > 0 ? noms.join(', ') : 'personne (toucher pour engager)'}`, 'Choisir contre qui il est engagé', () => choisirEngages(x), 'engage'));
     }
     // Attaques du round : contre qui (parmi les engagés), avec quoi ; on peut en avoir plusieurs.
-    const armes = armesDe(x); const adverses = c.combattants.filter((y) => x.engages.includes(y.id) && !y.hors);
-    for (let i = 0; i < nbAttaques(x); i++) {
-      const a = attaqueDe(x, i); const li = el('div', 'combat-attaque');
-      li.append(el('span', 'combat-jauge-nom', nbAttaques(x) > 1 ? `Attaque ${i + 1}` : 'Attaque'));
+    const armes = act.armesDe(x); const adverses = c.combattants.filter((y) => x.engages.includes(y.id) && !y.hors);
+    for (let i = 0; i < act.nbAttaques(x); i++) {
+      const a = act.attaqueDe(x, i); const li = el('div', 'combat-attaque');
+      li.append(el('span', 'combat-jauge-nom', act.nbAttaques(x) > 1 ? `Attaque ${i + 1}` : 'Attaque'));
       const sa = el('select', ''); sa.setAttribute('aria-label', `Arme de l'attaque ${i + 1} de ${x.nom}`);
-      for (const w of armes) { const o = el('option', '', w.nom); o.value = w.id; o.selected = w.id === a.arme; sa.append(o); }
+      for (const w of armes) { const o = el('option', '', `${w.nom}${w.degats > 0 ? ` (dégâts ${w.degats})` : ''}`); o.value = w.id; o.selected = w.id === a.arme; sa.append(o); }
       sa.addEventListener('change', () => changer(definirAttaque(etat.combat ?? c, x.id, i, { arme: sa.value }, a.arme)));
       const sc = el('select', ''); sc.setAttribute('aria-label', `Cible de l'attaque ${i + 1} de ${x.nom}`);
       const o0 = el('option', '', adverses.length > 0 ? '→ cible…' : '→ (engage d\'abord)'); o0.value = ''; sc.append(o0);
       for (const y of adverses) { const o = el('option', '', `→ ${y.nom}`); o.value = y.id; o.selected = y.id === a.cible; sc.append(o); }
       sc.addEventListener('change', () => changer(definirAttaque(etat.combat ?? c, x.id, i, { cible: sc.value === '' ? null : sc.value }, a.arme)));
-      const b = petit('🎲', `Lancer l'attaque${a.faite ? ' (déjà faite ce round)' : ''}`, () => attaquer(x, i), 'etat'); b.setAttribute('aria-pressed', String(a.faite));
+      const b = petit('🎲', `Lancer l'attaque${a.faite ? ' (déjà faite ce round)' : ''}`, () => act.attaquer(x, i), 'etat'); b.setAttribute('aria-pressed', String(a.faite));
       li.append(sa, sc, b); corps.append(li);
     }
+    // Manœuvre de la position (Héros).
+    if (x.genre === 'pj' && x.position && c.round > 0) { const m = MANOEUVRES[x.position]; const b = petit(`🎯 ${m.nom}`, m.resume, () => { void act.manoeuvre(x); }); b.classList.add('manoeuvre'); corps.append(b); }
     // Actions du round et outils.
     const actions = el('div', 'combat-actions');
     if (c.phase === 'resolution') {
@@ -321,12 +289,13 @@ export function initCombat(f: FournituresCombat): CombatTable {
     if (c.fenetre) { panneau.style.left = `${c.fenetre.x}px`; panneau.style.top = `${c.fenetre.y}px`; panneau.style.right = 'auto'; } else { panneau.style.left = ''; panneau.style.top = ''; panneau.style.right = ''; }
     // En-tête : titre, retour / phase suivante, ajout, fin, réduction.
     const tete = el('div', 'combat-entete'); tete.title = 'Glisser pour déplacer la fenêtre';
-    tete.append(el('strong', 'combat-titre', c.round === 0 ? 'Combat · volées' : `Combat · round ${c.round}`));
+    tete.append(el('strong', 'combat-titre', c.round === 0 ? '⚔ Volées' : `⚔ Round ${c.round}`));
     const suivante: string = c.phase === 'resolution' ? `Round ${c.round + 1}` : NOM_PHASE[phaseSuivante(c).phase]; // nom de l'étape d'après
     const outils = el('div', 'combat-outils');
     outils.append(
       petit('◂', 'Phase précédente', () => changer(phasePrecedente(etat.combat ?? c))),
       petit(`${suivante} ▸`, `Passer à : ${suivante}`, () => { const n = phaseSuivante(etat.combat ?? c); changer(n); if (c.phase === 'resolution') lonelog([ligneManche(n.round, acteurs(n))]); else if (c.phase === 'volees') lonelog(['Rd1']); }, 'principal'),
+      petit('?', 'Rappel des règles du combat', () => act.ouvrirRegles()),
       petit('◎', roueVisible ? 'Masquer la roue' : 'Montrer la roue', () => { roueVisible = !roueVisible; dessiner(); }),
       petit('+', 'Ajouter un PJ ou un PNJ au combat', () => { void ajouter(); }),
       petit('Fin', 'Terminer le combat', () => { void finDeCombat(); }),

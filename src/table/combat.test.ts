@@ -1,6 +1,6 @@
 // Tests du combat : création, ajout en cours, phases, ordre d'action, engagements, avertissements, nettoyage.
 import { describe, expect, it } from 'vitest';
-import { ajouterCombattant, avertissements, basculerEtat, basculerHors, courant, creerCombat, definirPosition, desengager, engager, marquerAction, nettoyerCombat, ordreAction, phasePrecedente, phaseSuivante, retirerCombattant, tireursVolees, bilanCombat, ENGAGES_MAX, modifsPosition } from './combat';
+import { ajouterCombattant, avertissements, basculerEtat, basculerHors, courant, creerCombat, definirPosition, desengager, engager, marquerAction, nettoyerCombat, ordreAction, phasePrecedente, phaseSuivante, retirerCombattant, tireursVolees, bilanCombat, ENGAGES_MAX, modifsPosition, ajouterDesAttaque, ajouterDesSubie, consommerDes, blesser, poserEtat } from './combat';
 
 let n = 0; const id = (): string => `c${++n}`; // identifiants de test
 const base = () => creerCombat([{ genre: 'pj', ref: 'frodo', nom: 'Frodo' }, { genre: 'pj', ref: 'sam', nom: 'Sam' }, { genre: 'adversaire', ref: 'o1', nom: 'Orque #1' }, { genre: 'adversaire', ref: 'o2', nom: 'Orque #2' }], id, 1000);
@@ -106,5 +106,21 @@ describe('combat', () => {
     expect(m(o1.id, f.id).des).toBe(-1); // les attaques contre lui : −1d
     c = definirPosition(c, f.id, 'arriere'); expect(m(f.id, o1.id).des).toBe(0);
     expect(m(s.id).notes).toEqual([]);
+  });
+  it('escarmouche (Arpenteur) : −1d à distance, −1d aux attaques de mêlée contre soi', () => {
+    let c = phaseSuivante(base()); const [f, , o1] = c.combattants;
+    c = definirPosition(c, f.id, 'escarmouche');
+    const m = (a: string, b: string, dist: boolean, fuite = false) => modifsPosition(c.combattants.find((x) => x.id === a)!, c.combattants.find((x) => x.id === b), dist, fuite).des;
+    expect(m(f.id, o1.id, true)).toBe(-1); expect(m(f.id, o1.id, true, true)).toBe(0); // fuir : pas de −1d
+    expect(m(o1.id, f.id, false)).toBe(-1); expect(m(o1.id, f.id, true)).toBe(0); // la mêlée perd 1d, le tir non
+  });
+  it('manœuvres : dés en attente consommés par l\'attaque, Blessures d\'un adversaire, effets « du round »', () => {
+    let c = phaseSuivante(base()); const [f, , o1] = c.combattants;
+    c = ajouterDesAttaque(c, f.id, 2); c = ajouterDesSubie(c, o1.id, -1);
+    expect(modifsPosition(c.combattants[0], c.combattants[2]).des).toBe(1); // +2 d'attaque, −1 subi
+    c = consommerDes(c, f.id, o1.id); expect(modifsPosition(c.combattants[0], c.combattants[2]).des).toBe(0);
+    c = blesser(c, o1.id, 2); expect(c.combattants[2].hors).toBe(false); c = blesser(c, o1.id, 2); expect(c.combattants[2].hors).toBe(true);
+    c = poserEtat(c, f.id, 'Rallier (round)'); c = phaseSuivante(phaseSuivante(phaseSuivante(c))); c = phaseSuivante(c);
+    expect(c.combattants[0].etats).toEqual([]);
   });
 });
