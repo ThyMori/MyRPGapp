@@ -49,6 +49,8 @@
 .dialogue::backdrop { background: var(--shade); }
 .dialogue h2 { font-size: 1.3rem; margin-bottom: 10px; color: var(--accent-strong); }
 .dialogue-corps { display: grid; gap: 6px; max-height: 60vh; overflow-y: auto; }
+.dialogue-corps h3 { margin: 8px 0 0; font-size: 1rem; }
+.dialogue-corps p { margin: 0; }
 .dialogue-pied { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 12px; }
 .dialogue .champ { width: 100%; min-height: 44px; padding: 0 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--text); }
 .ligne-dossier { text-align: left; min-height: 44px; }

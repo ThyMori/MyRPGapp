@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.122.0 — 2026-12-22
+- Chat : lancer des dés en écrivant d: (dés, compétences, fav/defav, +1D, dés forcés, résultat donné), bouton ?
+
 ## 0.121.1 — 2026-12-21
 - Combat : les dés de position (avancée +1d, défensive −1d) sont appliqués aux jets d'attaque
 

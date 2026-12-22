@@ -204,6 +204,17 @@ Le chat reconnaît la notation **Lonelog** (spécification de Roberto Bisceglie,
 - Un jet de dés s'affiche comme une ligne `d:` suivie de `->` et du verdict.
 Code : `src/table/lonelog.ts` (pur, testé), `src/screens/chatTable.ts` (DOM). Étapes suivantes : sessions (nouvelle, clôturer, archiver, vider), balises complétées et panneau Suivi, export/import Markdown, add-ons combat et ressources, puis oracles.
 
+### Lancer des dés en écrivant « d: » (0.122.0)
+Dans le chat (mode Lonelog), une ligne qui commence par **d:** lance les dés tout de suite dans le bac du chat et écrit l'étiquette du résultat, dite par le locuteur choisi. Le bouton **?** de l'en-tête rappelle les règles.
+- `d: 1d12+2d6`, `d: 2d6+3` (points ajoutés au total) ; dés possibles D2, D4, D6, D8, D10, D12, D20, D100, 20 dés au plus.
+- `d: 1d12fav+2d6` : **fav** = chaque dé du groupe est jeté deux fois, on garde le meilleur ; **defav** = le moins bon. Écrit seul (`d: 1d20 fav`), il vaut pour tous les groupes.
+- `d: Voyage`, `d: arcs` : compétence de la fiche du personnage choisi dans « qui parle » (dé du Destin, dés de Maîtrise, Épuisé, Mélancolique, compétence favorite, verdict contre le SR) ; sans accent ni majuscule, un début de nom suffit. En combat, les dés de **position** du Héros s'ajoutent aux compétences de combat.
+- `d: Intimidation +1D` (ou `+1d6`, `+1D6`), `-1d` : un dé de Maîtrise en plus ou en moins ; `+2` / `-1` : points ; `fav` / `defav` : dé du Destin favorisé ou défavorisé (les deux s'annulent). Un nom qui n'est pas sur la fiche se lance quand même (dé du Destin + un dé de Maîtrise par `+1D`), sans verdict.
+- `d: Discrétion 1D12+3D6` : **dés forcés** (le rang vient des D6 écrits).
+- `d: arc =14` : **résultat donné** (dés physiques), rien n'est lancé ; contre le SR si le personnage a la compétence.
+- Une ligne qui contient `->` est écrite telle quelle (c'est du Lonelog à la main). Une ligne mal écrite montre un message et reste dans la zone de saisie. La boîte « Modifier » et ADV/DIS de la barre ne sont pas touchés.
+Code : `src/table/ligneDes.ts` (pur, testé), `src/screens/chatTable.ts`.
+
 ### Sessions du chat et largeur réglable (0.111.0)
 - **Menu ⋯ du chat** : **Clôturer la session** (elle est **archivée** avec ses messages et une nouvelle commence : « Session 2 »…), **Renommer la session**, **Vider le chat** (efface la session en cours **sans** archive, avec confirmation). Le titre de la session est en haut du chat. Une session vide n'est pas archivée.
 - **Menu Sessions** (volet de gauche) : la session en cours et les sessions archivées (la plus récente d'abord) ; toucher une session la **lit** (fenêtre en lecture seule, même mise en forme Lonelog), ⋯ pour **renommer** ou **supprimer**. 100 sessions gardées au plus.

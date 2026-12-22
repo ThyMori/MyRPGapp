@@ -221,7 +221,7 @@ export function initTable(): void {
   jetons = initJetons({ table, monde, bande: byId('jetons-bande'), etat, sauver, zExtremes, voirFiche }); // jetons et médaillons
   // Dés : l'outil sous les jetons ; les jets restent posés sur la table.
   const sessions = initSessions({ etat, sauver }); // menu « Sessions » : les sessions archivées du chat
-  chat = initChat({ etat, sauver, surSessions: sessions.rafraichir }); // chat : historique et menu « qui parle »
+  chat = initChat({ etat, sauver, surSessions: sessions.rafraichir, lancerDes: (lances, fin) => { chat?.ouvrir(); void des.lancerDansBac(() => ({ des: lances, fin }), { garder: true }); } }); // chat : historique et menu « qui parle »
   initCombat({ hote: byId('table').parentElement ?? table, bouton: byId('btn-combat'), etat, sauver, ecrireLignes: (l) => chat?.ecrireLignes(l), voirFiche, lancer: (p, qui) => lancerJet(p, qui) }); // combat : outil rapide et panneau de suivi
   const des = initDes({ table, monde, barre: byId('barre-des'), resultat: byId('des-resultat'), surJetBac: (j) => chat?.ecrireJet(j), bac: byId('chat-bac'), panneauChat: byId('chat-fenetre'), chatOuvert: () => etat.chat.ouvert, etat, sauver, zExtremes, zoom: () => etat.vue.zoom, pointCanevas: (cx, cy) => { const t = table.getBoundingClientRect(); return versCanevas(etat.vue, cx - t.left, cy - t.top); }, centreVisible: () => {
     const t = table.getBoundingClientRect(); const volet = byId('volet').getBoundingClientRect(); // partie libre : le volet vient sur la table

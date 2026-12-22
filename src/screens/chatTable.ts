@@ -6,11 +6,14 @@ import { avecSymbole, prochaineScene, TOUCHES_LONELOG } from '../table/lonelog';
 import { brancherTeintes, creerMessage, pastille } from '../ui/messageChat'; // dessin d'un message
 import { calculerSuivi, completer, elementsDe, versBalise, type Suivi } from '../table/suivi'; // suivi des balises
 import { exporterSession } from './exportSessions'; // export d'une session
-import { resumer } from '../table/des'; // résumé d'un jet
+import { resumer, rngSur, type DeTire } from '../table/des'; // résumé d'un jet
+import { AIDE_CHAT, analyserLigneDes, preparerJet } from '../table/ligneDes'; // ligne « d: »
+import { modifsPosition } from '../table/combat'; // dés de position
+import { COMBAT } from '../pj/anneauDonnees'; // compétences de combat
 import type { ObjetJet } from '../table/jets'; // jets
 import type { EtatTable } from '../table/etat'; // état de la table
 import { byId } from '../ui/dom'; // recherche d'élément
-import { choisirAction, confirmer, saisirTexte, saisirTexteLong } from '../ui/dialogue'; // boîtes
+import { boite, bouton as boutonDialogue, choisirAction, confirmer, saisirTexte, saisirTexteLong } from '../ui/dialogue'; // boîtes
 import { showToast } from '../ui/toast'; // messages
 import { cloturer, renommerCourante } from '../table/sessions'; // sessions
 import { bibliotheque, surChangement, ficheDe, teinteDePerso } from '../state/pjAnneau'; // noms des personnages
@@ -21,6 +24,7 @@ import { adapterActeur, etatCombat, instantaneRessources, ligneManche, ouverture
 export interface FournituresChat {
   etat: EtatTable; // état de la table
   sauver: () => void; // sauvegarde différée
+  lancerDes?: (des: DeTire[], fin: () => void) => void; // fait rouler ces dés dans le bac du chat puis appelle `fin` (absent : le résultat s'écrit tout de suite)
   surSessions?: () => void; // appelé quand les sessions changent (le menu « Sessions » se redessine)
 }
 
@@ -137,10 +141,27 @@ export function initChat(f: FournituresChat): ChatTable {
   qui.addEventListener('pointerdown', rafraichirQui);
   fenetre.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); ouvrir(false); bouton.focus(); } }); // Échap referme
 
+  // Une ligne « d: » : les dés sont lancés (bac) et le résultat s'écrit. Rend false si la ligne est mal écrite (message montré, ligne gardée).
+  const lancerLigne = (texte: string, loc: Locuteur): boolean => {
+    const a = analyserLigneDes(texte.trim().replace(/^d:\s*/i, ''));
+    if ('erreur' in a) { showToast(a.erreur, 'error'); return false; }
+    const fiche = loc.type === 'perso' && loc.persoId ? ficheDe(loc.persoId) : undefined;
+    const x = etat.combat && loc.type === 'perso' ? etat.combat.combattants.find((c) => c.genre === 'pj' && c.ref === loc.persoId) : undefined; // le Héros dans le combat en cours
+    const j = preparerJet(a, { rng: rngSur, reglages: etat.des.reglages, ...(fiche ? { fiche } : {}), position: (id) => (x && COMBAT.some((k) => k.id === id) ? modifsPosition(x, undefined) : { des: 0, notes: [] }) });
+    if ('erreur' in j) { showToast(j.erreur, 'error'); return false; }
+    const fin = (): void => poser(messageJet(crypto.randomUUID(), Date.now(), loc, j.lignes, j.total, j.pastilles, j.verdict));
+    if (j.des.length === 0 || !f.lancerDes) fin(); else f.lancerDes(j.des, fin);
+    return true;
+  };
+
   // Envoi d'une parole (Entrée ou bouton).
   formulaire.addEventListener('submit', (e) => {
     e.preventDefault();
     const loc = locuteurDe(chat.quiCle, persos(), pnjs()).locuteur;
+    if (chat.lonelog && /^\s*d:\s*\S/i.test(saisie.value) && !saisie.value.includes('->')) { // « d: 1d12+2d6 », « d: voyage +1D » : lancer direct
+      if (lancerLigne(saisie.value, loc)) { saisie.value = ''; proposer(); }
+      saisie.focus(); return;
+    }
     const joueurs = choixLocuteurs(persos(), pnjs()).map((c) => c.locuteur).filter((l) => l.type === 'perso'); // les personnages qui peuvent parler
     let morceaux: { qui: Locuteur; texte: string }[] = [{ qui: loc, texte: saisie.value }];
     if (chat.lonelog && loc.type === 'mj') morceaux = redistribuerMJ(saisie.value, joueurs).map((x) => ({ qui: x.qui ?? loc, texte: x.texte })); // le MJ qui écrit @(Perso) : même rendu que si le personnage parlait
@@ -341,6 +362,17 @@ export function initChat(f: FournituresChat): ChatTable {
 
   // Interrupteur Lonelog / chat libre : l'historique est redessiné, rien n'est perdu.
   modeBouton.addEventListener('click', () => { chat.lonelog = !chat.lonelog; afficherEtat(); toutDessiner(); f.sauver(); });
+
+  // Bouton « ? » : les règles de saisie du chat.
+  byId('chat-aide').addEventListener('click', () => {
+    const { d, corps, pied } = boite('Écrire dans le chat');
+    for (const sec of AIDE_CHAT) {
+      const h = document.createElement('h3'); h.textContent = sec.titre; corps.append(h);
+      for (const l of sec.lignes) { const p = document.createElement('p'); p.textContent = l; corps.append(p); } // textContent : jamais de HTML
+    }
+    pied.append(boutonDialogue('Fermer', true, () => d.close()));
+    d.showModal();
+  });
 
   // Rangée de touches : symboles, crochets, note méta, scène suivante.
   const inserer = (nouveau: string, curseur: number): void => { saisie.value = nouveau; saisie.focus(); saisie.setSelectionRange(curseur, curseur); proposer(); }; // puis propose la suite (noms, balises)
