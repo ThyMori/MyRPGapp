@@ -18,6 +18,8 @@ export interface ParamsJet {
   sr: number; // seuil de réussite (SR de l'attribut ; Corps pour le combat)
   epuise: boolean; // état Épuisé de la fiche
   melancolique: boolean; // état Mélancolique de la fiche
+  desEnPlus?: number; // dés de Maîtrise en plus ou en moins venus du contexte (positions de combat…)
+  notes?: string[]; // explications de ces dés, écrites dans le jet
 }
 
 // Les paramètres d'une compétence (commune ou de combat) ; null si elle n'existe pas.

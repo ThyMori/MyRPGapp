@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.121.1 — 2026-12-21
+- Combat : les dés de position (avancée +1d, défensive −1d) sont appliqués aux jets d'attaque
+
 ## 0.121.0 — 2026-12-21
 - Écran joueur : seconde fenêtre pour les joueurs, envoi de copies de cartes, brouillard de guerre « Caviar » en direct (grisé pour le MJ, noir pour les joueurs)
 

@@ -1,6 +1,6 @@
 // Combat sur la table : le bouton d'outil « Combat », la boîte de création (choix des protagonistes parmi les PJ et PNJ posés) et le panneau de suivi (phases, positions, engagements, états, Endurance, ordre d'action).
 // Les données du combat sont dans l'état de la table (src/table/combat.ts, pur) ; ce fichier ne fait que le dessin et les gestes.
-import { ajouterCombattant, ATTAQUES_MAX, definirAttaque, MAINS_NUES, type Attaque, avertissements, basculerAgi, basculerEtat, basculerHors, courant, creerCombat, definirPosition, desengager, engager, enJeu, ENGAGES_MAX, marquerAction, NOM_PHASE, NOM_POSITION, ordreAction, phasePrecedente, phaseSuivante, POSITIONS, RAPPEL_POSITION, retirerCombattant, tireursVolees, type Combat, type Combattant, type Participant, type Phase, type Position, type Surprise } from '../table/combat'; // combat
+import { modifsPosition, ajouterCombattant, ATTAQUES_MAX, definirAttaque, MAINS_NUES, type Attaque, avertissements, basculerAgi, basculerEtat, basculerHors, courant, creerCombat, definirPosition, desengager, engager, enJeu, ENGAGES_MAX, marquerAction, NOM_PHASE, NOM_POSITION, ordreAction, phasePrecedente, phaseSuivante, POSITIONS, RAPPEL_POSITION, retirerCombattant, tireursVolees, type Combat, type Combattant, type Participant, type Phase, type Position, type Surprise } from '../table/combat'; // combat
 import { ligneManche, ouvertureCombat, type ActeurCombat } from '../table/combatLonelog'; // lignes Lonelog du combat
 import { enregistrerFiche, ficheDe, surChangement, teinteDePerso } from '../state/pjAnneau'; // personnages
 import { adversaireDe, enregistrerAdversaire, surChangementPnj } from '../state/pnjAnneau'; // adversaires
@@ -179,7 +179,7 @@ export function initCombat(f: FournituresCombat): CombatTable {
     const c = etat.combat; if (!c) return;
     const a = attaqueDe(x, i); const cible = c.combattants.find((y) => y.id === a.cible);
     if (!cible && x.engages.length > 0) { showToast(`${x.nom} : choisis d'abord qui il attaque.`, 'ok'); return; }
-    const p = paramsAttaque(x, a, cible); if (!p) { showToast('Attaque impossible : fiche introuvable.', 'ok'); return; }
+    const p0 = paramsAttaque(x, a, cible); const p = p0 ? { ...p0, desEnPlus: modifsPosition(x, cible).des, notes: modifsPosition(x, cible).notes } : null; if (!p) { showToast('Attaque impossible : fiche introuvable.', 'ok'); return; }
     const qui: Locuteur = x.genre === 'pj' ? { type: 'perso', persoId: x.ref, nom: x.nom } : { type: 'pnj', persoId: x.ref, nom: x.nom };
     f.lancer(p, qui);
     let n = definirAttaque(c, x.id, i, { faite: true }, a.arme);

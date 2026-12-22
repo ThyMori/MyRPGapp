@@ -217,3 +217,20 @@ export interface Bilan { nom: string; genre: Genre; hors: boolean; detail: strin
 export function bilanCombat(c: Combat, detail: (x: Combattant) => string): Bilan[] {
   return c.combattants.map((x) => ({ nom: x.nom, genre: x.genre, hors: x.hors, detail: detail(x) }));
 }
+
+// Les dés de Maîtrise en plus ou en moins qu'apportent les positions à une attaque de mêlée (reformulé d'après les règles de position).
+// Avancée : l'attaquant gagne 1d, et les attaques qui le visent aussi. Défensive : l'attaquant perd 1d par adversaire engagé contre lui, et les attaques qui le visent perdent 1d. Exposée et arrière : rien.
+export interface ModifPosition { des: number; notes: string[] }
+export function modifsPosition(attaquant: Combattant, cible: Combattant | undefined): ModifPosition {
+  let des = 0; const notes: string[] = [];
+  const melee = (x: Combattant): boolean => x.position !== 'arriere';
+  if (attaquant.genre === 'pj' && melee(attaquant)) {
+    if (attaquant.position === 'avancee') { des += 1; notes.push('Position avancée : +1d'); }
+    if (attaquant.position === 'defensive') { const n = Math.max(1, attaquant.engages.length); des -= n; notes.push(`Position défensive : −${n}d (${n} adversaire${n > 1 ? 's' : ''} engagé${n > 1 ? 's' : ''})`); }
+  }
+  if (cible && cible.genre === 'pj' && melee(cible) && attaquant.position !== 'arriere') {
+    if (cible.position === 'avancee') { des += 1; notes.push(`${cible.nom} en position avancée : +1d`); }
+    if (cible.position === 'defensive') { des -= 1; notes.push(`${cible.nom} en position défensive : −1d`); }
+  }
+  return { des, notes };
+}
