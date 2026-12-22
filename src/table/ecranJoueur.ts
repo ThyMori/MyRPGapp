@@ -3,6 +3,7 @@
 import { estImageSure } from './images'; // contrôle des images reçues
 import { abrege, persosDe, type ObjetJeton } from './jetons'; // jetons
 import { hauteur, type ObjetCarte } from './objets'; // cartes posées
+import { nettoyerPj, type FicheAnneau } from '../pj/anneau'; // fiches de PJ
 import { nettoyerMessages, TEXTE_MAX, type MessageChat, type PastilleDe } from './chat'; // chat
 
 export const CANAL = 'myrpgapp-ecran-joueur-1'; // nom du canal entre les deux fenêtres
@@ -39,6 +40,7 @@ export interface ElementJoueur {
 export type MsgMj =
   | { t: 'tout'; elements: ElementJoueur[] } // l'état complet (réponse à « bonjour » ou à l'ouverture)
   | { t: 'maj'; element: ElementJoueur } // un élément ajouté ou changé
+  | { t: 'fiches'; fiches: FicheAnneau[] } // les fiches des PJ autorisés (chacun a la sienne)
   | { t: 'chat'; messages: MessageChat[]; pj: PjJoueur[]; actif: boolean } // le chat (messages publics seulement) et les PJ autorisés
   | { t: 'jetons'; id: string; jetons: JetonJoueur[] } // les jetons d'un élément ont changé (l'image non)
   | { t: 'retire'; id: string }; // un élément retiré
@@ -46,8 +48,9 @@ export type MsgMj =
 // Messages du joueur vers le MJ.
 export type MsgJoueur =
   | { t: 'bonjour' } // « je viens d'ouvrir ma fenêtre, envoie-moi tout »
+  | { t: 'fiche'; fiche: FicheAnneau } // une fiche modifiée par son joueur
   | { t: 'dit'; persoId: string; texte: string } // une parole dite au chat par un PJ
-  | { t: 'jet'; persoId: string | null; dest: 'chat' | 'table'; lignes: string[]; total: number; des: PastilleDe[] }; // un jet : dans le chat (vu de tous) ou sur la table (vu du MJ seul)
+  | { t: 'jet'; persoId: string | null; dest: 'chat' | 'table'; lignes: string[]; total: number; des: PastilleDe[]; verdict?: { texte: string; ok: boolean } }; // un jet : dans le chat (vu de tous) ou sur la table (vu du MJ seul)
 
 // Un PJ autorisé, tel que la fenêtre joueur le connaît.
 export interface PjJoueur { id: string; nom: string; teinte: number }
@@ -103,6 +106,7 @@ export function nettoyerMsgMj(brut: unknown): MsgMj | null {
   const o = brut as Record<string, unknown>; // champs
   if (o.t === 'tout' && Array.isArray(o.elements)) return { t: 'tout', elements: o.elements.slice(0, ELEMENTS_MAX).map(nettoyerElement).filter((e): e is ElementJoueur => e !== null) }; // état complet
   if (o.t === 'maj') { const e = nettoyerElement(o.element); return e ? { t: 'maj', element: e } : null; } // un élément
+  if (o.t === 'fiches') return { t: 'fiches', fiches: nettoyerPj({ fiches: Array.isArray(o.fiches) ? o.fiches.slice(0, PJ_AUTORISES_MAX) : [] }).fiches }; // fiches propres
   if (o.t === 'chat') return { t: 'chat', messages: nettoyerMessages(o.messages).filter((m) => m.prive !== true).slice(-CHAT_JOUEUR_MAX), pj: nettoyerPjJoueur(o.pj), actif: o.actif !== false }; // chat (jamais de message privé)
   if (o.t === 'jetons' && typeof o.id === 'string') return { t: 'jetons', id: o.id, jetons: nettoyerJetonsJoueur(o.jetons) }; // jetons d'un élément
   if (o.t === 'retire' && typeof o.id === 'string') return { t: 'retire', id: o.id }; // retrait
@@ -115,6 +119,7 @@ export function nettoyerMsgJoueur(brut: unknown): MsgJoueur | null {
   const o = brut as Record<string, unknown>; // champs
   if (o.t === 'bonjour') return { t: 'bonjour' }; // ouverture
   const pid = typeof o.persoId === 'string' && o.persoId !== '' && o.persoId.length <= 100 ? o.persoId : null; // PJ qui agit
+  if (o.t === 'fiche') { const fi = nettoyerPj({ fiches: [o.fiche] }).fiches[0]; return fi ? { t: 'fiche', fiche: fi } : null; } // fiche modifiée
   if (o.t === 'dit') { const texte = typeof o.texte === 'string' ? o.texte.trim().slice(0, TEXTE_MAX) : ''; return pid && texte !== '' ? { t: 'dit', persoId: pid, texte } : null; } // parole
   if (o.t === 'jet' && (o.dest === 'chat' || o.dest === 'table')) {
     const lignes = (Array.isArray(o.lignes) ? o.lignes : []).filter((l): l is string => typeof l === 'string').slice(0, 12).map((l) => l.slice(0, 200)); // détail
@@ -122,7 +127,9 @@ export function nettoyerMsgJoueur(brut: unknown): MsgJoueur | null {
     const des = (Array.isArray(o.des) ? o.des : []).slice(0, 40).filter((x): x is Record<string, unknown> => typeof x === 'object' && x !== null && typeof (x as Record<string, unknown>).texte === 'string')
       .map((x) => ({ texte: String(x.texte).slice(0, 12), ...(x.genre === 'destin' ? { genre: 'destin' as const } : {}), ...(x.ecarte === true ? { ecarte: true } : {}) })); // pastilles
     if (o.dest === 'chat' && !pid) return null; // le chat exige un PJ
-    return { t: 'jet', persoId: pid, dest: o.dest, lignes, total, des }; // jet propre
+    const v = o.verdict as Record<string, unknown> | undefined; // verdict d'un jet de compétence
+    const verdict = v && typeof v.texte === 'string' ? { texte: v.texte.slice(0, 80), ok: v.ok === true } : undefined; // verdict propre
+    return { t: 'jet', persoId: pid, dest: o.dest, lignes, total, des, ...(verdict ? { verdict } : {}) }; // jet propre
   }
   return null; // inconnu
 }
@@ -131,7 +138,7 @@ export function nettoyerMsgJoueur(brut: unknown): MsgJoueur | null {
 export function appliquerMsg(liste: readonly ElementJoueur[], m: MsgMj): ElementJoueur[] {
   if (m.t === 'tout') return m.elements.slice(0, ELEMENTS_MAX); // remplace tout
   if (m.t === 'retire') return liste.filter((e) => e.id !== m.id); // sans lui
-  if (m.t === 'chat') return [...liste]; // le chat ne touche pas aux éléments
+  if (m.t === 'chat' || m.t === 'fiches') return [...liste]; // le chat et les fiches ne touchent pas aux éléments
   if (m.t === 'jetons') return liste.map((e) => (e.id === m.id ? { ...e, jetons: m.jetons } : e)); // jetons à jour
   const i = liste.findIndex((e) => e.id === m.element.id); // déjà là ?
   if (i < 0) return liste.length >= ELEMENTS_MAX ? [...liste] : [...liste, m.element]; // nouveau (sous le plafond)

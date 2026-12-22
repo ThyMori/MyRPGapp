@@ -35,3 +35,4 @@
 .joueur-jet { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .joueur-jet-nom { color: var(--text-dim); font-size: 0.85rem; min-width: 3em; }
 .joueur-chat-qui, .joueur-nombre { background: var(--bg-raised); color: var(--text); border: 1px solid var(--line); border-radius: var(--radius); }
+.joueur-fiches { display: flex; gap: 6px; flex-wrap: wrap; }

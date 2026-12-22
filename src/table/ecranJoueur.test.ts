@@ -125,3 +125,19 @@ describe('chat et dés du joueur', () => {
     expect((nettoyerMsgMj({ t: 'chat', messages: msgs, pj: [], actif: true }) as { messages: unknown[] }).messages.length).toBe(CHAT_JOUEUR_MAX); // les derniers seulement
   });
 });
+
+import { ficheVierge } from '../pj/anneau'; // fiche vierge
+
+describe('fiche du PJ chez le joueur', () => {
+  it('reçoit des fiches propres et renvoie une fiche modifiée', () => {
+    const fi = ficheVierge('pj1', 'Torwald', 5); // une fiche
+    const m = nettoyerMsgMj({ t: 'fiches', fiches: [fi, { id: '' }, 3] }); // une bonne, deux mauvaises
+    expect(m).toMatchObject({ t: 'fiches' }); expect((m as { fiches: { id: string }[] }).fiches.map((x) => x.id)).toEqual(['pj1']); // seule la bonne reste
+    const r = nettoyerMsgJoueur({ t: 'fiche', fiche: { ...fi, nom: 'Autre' } }); expect(r).toMatchObject({ t: 'fiche', fiche: { id: 'pj1', nom: 'Autre' } }); // fiche modifiée
+    expect(nettoyerMsgJoueur({ t: 'fiche', fiche: 5 })).toBeNull(); // illisible
+  });
+  it('garde le verdict d\'un jet de compétence', () => {
+    const r = nettoyerMsgJoueur({ t: 'jet', persoId: 'pj1', dest: 'chat', lignes: [], total: 12, des: [], verdict: { texte: 'Réussite', ok: true } }); // jet de compétence
+    expect(r).toMatchObject({ verdict: { texte: 'Réussite', ok: true } }); // verdict conservé
+  });
+});

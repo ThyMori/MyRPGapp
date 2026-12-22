@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.125.0 — 2026-12-22
+- Écran joueur : chaque PJ autorisé a sa fiche dans la fenêtre joueur (modifiable, jets de compétence dans le chat)
+
 ## 0.124.0 — 2026-12-22
 - Écran joueur : chat côté joueur (réservé aux PJ autorisés), dés dans le chat visibles de tous, outil dé des joueurs (jets vus du MJ seul)
 
