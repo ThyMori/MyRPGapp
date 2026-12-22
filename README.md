@@ -259,3 +259,10 @@ Chaque message de la **session en cours** a un petit **⋯** à droite de son en
 - Après `@`, les noms ne sont proposés que lorsque le MJ parle : un personnage n'agit que pour lui, le chat ajoute son nom tout seul.
 - Dialogues directs : une réplique entre guillemets (`"…"`, `« … »`) est reconnue comme dialogue Lonelog ; elle garde l'en-tête avec le nom. Un message fait seulement d'actions `@` n'a pas d'en-tête (le nom est déjà après le @). À l'export, la réplique devient `PJ (Nom) : "…"` ou `N (Nom) : "…"`.
 - La couleur d'un personnage dans le chat (en-tête et @) est celle de son jeton. Le numéro des copies de PNJ n'est plus doublé (« Larron #2 »).
+
+### Écran joueur (0.121.0)
+- Menu « Écran joueur » › « Ouvrir l'écran joueur » : seconde fenêtre (`/?joueur`), à glisser sur l'autre écran. Même appareil et même navigateur, sans serveur (BroadcastChannel) ; les données de la table restent séparées de l'affichage (futur multi-joueurs à distance).
+- Appui long sur une carte › « Joueur » › « Envoyer » : le joueur reçoit une COPIE (partie visible de la carte, rognage compris). Les joueurs la déplacent, la zooment et la redimensionnent sur leur table sans toucher à la tienne ; leur disposition est mémorisée.
+- Pinceau « Caviar » (appui long › Caviar) : « Cacher » / « Révéler » avec une taille réglable, « Tout cacher », « Tout révéler », « Annuler le trait ». En direct : grisé sur ta table (tu vois dessous), noir opaque chez les joueurs. Le noir est dessiné côté MJ et seule l'image déjà masquée est envoyée : le contenu caché ne voyage jamais.
+- Fichiers : `src/table/brouillard.ts`, `src/table/ecranJoueur.ts` (purs, testés), `src/screens/brouillardImage.ts`, `ecranJoueurMj.ts`, `ecranJoueur.ts`.
+- Pas encore : fiches de PJ caviardées, choix des PJ autorisés, dés et chat côté joueur. Pinceau pensé pour la souris ou le stylet (un doigt dessine ; pas de pincement pendant le pinceau).
